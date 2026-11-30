@@ -138,6 +138,8 @@ Output:
       "gone": true
     }
   ],
+  "refreshed_with_differences": [],
+  "needs_action": true,
   "pending_changes": 1,
   "summary": {
     "add": 1,

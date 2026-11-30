@@ -241,7 +241,7 @@ type Stats struct {
 func (p *Plan) SplitDrift() (acts, differed int) {
 	for _, ch := range p.Changes {
 		switch {
-		case !ch.Drifted:
+		case !ch.Drifted || !ch.Refreshed: // a mark from an earlier read is not counted in this plan
 		case ch.Action == ActionNoop:
 			differed++
 		default:
