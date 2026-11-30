@@ -277,7 +277,41 @@ func (p *provider) ReadResource(_ context.Context, req *tfprotov6.ReadResourceRe
 			}
 		}
 	}
-	return &tfprotov6.ReadResourceResponse{NewState: req.CurrentState, Private: req.Private}, nil
+	return p.readChanged(req)
+}
+
+// readChanged answers a read with the state it was given, changed as the file reads.json of
+// the provider's directory says: {"<name>": {"<attribute>": "<value>"}} makes a read of the
+// object of that name find the attribute with that value, as a provider does that computes
+// a value anew, or as someone who changed the object outside pravo.
+func (p *provider) readChanged(req *tfprotov6.ReadResourceRequest) (*tfprotov6.ReadResourceResponse, error) {
+	same := &tfprotov6.ReadResourceResponse{NewState: req.CurrentState, Private: req.Private}
+	if p.dir == "" {
+		return same, nil
+	}
+	b, err := os.ReadFile(filepath.Join(p.dir, "reads.json"))
+	if err != nil {
+		return same, nil
+	}
+	var changes map[string]map[string]string
+	if json.Unmarshal(b, &changes) != nil {
+		return same, nil
+	}
+	typ := typeOf(req.TypeName)
+	cur, err := req.CurrentState.Unmarshal(typ)
+	if err != nil || cur.IsNull() {
+		return same, nil
+	}
+	var m map[string]tftypes.Value
+	var name string
+	if cur.As(&m) != nil || m[nameAttr(req.TypeName)].As(&name) != nil || len(changes[name]) == 0 {
+		return same, nil
+	}
+	for k, v := range changes[name] {
+		m[k] = tftypes.NewValue(tftypes.String, v)
+	}
+	dv, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, m))
+	return &tfprotov6.ReadResourceResponse{NewState: &dv, Private: req.Private}, err
 }
 
 func (p *provider) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {

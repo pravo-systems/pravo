@@ -876,7 +876,7 @@ pravo -C reads apply -auto-approve | tail -1
 
 ```text out
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 20 · refreshed 1 · drifted 1 · not read 20
+Graph: planned 1 · skipped 20 · refreshed 1 · drifted 1 · not read 20 (drift is counted only in the 1 read)
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed. [txn <id>]
 ```
 

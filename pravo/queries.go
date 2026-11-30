@@ -56,16 +56,29 @@ type DriftItem struct {
 	// when it is the second.
 	Gone bool   `json:"gone,omitempty"`
 	Note string `json:"note,omitempty"`
+	// Paths are the attributes in which the real state differs from the record, by
+	// name and never by value. A resource that is gone has none.
+	Paths []string `json:"paths,omitempty"`
 }
 
 // DriftReport is what Drift found. The JSON is the report "pravo drift --json" prints.
 type DriftReport struct {
-	Time    time.Time      `json:"time"`
-	Root    string         `json:"root"`
-	Actor   string         `json:"actor,omitempty"`
-	Drifted []DriftItem    `json:"drifted"`
-	Pending int            `json:"pending_changes"`
-	Summary engine.Summary `json:"summary"`
+	Time  time.Time `json:"time"`
+	Root  string    `json:"root"`
+	Actor string    `json:"actor,omitempty"`
+	// Drifted are the resources that changed outside pravo in a way the plan acts on:
+	// the object is gone, or the plan changes it back.
+	Drifted []DriftItem `json:"drifted"`
+	// Differed are the resources whose real state differs from the record only in
+	// values the specification does not set (a provider that computes a value anew on
+	// each read). The record now holds what was found and the plan does nothing; they
+	// are not drift, and do not make the run fail.
+	Differed []DriftItem `json:"refreshed_with_differences"`
+	// NeedsAction says that Drifted is not empty: something outside pravo changed
+	// that the plan would put back. It is what a script should test.
+	NeedsAction bool           `json:"needs_action"`
+	Pending     int            `json:"pending_changes"`
+	Summary     engine.Summary `json:"summary"`
 	// Refreshed is the number of resources that were read.
 	Refreshed int `json:"-"`
 }
@@ -93,27 +106,31 @@ func (w *Workspace) DriftPlanned(ctx context.Context) (*DriftReport, *Planned, e
 		return nil, nil, err
 	}
 	view := eng.NewView(plan, engine.ViewOptions{})
-	rep := &DriftReport{Time: time.Now().UTC(), Root: w.root.Dir, Actor: w.cfg.Actor, Drifted: []DriftItem{}, Summary: view.Summary, Refreshed: view.Stats.Refreshed}
+	rep := &DriftReport{Time: time.Now().UTC(), Root: w.root.Dir, Actor: w.cfg.Actor, Drifted: []DriftItem{}, Differed: []DriftItem{}, Summary: view.Summary, Refreshed: view.Stats.Refreshed}
 	for _, c := range view.Changes {
 		if c.Drifted {
 			reasons := c.Reasons
 			if reasons == nil {
 				reasons = []string{}
 			}
+			item := DriftItem{Addr: c.Addr, Action: string(c.Action), Reasons: reasons, Gone: c.Action == engine.ActionCreate, Paths: c.DriftPaths}
 			if c.Action == engine.ActionNoop {
-				reasons = []string{"the infrastructure differs from the state in values the specification does not set; the state now holds what was found and nothing needs to change"}
+				item.Reasons = []string{}
+				rep.Differed = append(rep.Differed, item)
+			} else {
+				if item.Gone {
+					item.Note = eng.DriftNote(c.Addr)
+				}
+				rep.Drifted = append(rep.Drifted, item)
 			}
-			item := DriftItem{Addr: c.Addr, Action: string(c.Action), Reasons: reasons, Gone: c.Action == engine.ActionCreate}
-			if item.Gone {
-				item.Note = eng.DriftNote(c.Addr)
-			}
-			rep.Drifted = append(rep.Drifted, item)
 		}
 		if c.Action.ActsOnProvider() {
 			rep.Pending++
 		}
 	}
 	sort.Slice(rep.Drifted, func(i, j int) bool { return rep.Drifted[i].Addr < rep.Drifted[j].Addr })
+	sort.Slice(rep.Differed, func(i, j int) bool { return rep.Differed[i].Addr < rep.Differed[j].Addr })
+	rep.NeedsAction = len(rep.Drifted) > 0
 	return rep, &Planned{ws: w, eng: eng, plan: plan, opts: PlanOptions{Refresh: RefreshAll}}, nil
 }
 

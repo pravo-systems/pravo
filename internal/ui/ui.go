@@ -348,14 +348,24 @@ func (p *Printer) renderStats(plan *engine.Plan) {
 	if st.Refreshed > 0 {
 		parts = append(parts, fmt.Sprintf("refreshed %d", st.Refreshed))
 	}
+	// A read that found only values the specification does not set is not drift:
+	// the plan does nothing about it.
+	st.Drifted, st.Differed = plan.SplitDrift()
 	if st.Drifted > 0 {
 		parts = append(parts, fmt.Sprintf("drifted %d", st.Drifted))
+	}
+	if st.Differed > 0 {
+		parts = append(parts, fmt.Sprintf("refreshed with differences in unset values %d", st.Differed))
 	}
 	if st.Fresh > 0 {
 		parts = append(parts, fmt.Sprintf("within refresh age %d", st.Fresh))
 	}
 	if st.NotRead > 0 {
-		parts = append(parts, fmt.Sprintf("not read %d", st.NotRead))
+		if st.Drifted+st.Differed > 0 {
+			parts = append(parts, fmt.Sprintf("not read %d (drift is counted only in the %d read)", st.NotRead, st.Refreshed))
+		} else {
+			parts = append(parts, fmt.Sprintf("not read %d", st.NotRead))
+		}
 	}
 	if st.Opened > 0 {
 		parts = append(parts, fmt.Sprintf("opened %d", st.Opened))

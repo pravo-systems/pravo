@@ -3,7 +3,9 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math/big"
+	"sort"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -192,4 +194,56 @@ func readWithin(read, held []byte) bool {
 		}
 	}
 	return true
+}
+
+// differingPaths lists the attributes in which two records of a resource differ, by the rule
+// of sameAttributes, as paths of names: "tags.Name", "ingress[0].cidr_blocks". Never a value.
+// A list is walked by position and a map by key; an attribute that one record leaves out or
+// holds null is a difference at its own path. The paths come sorted.
+func differingPaths(a, b []byte) []string {
+	x, okx := decodeJSON(a)
+	y, oky := decodeJSON(b)
+	if !okx || !oky {
+		return nil
+	}
+	x, y = canonicalNumbers(emptyAsNull(x)), canonicalNumbers(emptyAsNull(y))
+	var out []string
+	diffPaths("", x, y, &out)
+	sort.Strings(out)
+	return out
+}
+
+func diffPaths(path string, a, b any, out *[]string) {
+	switch at := a.(type) {
+	case map[string]any:
+		if bt, ok := b.(map[string]any); ok {
+			keys := map[string]bool{}
+			for k := range at {
+				keys[k] = true
+			}
+			for k := range bt {
+				keys[k] = true
+			}
+			for k := range keys {
+				sub := k
+				if path != "" {
+					sub = path + "." + k
+				}
+				diffPaths(sub, at[k], bt[k], out)
+			}
+			return
+		}
+	case []any:
+		if bt, ok := b.([]any); ok && len(at) == len(bt) {
+			for i := range at {
+				diffPaths(fmt.Sprintf("%s[%d]", path, i), at[i], bt[i], out)
+			}
+			return
+		}
+	}
+	ab, _ := json.Marshal(a)
+	bb, _ := json.Marshal(b)
+	if string(ab) != string(bb) && path != "" {
+		*out = append(*out, path)
+	}
 }
