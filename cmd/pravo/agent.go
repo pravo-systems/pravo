@@ -345,7 +345,7 @@ func whyCmd(rt *runContext) *cobra.Command {
 
 func driftCmd(rt *runContext) *cobra.Command {
 	var webhook, ttlText string
-	var due, makePlan, store, noWrite bool
+	var due, makePlan, store, noWrite, strict bool
 	var limit int
 	cmd := &cobra.Command{
 		Use:   "drift",
@@ -420,12 +420,15 @@ instead of the report: plan.stored, plan.drifted (not stored) or plan.refused
 			if err := printDrift(rt, report, proposal, noWrite); err != nil {
 				return err
 			}
-			if len(report.Drifted) > 0 {
+			// Drift is something the plan acts on. A record that differs only in values the
+			// specification does not set is refreshed, not drift, unless --strict asks.
+			if report.NeedsAction || (strict && len(report.Differed) > 0) {
 				return engine.WithCode(engine.ExitChanges, errSilent)
 			}
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&strict, "strict", false, "also exit 2 when records differ only in values the specification does not set")
 	cmd.Flags().StringVar(&webhook, "webhook", "", "POST the drift report as JSON to this URL")
 	cmd.Flags().BoolVar(&makePlan, "plan", false, "also make the plan that puts the drifted resources back as the specification has them (it is not applied)")
 	cmd.Flags().BoolVar(&store, "store", false, "with --plan: store the plan in the state, where it shows in the viewer and can be approved and applied by its id")
@@ -613,7 +616,8 @@ func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftPropos
 	case rt.flags.JSON:
 		return emitJSON(report)
 	case len(report.Drifted) == 0:
-		rt.out.Println(rt.out.C(ui.Bold+ui.Green, "No drift.") + fmt.Sprintf(" %d resources refreshed; %d pending changes from the specification.", report.Refreshed, report.Pending))
+		rt.out.Println(rt.out.C(ui.Bold+ui.Green, "No drift.") + fmt.Sprintf(" %d resources refreshed; %s", report.Refreshed, noDriftTail(report)))
+		printDiffered(rt, report, noWrite)
 	default:
 		rt.out.Printf("%s %d of %d resources changed outside pravo:\n", rt.out.C(ui.Bold+ui.Yellow, "Drift."), len(report.Drifted), report.Refreshed)
 		for _, d := range report.Drifted {
@@ -628,10 +632,12 @@ func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftPropos
 			if d.Note != "" {
 				rt.out.Printf("    - %s\n", d.Note)
 			}
+			if len(d.Paths) > 0 {
+				rt.out.Printf("    - differs in %s\n", pathsText(d.Paths))
+			}
 		}
-		if !driftNeedsAction(report) {
-			rt.out.Println("The specification still matches what was found, so there is nothing to put back.")
-		} else if proposal == nil && noWrite {
+		printDiffered(rt, report, noWrite)
+		if proposal == nil && noWrite {
 			rt.out.Println("Nothing was marked (--no-write), so pravo plan does not show these; run pravo drift without --no-write to mark them first.")
 		} else if proposal == nil {
 			rt.out.Println("Run pravo plan to see what puts them back, or pravo apply to do it.")
@@ -643,14 +649,40 @@ func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftPropos
 	return nil
 }
 
-// driftNeedsAction reports whether a plan has something to do about the drift: a
-// resource whose difference lies only in values the specification does not set
-// is a no-op, and the record already holds what was found.
-func driftNeedsAction(report *pravo.DriftReport) bool {
-	for _, d := range report.Drifted {
-		if d.Action != string(engine.ActionNoop) {
-			return true
-		}
+// noDriftTail is what a run without drift says after its headline: the records that
+// differed in values the specification does not set, and the pending changes.
+func noDriftTail(rep *pravo.DriftReport) string {
+	text := plural(rep.Pending, "pending change", "pending changes") + " from the specification."
+	if n := len(rep.Differed); n > 0 {
+		text = fmt.Sprintf("%s differed only in values the specification does not set; ", plural(n, "record", "records")) + text
 	}
-	return false
+	return text
+}
+
+// printDiffered lists the records that differ only in values the specification does
+// not set, with the attributes, and says what became of them.
+func printDiffered(rt *runContext, rep *pravo.DriftReport, noWrite bool) {
+	if len(rep.Differed) == 0 {
+		return
+	}
+	left := "the state now holds what was found and nothing needs to change"
+	if noWrite {
+		left = "the record was left as it was (--no-write) and nothing needs to change"
+	}
+	rt.out.Printf("%s differed only in values the specification does not set, which is not drift; %s:\n", plural(len(rep.Differed), "record", "records"), left)
+	for _, d := range rep.Differed {
+		rt.out.Printf("  %s: %s\n", rt.out.C(ui.Bold, d.Addr), pathsText(d.Paths))
+	}
+}
+
+// pathsText names the attributes that differ, the first few and how many more.
+func pathsText(paths []string) string {
+	const shown = 6
+	if len(paths) == 0 {
+		return "values the specification does not set"
+	}
+	if len(paths) <= shown {
+		return strings.Join(paths, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(paths[:shown], ", "), len(paths)-shown)
 }

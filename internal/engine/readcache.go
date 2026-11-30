@@ -9,6 +9,8 @@ type readResult struct {
 	private []byte
 	// drifted reports that the object differs from the record.
 	drifted bool
+	// paths are the attributes in which the object differs from the record.
+	paths []string
 	// forced is why the read was made whatever the refresh age, or "" when the
 	// age asked for it.
 	forced string

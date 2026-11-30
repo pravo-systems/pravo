@@ -16,12 +16,11 @@ import (
 // a plan adds the plan, as "pravo plan --markdown" prints it.
 func driftMarkdown(rep *pravo.DriftReport, proposal *driftProposal) string {
 	var b strings.Builder
-	switch {
-	case len(rep.Drifted) == 0:
-		fmt.Fprintf(&b, "### pravo drift: no drift\n\n%d resources refreshed; %s pending from the specification.\n", rep.Refreshed, plural(rep.Pending, "change", "changes"))
-	default:
+	if len(rep.Drifted) == 0 {
+		fmt.Fprintf(&b, "### pravo drift: no drift\n\n%d resources refreshed; %s\n", rep.Refreshed, noDriftTail(rep))
+	} else {
 		fmt.Fprintf(&b, "### pravo drift: %d of %d resources changed outside pravo\n", len(rep.Drifted), rep.Refreshed)
-		b.WriteString("\n| Resource | What happened |\n|---|---|\n")
+		b.WriteString("\n| Resource | Action | What happened |\n|---|---|---|\n")
 		for _, d := range rep.Drifted {
 			what := "the real state differs from the state"
 			if d.Gone {
@@ -29,10 +28,19 @@ func driftMarkdown(rep *pravo.DriftReport, proposal *driftProposal) string {
 				if d.Note != "" {
 					what += "; " + d.Note
 				}
+			} else if len(d.Paths) > 0 {
+				what += " in " + engine.MDCode(pathsText(d.Paths))
 			}
-			fmt.Fprintf(&b, "| %s | %s |\n", engine.MDCode(d.Addr), what)
+			fmt.Fprintf(&b, "| %s | %s | %s |\n", engine.MDCode(d.Addr), d.Action, what)
 		}
 		fmt.Fprintf(&b, "\n%s pending from the specification.\n", plural(rep.Pending, "change", "changes"))
+	}
+	if len(rep.Differed) > 0 {
+		fmt.Fprintf(&b, "\n%s differed only in values the specification does not set. That is not drift: nothing needs to change.\n", plural(len(rep.Differed), "record", "records"))
+		b.WriteString("\n| Resource | Attributes that differ |\n|---|---|\n")
+		for _, d := range rep.Differed {
+			fmt.Fprintf(&b, "| %s | %s |\n", engine.MDCode(d.Addr), engine.MDCode(pathsText(d.Paths)))
+		}
 	}
 	if proposal != nil && proposal.Plan != nil {
 		opts := engine.MarkdownOptions{Title: "pravo plan that puts them back", Refused: proposal.Refused}

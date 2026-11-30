@@ -46,6 +46,7 @@ func (e *Engine) priorState(ctx context.Context, prov plugin.Provider, sr *state
 	addr := ch.Addr
 	if rd := e.cachedRead(addr); rd != nil {
 		ch.Refreshed, ch.Drifted, ch.forced = true, rd.drifted, rd.forced
+		ch.DriftPaths = rd.paths
 		e.count(func(st *Stats) {
 			st.Refreshed++
 			if rd.drifted {
@@ -134,6 +135,10 @@ func (e *Engine) readRecord(ctx context.Context, prov plugin.Provider, sr *state
 		// An object that is back after a read did not find it differs from the
 		// record, which says it is gone.
 		rd.drifted = changed || sr.Gone
+		if changed && !sr.Gone {
+			rd.paths = differingPaths(sr.Attributes, attrs)
+			ch.DriftPaths = rd.paths
+		}
 		ch.Drifted = rd.drifted
 		if rd.drifted {
 			e.count(func(st *Stats) { st.Drifted++ })

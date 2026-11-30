@@ -93,10 +93,13 @@ type ChangeView struct {
 	After        any               `json:"after,omitempty"`
 	Deferred     bool              `json:"deferred,omitempty"`
 	// DeferReason says why a change of action "defer" waits for the next plan.
-	DeferReason  string   `json:"defer_reason,omitempty"`
-	Skipped      bool     `json:"skipped,omitempty"`
-	Refreshed    bool     `json:"refreshed,omitempty"`
-	Drifted      bool     `json:"drifted,omitempty"`
+	DeferReason string `json:"defer_reason,omitempty"`
+	Skipped     bool   `json:"skipped,omitempty"`
+	Refreshed   bool   `json:"refreshed,omitempty"`
+	Drifted     bool   `json:"drifted,omitempty"`
+	// DriftPaths are the attributes in which a read found the object different from
+	// the record, by name and never by value.
+	DriftPaths   []string `json:"drift_paths,omitempty"`
 	Applied      bool     `json:"applied,omitempty"`
 	Dependencies []string `json:"dependencies,omitempty"`
 	Dependents   []string `json:"dependents,omitempty"`
@@ -162,6 +165,7 @@ func (e *Engine) NewView(plan *Plan, opts ViewOptions) *View {
 	v := &View{Format: ViewFormat, Created: time.Now().UTC(), Actor: e.Opts.Actor, Reason: e.Opts.Reason,
 		GitRevision: e.Opts.GitRevision, TraceID: e.traceID, Destroy: plan.Destroy, Kinds: append([]string{}, plan.Kinds()...), Stats: plan.Stats, Outputs: map[string]any{},
 		Providers: map[string]string{}, Hints: plan.Hints, Policies: plan.Policies, skipped: opts.Skipped}
+	v.Stats.Drifted, v.Stats.Differed = plan.SplitDrift()
 	for local, rp := range e.Providers.Resolved {
 		v.Providers[local] = rp.Version
 	}
@@ -253,7 +257,7 @@ func addOutputs(v *View, plan *Plan) {
 // that the state adds.
 func changeViewOf(ch *Change) ChangeView {
 	cv := ChangeView{Addr: ch.Addr, Mode: ch.Mode, Type: ch.Type, Name: ch.Name, Action: ch.Action, Provider: ch.ProviderKey,
-		Reasons: ch.Reasons, Deferred: ch.Deferred, DeferReason: ch.DeferReason, Skipped: ch.Skipped, Refreshed: ch.Refreshed, Drifted: ch.Drifted,
+		Reasons: ch.Reasons, Deferred: ch.Deferred, DeferReason: ch.DeferReason, Skipped: ch.Skipped, Refreshed: ch.Refreshed, Drifted: ch.Drifted, DriftPaths: ch.DriftPaths,
 		Applied: ch.Applied, Dependencies: ch.Deps, Template: ch.Template, Labels: ch.Labels, BeforeLabels: ch.PriorLabels}
 	for _, p := range ch.RequiresReplace {
 		if steps := p.Steps(); len(steps) > 0 {

@@ -8,11 +8,11 @@ Explain why a plan creates, changes, replaces or skips a resource, and read the 
 
 | | `pravo why` | `pravo drift` |
 |---|---|---|
-| Synopsis | `pravo why ADDR... [--refresh=age\|expired\|false\|all]` | `pravo drift [--due [--limit N]] [--plan [--store [--ttl SPAN]]] [--webhook URL]` |
+| Synopsis | `pravo why ADDR... [--refresh=age\|expired\|false\|all]` | `pravo drift [--due [--limit N]] [--plan [--store [--ttl SPAN]]] [--webhook URL] [--strict]` |
 | Does | Makes a plan and explains, for each address, the action, the reasons and what the change reaches. | Reads the real state of every resource, whatever its refresh age, and reports the ones that changed or vanished. With `--due`, reads only the records that are older than their refresh age. With `--plan`, also makes the plan that puts the drifted resources right, and with `--store` keeps it for review. |
 | Changes infrastructure | No. | No. |
 | Writes | Refreshed records, as `pravo plan` does. | Refreshed records of resources that still exist, and a mark on every record that differs from its object or whose object is gone. |
-| Exit code 2 | never | drift found |
+| Exit code 2 | never | drift found (a record that differs only in values the specification does not set is not drift) |
 | Taught in | [B2, Reading a plan](../learn/b02-reading-a-plan.md) | [B9, Drift](../learn/b09-drift.md) |
 
 ### Flags
@@ -26,6 +26,7 @@ Explain why a plan creates, changes, replaces or skips a resource, and read the 
 | `--store` | `drift` | off | With `--plan`: store the plan in the state, as [`pravo plan --store`](plan.md) does, to be listed, approved and applied by its id. It is an error without `--plan`. |
 | `--ttl SPAN` | `drift` | `7d` | With `--store`: keep the plan this long if it is not applied (`90m`, `36h`, `7d`). It is an error without `--store`. |
 | `--webhook URL` | `drift`, `plan approve`, `apply` | none | POST to `URL`: the report for a plain `drift`, an [event](#events) for `drift --plan`, `plan approve` and the apply of a stored plan. |
+| `--strict` | `drift` | off | Also exit 2 when records differ only in values the specification does not set. Without it they are reported and the exit code stays 0. |
 | `--markdown` | `drift` | off | Print the report as Markdown for an issue or a comment: a table of the resources that changed and what happened, and with `--plan` the plan as [`pravo plan --markdown`](plan.md#markdown) prints it. No value is printed. Not with `--json`. |
 | `-t`, `--tag key=value`, `-T` | both | none | Tags, as for `pravo plan`. |
 
@@ -37,7 +38,7 @@ The [global flags](global-flags.md) apply.
 |---|---|---|
 | 0 | both | `why` explained. `drift` found nothing. |
 | 1 | both | An error: a provider failed, or the webhook could not be reached. |
-| 2 | `drift` | Drift was found. |
+| 2 | `drift` | Drift was found: an object that is gone, or one that the plan changes back. With `--strict`, also a record that differs only in values the specification does not set. |
 | 4 | both | Rejected: a node is reserved by another actor. |
 | 6 | both | The specification does not load or evaluate. |
 
@@ -304,6 +305,8 @@ Drift. 1 of 2 resources changed outside pravo:
     - refresh found the real state differs from the state (drift)
 Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
+
+A provider can compute a value anew on each read, an identifier or a timestamp that the specification does not set. A record that differs from the object only in values like that is not drift: the plan has nothing to do about it. `drift` says "No drift.", lists the record under "differed only in values the specification does not set" with the names of the attributes that differ (never their values), exits 0 and sends no `plan.drifted` event. With `--json` the report has `drifted` for the resources the plan acts on, `refreshed_with_differences` for the others, each with its `paths`, and `needs_action`, which is true when `drifted` is not empty. The Graph line of `pravo plan` counts the same way: `drifted` holds only what the plan acts on, and a plan that read only some of the records says that the count covers the ones it read.
 
 The action is the one a plan reports. A resource that vanished shows `create`, and so does one whose object the provider does not recognise as the same: the `local_file` provider identifies a file by the hash of its content, so a file that exists with other content is reported as gone and the plan writes it again. `drift` is not read-only: it writes the mark and a log entry. `drift` writes what it found as a mark on the record, so `pravo plan` shows the same change without reading the object again, a saved plan and `pravo apply` act on it too, and `pravo apply` restores the file. The mark stays until an apply writes the resource.
 

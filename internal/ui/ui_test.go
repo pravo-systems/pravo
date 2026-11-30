@@ -173,10 +173,17 @@ func TestGraphLineAndClosingSentenceSayWhatWasNotRead(t *testing.T) {
 			"Graph: opened 1",
 			"No changes. Your infrastructure matches the configuration.", "planned"},
 		{"drift and several parts",
-			engine.Plan{Changes: []*engine.Change{{Addr: "home", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("x", "y")}},
-				Stats: engine.Stats{Total: 2001, Reached: 2, Skipped: 1999, Refreshed: 3, Drifted: 1, NotRead: 1998}},
-			"Graph: planned 2 · skipped 1999 · refreshed 3 · drifted 1 · not read 1998",
+			engine.Plan{Changes: []*engine.Change{{Addr: "home", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("x", "y"), Drifted: true}},
+				Stats: engine.Stats{Total: 2001, Reached: 2, Skipped: 1999, Refreshed: 3, NotRead: 1998}},
+			"Graph: planned 2 · skipped 1999 · refreshed 3 · drifted 1 · not read 1998 (drift is counted only in the 3 read)",
 			"Plan: 1 to add", "No changes"},
+		{"a read that found only values the specification does not set is not drift",
+			engine.Plan{Changes: []*engine.Change{
+				{Addr: "home", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("x", "y")},
+				{Addr: "role", Type: "aws_iam_role", Action: engine.ActionNoop, Schema: pageBlock(), Prior: page("x", "y"), Planned: page("x", "y"), Drifted: true}},
+				Stats: engine.Stats{Total: 2, Reached: 2, Refreshed: 1}},
+			"Graph: planned 2 · refreshed 1 · refreshed with differences in unset values 1",
+			"Plan: 1 to add", "drifted"},
 	}
 	for _, c := range cases {
 		plan := c.plan

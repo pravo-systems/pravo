@@ -115,6 +115,6 @@ func (p *driftProposal) print(rt *runContext) {
 	default:
 		rt.out.Println()
 		sum := p.Plan.Summary
-		rt.out.Printf("Putting it right adds %d, changes %d and destroys %d. Run \"pravo drift --plan --store\" to keep that plan for review.\n", sum.Add, sum.Change, sum.Destroy)
+		rt.out.Printf("The plan adds %d, changes %d and destroys %d, with the pending changes of the specification that it holds. Run \"pravo drift --plan --store\" to keep that plan for review.\n", sum.Add, sum.Change, sum.Destroy)
 	}
 }

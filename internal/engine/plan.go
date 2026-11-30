@@ -82,6 +82,8 @@ type Change struct {
 	GoneNote string
 	// Drifted reports that the refresh returned something new.
 	Drifted bool
+	// DriftPaths are the attributes in which the read that marked it drifted differed from the record.
+	DriftPaths []string
 	// Forced marks a replacement that was requested rather than required
 	// by a changed attribute.
 	Forced bool
@@ -217,8 +219,13 @@ type Stats struct {
 	Fresh int `json:"fresh"`
 	// NotRead is the number of nodes that were not read and whose record was older than its refresh age.
 	NotRead int `json:"not_read"`
-	// Drifted is the number of refreshed nodes whose state had changed.
+	// Drifted is the number of refreshed nodes whose real state differs from the
+	// record in a way the plan acts on: the object is gone, or the plan changes it.
 	Drifted int `json:"drifted"`
+	// Differed is the number of refreshed nodes whose real state differs from the
+	// record only in values the specification does not set: the record now holds
+	// what was found and the plan does nothing. They are not drift.
+	Differed int `json:"differed,omitempty"`
 	// Opened is the number of ephemeral resources opened during the run.
 	Opened int `json:"opened"`
 	// Called is the number of provider function calls made during the run.
@@ -226,6 +233,22 @@ type Stats struct {
 	// Imported and Moved count import and moved declarations carried out.
 	Imported int `json:"imported"`
 	Moved    int `json:"moved"`
+}
+
+// SplitDrift counts the changes that a read marked drifted: the ones the plan acts on
+// (an object that is gone, or one the plan changes) and the ones that differ only in
+// values the specification does not set, which are a no-op and not drift.
+func (p *Plan) SplitDrift() (acts, differed int) {
+	for _, ch := range p.Changes {
+		switch {
+		case !ch.Drifted:
+		case ch.Action == ActionNoop:
+			differed++
+		default:
+			acts++
+		}
+	}
+	return acts, differed
 }
 
 // Counts summarises a plan.
