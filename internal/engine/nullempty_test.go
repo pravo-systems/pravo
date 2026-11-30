@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-
 func TestDifferingPathsNamesAttributesNeverValues(t *testing.T) {
 	a := []byte(`{"id":"1","arn":"x","tags":{"Name":"a","Env":"p"},"rules":[{"cidr":"1","port":80},{"cidr":"2","port":81}],"empty":[],"n":1.0}`)
 	b := []byte(`{"id":"2","arn":"x","tags":{"Name":"b","Env":"p"},"rules":[{"cidr":"1","port":80},{"cidr":"3","port":81}],"empty":null,"n":1,"added":"v"}`)

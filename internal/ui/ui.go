@@ -361,7 +361,7 @@ func (p *Printer) renderStats(plan *engine.Plan) {
 		parts = append(parts, fmt.Sprintf("within refresh age %d", st.Fresh))
 	}
 	if st.NotRead > 0 {
-		if st.Refreshed > 0 {
+		if st.Drifted+st.Differed > 0 {
 			parts = append(parts, fmt.Sprintf("not read %d (drift is counted only in the %d read)", st.NotRead, st.Refreshed))
 		} else {
 			parts = append(parts, fmt.Sprintf("not read %d", st.NotRead))

@@ -654,7 +654,7 @@ func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftPropos
 func noDriftTail(rep *pravo.DriftReport) string {
 	text := plural(rep.Pending, "pending change", "pending changes") + " from the specification."
 	if n := len(rep.Differed); n > 0 {
-		text = fmt.Sprintf("%s differed only in values the specification does not set; ", plural(n, "record", "records")) + text
+		text = plural(n, "record", "records") + " differed only in values the specification does not set; " + text
 	}
 	return text
 }
