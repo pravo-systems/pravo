@@ -209,8 +209,8 @@ Output:
 ```text
 Error: evaluating .:
 api.local.$source: conflicting values "registry.opentofu.org/hashicorp/local" and "registry.opentofu.org/hashicorp/random":
-    ./cue.mod/gen/pravo.dev/providers/hashicorp/local/local_gen.cue:23:11
-    ./cue.mod/gen/pravo.dev/providers/hashicorp/random/random_gen.cue:23:11
+    ./cue.mod/gen/pravo.dev/providers/hashicorp/local/local_gen.cue:35:11
+    ./cue.mod/gen/pravo.dev/providers/hashicorp/random/random_gen.cue:35:11
     ./lib/service/service.cue:10:11
     ./main.cue:12:9
     ./main.cue:12:53
