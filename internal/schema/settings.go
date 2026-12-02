@@ -54,9 +54,9 @@ package pravo
 	rule: #Plan
 	// What the policy is for.
 	description?: string
-	// Why the rule exists, shown in the Policies section of the viewer.
+	// Why the rule exists, shown with a violation and in the Policies section of the viewer.
 	why?: string
-	// What to do to meet the rule, shown in the Policies section of the viewer.
+	// What to do to meet the rule, shown with a violation and in the Policies section of the viewer.
 	fix?: string
 	// Where the rule is explained, usually a link.
 	docs?: string

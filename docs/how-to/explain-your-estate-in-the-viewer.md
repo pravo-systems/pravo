@@ -91,7 +91,7 @@ no_public_buckets: pravo.#Policy & {
 }
 ```
 
-The Policies section shows the three lines above the rule. Plan time prints the text of the rule's own `error()`, because the policies run from the text that the state stores, and the state does not store these fields.
+The Policies section shows the three lines above the rule. When a plan violates the policy, `pravo plan` and `pravo apply` print them as `Why:`, `Fix:` and `Docs:` lines after the violation. They come from the specification that is loaded, since the state keeps the text of the rule only: a policy that the specification does not declare prints none.
 
 ## 6. Read why a resource is here
 
