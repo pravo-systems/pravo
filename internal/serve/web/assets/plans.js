@@ -5,6 +5,7 @@
 
 import { h, s as svgEl, clear, icon, relTime, relUntil, stamp, plural, signatureMark, actionOf } from './util.js';
 import { Pills } from './pills.js';
+import { linkify } from './notes.js';
 import { QueryMenu, addTerm, removeTerm, removeValues } from './query.js';
 import * as pq from './pquery.js';
 import { touchAction, planCounts, countWords } from './plancount.js';
@@ -493,7 +494,7 @@ function approvalsBox(p, ap) {
   const lines = (ap.needs || []).map((n) => h('li', { class: n.met ? 'ok' : 'chg' }, needWords(n)));
   if (ap.note) lines.push(h('li', { class: 'dim' }, ap.note));
   const skipped = (ap.items || []).length - ok.length;
-  const who = ok.length ? 'Approved by ' + ok.map((it) => it.signer + (it.role ? ' (' + it.role + ')' : '') + (it.at ? ', ' + relTime(it.at) : '')).join('; ') + '.' : (ap.needs || []).length ? 'Nobody has approved it yet.' : '';
+  const who = ok.length ? 'Approved by ' + ok.map((it) => it.signer + (it.role ? ' (' + it.role + ')' : '') + (it.at ? ', ' + relTime(it.at) : '') + (it.comment ? ': \u201c' + it.comment + '\u201d' : '')).join('; ') + '.' : (ap.needs || []).length ? 'Nobody has approved it yet.' : '';
   const open = (ap.needs || []).some((n) => !n.met);
   const out = [h('div', { class: 'rp-why rp-appr' + (open ? '' : ' met') }, h('b', null, open ? 'Waiting for approvals' : 'Approvals'),
     lines.length ? h('ul', null, lines) : null,
@@ -512,7 +513,7 @@ function approveCommand(p) {
 
 export function planStrip(el, p, cb) {
   // a strip that says the same is left as it is: drawing it again takes the focus from the button that has it
-  const sig = p ? [p.id, p.status, p.author, cb.reason || '', cb.replace || 0, JSON.stringify(p.summary || {}), JSON.stringify(p.policies || []), p.planned || 0, p.applied || 0, (p.touches || []).length, JSON.stringify(cb.signatures || null), JSON.stringify(cb.approvals || null), !!cb.onClear, !!cb.onList, p.open ? Math.floor(Date.now() / 60000) : ''].join('|') : '';
+  const sig = p ? [p.id, p.status, p.author, cb.reason || '', cb.replace || 0, JSON.stringify(p.summary || {}), JSON.stringify(p.policies || []), JSON.stringify(cb.notes || []), p.planned || 0, p.applied || 0, (p.touches || []).length, JSON.stringify(cb.signatures || null), JSON.stringify(cb.approvals || null), !!cb.onClear, !!cb.onList, p.open ? Math.floor(Date.now() / 60000) : ''].join('|') : '';
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   clear(el);
@@ -527,16 +528,26 @@ export function planStrip(el, p, cb) {
   if (cb.onList) c = h('button', { class: 'ps-chg', type: 'button', 'aria-label': `${countWords(n, p.status === 'applied')}. List what the plan changes`, 'data-tip': 'List what the plan changes', on: { click: cb.onList } }, c);
   el.append(...[
     h('span', { class: 'ps-eyebrow' }, 'Plan'),
-    cb.reason ? h('span', { class: 'ps-title', title: cb.reason }, cb.reason) : null,
+    cb.reason ? h('span', { class: 'ps-title', title: cb.reason }, linkify(cb.reason, {})) : null,
     h('code', { class: 'ps-id' }, p.id),
     p.status ? statusChip(p.status) : null,
     c,
     p.status === 'partial' && p.applied ? h('span', { class: 'ps-prog dim' }, `${p.applied} of ${p.planned} applied`) : null,
     h('span', { class: 'ps-by dim', 'data-tip': p.created ? stamp(p.created) : null }, p.author ? 'planned by ' : null, byLine(p.author, cb.signatures), signedIcon(cb.signatures), (p.author ? ' \u00b7 ' : '') + relTime(p.created)),
     approvalChip(cb.approvals),
+    planWarns(cb.notes),
     expiryRing(p),
     h('span', { class: 'grow' }),
     cb.onClear ? h('button', { class: 'ps-x', type: 'button', 'aria-label': 'Stop showing this plan', 'data-tip': 'Stop showing this plan', on: { click: cb.onClear } }, h('span', { class: 'i i-x', 'aria-hidden': 'true' })) : null].filter(Boolean));
+}
+
+// planWarns is what the authors of the nodes that a plan changes wrote as a warning ($about.warn): the first one, and
+// the others in the tip. It is there so that it is read before the plan is applied.
+function planWarns(notes) {
+  if (!notes || !notes.length) return null;
+  const rest = notes.length - 1;
+  return h('span', { class: 'ps-warn', 'data-tip': notes.map((n) => n.addr + ': ' + n.warn).join('\n') },
+    h('b', null, 'Warning'), ' ' + notes[0].warn, rest ? h('span', { class: 'dim' }, ` +${rest} more`) : null);
 }
 
 // approvalsIn is the approvals of a plan as its overlay carries them, or null before the overlay is read.

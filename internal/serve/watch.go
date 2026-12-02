@@ -502,6 +502,9 @@ func specSignature(dir string, files []string, generated bool) string {
 		}
 	}
 	set[filepath.Join(dir, "pravo.lock.cue")] = true
+	for _, name := range readmeNames {
+		set[filepath.Join(dir, name)] = true
+	}
 	names := make([]string, 0, len(set))
 	for f := range set {
 		names = append(names, f)

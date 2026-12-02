@@ -54,6 +54,25 @@ package pravo
 	rule: #Plan
 	// What the policy is for.
 	description?: string
+	// Why the rule exists, shown in the Policies section of the viewer.
+	why?: string
+	// What to do to meet the rule, shown in the Policies section of the viewer.
+	fix?: string
+	// Where the rule is explained, usually a link.
+	docs?: string
+}
+
+// A note for the people who read the estate in the viewer. A resource or a group takes it as $about, either as one
+// sentence or as this struct.
+#About: {
+	// One or two sentences: what it is for.
+	summary?: string
+	// Who to ask.
+	owner?: string
+	// Where the procedure is written, usually a link.
+	runbook?: string
+	// Shown while a plan changes it, and in the summary of the plan.
+	warn?: string
 }
 
 // The document that a policy rule is judged against: the JSON of "pravo plan

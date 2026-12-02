@@ -37,6 +37,8 @@ type LapseStep struct {
 	Actor   string    `json:"actor,omitempty"`
 	Command string    `json:"command,omitempty"`
 	Reason  string    `json:"reason,omitempty"`
+	// Chapter names the stretch of the history that the run belongs to, when its reason starts with it in brackets: see chapterOf.
+	Chapter string `json:"chapter,omitempty"`
 	// GitRevision is the revision of the specification the run ran against.
 	GitRevision string `json:"git_revision,omitempty"`
 	// Signature is what the signatures of the run come to, as in a history entry.
@@ -85,7 +87,8 @@ func (m *model) timelapse() *TimeLapse {
 				continue
 			}
 			step := LapseStep{ID: t.ID, Kind: t.Kind, Status: t.Status, Time: t.Started, User: t.User, Actor: t.Actor,
-				Command: scrubCommand(t.Command), Reason: t.Reason, GitRevision: t.GitRevision, Changes: []LapseChange{}}
+				Command: scrubCommand(t.Command), GitRevision: t.GitRevision, Changes: []LapseChange{}}
+			step.Chapter, step.Reason = chapterOf(t.Reason)
 			for _, c := range t.Changes {
 				act := lapseAction(c.Action)
 				if act == "" || strings.HasPrefix(c.Addr, secret) || c.Addr == state.EnvironmentAddr {

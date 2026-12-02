@@ -297,3 +297,7 @@
 .node .tile.fx:hover .tb { stroke-width: 2; stroke: var(--accent); }
 .node .kb.fx:hover .kbr { stroke: var(--accent); stroke-width: 1.5; }
 .node .kb.fx:hover :is(.kbt, .kbg) { fill: var(--text); color: var(--text); }
+
+/* the mark of a note that an author wrote */
+.gl.mk-note, .lane-head .gl.mk-note { color: var(--key); }
+.lane-head .mk-note { opacity: .9; }

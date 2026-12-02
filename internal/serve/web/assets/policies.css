@@ -148,3 +148,7 @@ body:has(.app[data-view="policies"]) .planstrip, body:has(.app[data-view="polici
 
 .po-signed { margin-top: .6rem; } .po-signed summary { cursor: pointer; font: 500 var(--fs-2)/1.4 var(--font-ui); letter-spacing: .04em; color: var(--text-2); padding: .3rem 0; }
 .po-signed[open] summary { margin-bottom: .4rem; }
+.po-explain { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .35rem; font-size: var(--fs-4); }
+.po-explain li { display: grid; grid-template-columns: 3.5rem 1fr; gap: .75rem; }
+.po-explain .k { color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-2); padding-top: .1rem; }
+.po-explain .v { overflow-wrap: anywhere; }

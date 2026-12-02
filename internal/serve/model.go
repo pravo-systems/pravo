@@ -409,6 +409,7 @@ func (m *model) baseNode(addr string, mn *mnode) Node {
 
 // place puts the node in its namespace and creates the namespaces above it.
 func (m *model) place(addr string, mn *mnode) {
+	mn.Note = m.spec.noteSummary(addr)
 	if mn.rec != nil && mn.res == nil && mn.rec.Addr == "" {
 		return // written before addresses were paths: type.name is not a path to split
 	}
@@ -443,6 +444,7 @@ func (m *model) linkNamespaces() {
 	for _, p := range m.nsList {
 		ns := m.namespaces[p]
 		ns.Declared, ns.Definition = m.spec.namespaceRefs(p)
+		ns.About = m.spec.namespaceNote(p)
 	}
 	// an instance of a template says so
 	if m.spec.root != nil {
@@ -890,7 +892,7 @@ func bound(v any, depth int) any {
 
 // project describes what is viewed.
 func (m *model) project() Project {
-	p := Project{Dir: m.srv.opts.Dir, Version: m.srv.opts.Version, LoadedAt: m.built, SpecError: m.spec.err}
+	p := Project{Dir: m.srv.opts.Dir, Version: m.srv.opts.Version, LoadedAt: m.built, SpecError: m.spec.err, Readme: m.spec.readme, Glossary: m.spec.glossary, Tours: m.spec.tours}
 	if m.spec.root != nil {
 		p.Package = m.spec.root.PkgName
 		p.Environment, p.Environments = m.spec.root.Environment, m.spec.root.EnvironmentNames()

@@ -368,7 +368,7 @@ func approveRefusal(s engine.PlanStatus) string {
 }
 
 func planApproveCmd(rt *runContext) *cobra.Command {
-	var webhook string
+	var webhook, comment string
 	cmd := &cobra.Command{
 		Use:   "approve <plan-id>",
 		Short: "Approve a stored plan",
@@ -408,7 +408,7 @@ a plan.approved event is POSTed to that URL.`,
 			if !entry.Status.Open() {
 				return engine.WithCode(engine.ExitStale, fmt.Errorf("%s %s; approving it changes nothing", id, approveRefusal(entry.Status)))
 			}
-			obj, err := ps.Approve(ctx, id)
+			obj, err := ps.Approve(ctx, id, comment)
 			if err != nil {
 				return err
 			}
@@ -420,7 +420,7 @@ a plan.approved event is POSTed to that URL.`,
 				}
 			}
 			if rt.flags.JSON {
-				return emitJSON(map[string]any{"id": id, "approved_by": obj.Signature.Signer, "at": obj.At})
+				return emitJSON(approvedJSON(id, obj))
 			}
 			rt.out.Printf("Approved %s as %s.\n", id, safeName(obj.Signature.Signer))
 			approvalOutlook(ctx, rt, id, obj.Signature.Signer)
@@ -428,6 +428,7 @@ a plan.approved event is POSTed to that URL.`,
 		},
 	}
 	cmd.Flags().StringVar(&webhook, "webhook", "", "POST a plan.approved event as JSON to this URL")
+	cmd.Flags().StringVar(&comment, "comment", "", "a line that says why you approve (at most 280 bytes), signed with the approval and shown beside it in the viewer")
 	return cmd
 }
 
@@ -885,4 +886,13 @@ func printKinds(rt *runContext, plan *engine.Plan) {
 	if kinds := plan.Kinds(); len(kinds) > 0 {
 		rt.out.Printf("  changes: %s\n", strings.Join(kinds, ", "))
 	}
+}
+
+// approvedJSON is what "plan approve --json" prints.
+func approvedJSON(id string, obj *engine.PlanSignature) map[string]any {
+	out := map[string]any{"id": id, "approved_by": obj.Signature.Signer, "at": obj.At}
+	if obj.Comment != "" {
+		out["comment"] = obj.Comment
+	}
+	return out
 }

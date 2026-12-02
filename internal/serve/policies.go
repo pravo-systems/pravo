@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"sort"
 
+	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/engine"
 	"github.com/pravo-systems/pravo/internal/protect"
 	"github.com/pravo-systems/pravo/internal/state"
@@ -41,14 +42,7 @@ func (m *model) buildPolicies(rev string) {
 			judged[ref] = append(judged[ref], JudgedRun{ID: t.ID, Kind: t.Kind, Status: t.Status, Time: t.Started})
 		}
 	}
-	declared := map[string]string{}
-	described := map[string]string{}
-	if root := m.spec.root; root != nil {
-		for _, p := range root.Policies {
-			declared[state.PolicyName(p.Name)] = p.Rule
-			described[state.PolicyName(p.Name)] = p.Description
-		}
-	}
+	declared, described, explained := m.declaredPolicies()
 	names := map[string]bool{}
 	for n := range history {
 		names[n] = true
@@ -64,6 +58,9 @@ func (m *model) buildPolicies(rev string) {
 	for _, name := range order {
 		vs := history[name]
 		info := PolicyInfo{Name: m.clipText(policyDisplay(name)), Versions: []PolicyVersionInfo{}, Description: m.clipText(described[name]), Source: m.spec.polRefs[name]}
+		if p := explained[name]; p != nil {
+			info.Why, info.Fix, info.Docs = m.clipText(p.Why), m.clipText(p.Fix), m.clipText(p.Docs)
+		}
 		info.Written = m.policySource(info.Source)
 		rule, isDeclared := declared[name]
 		info.Declared = isDeclared
@@ -132,6 +129,19 @@ func (m *model) buildPolicies(rev string) {
 		m.polText[m.clipText(policyDisplay(name))] = pt
 	}
 	m.polJSON, _ = json.Marshal(doc)
+}
+
+// declaredPolicies reads the policies that the specification declares by name: the rule, the description and the policy itself.
+func (m *model) declaredPolicies() (declared, described map[string]string, explained map[string]*config.Policy) {
+	declared, described, explained = map[string]string{}, map[string]string{}, map[string]*config.Policy{}
+	if root := m.spec.root; root != nil {
+		for _, p := range root.Policies {
+			declared[state.PolicyName(p.Name)] = p.Rule
+			described[state.PolicyName(p.Name)] = p.Description
+			explained[state.PolicyName(p.Name)] = p
+		}
+	}
+	return declared, described, explained
 }
 
 // planPolicies lists what a plan does to the policies, by the names of the Policies section.

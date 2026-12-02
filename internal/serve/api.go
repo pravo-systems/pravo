@@ -49,6 +49,26 @@ type Project struct {
 	// them in the order of the promotion flow. Both are empty for a specification without any.
 	Environment  string   `json:"environment,omitempty"`
 	Environments []string `json:"environments,omitempty"`
+	// Readme is the README.md of the project directory, the front page of the estate, when there is one.
+	Readme *About `json:"readme,omitempty"`
+	// Glossary is the terms that the specification explains ($glossary), by term, and Tours the guided tours it offers ($tours).
+	Glossary map[string]string `json:"glossary,omitempty"`
+	Tours    []Tour            `json:"tours,omitempty"`
+}
+
+// Tour is a guided walk through the estate that the specification offers: steps, each of which points at a node or a group.
+type Tour struct {
+	Name  string     `json:"name"`
+	Steps []TourStep `json:"steps"`
+}
+
+// TourStep is one step of a tour. At is the address of a node or a group, Say what to read there, Title an optional heading,
+// and View the section to show it in ("inventory", "plans", "policies", "timelapse"; empty for the inventory).
+type TourStep struct {
+	At    string `json:"at"`
+	Say   string `json:"say"`
+	Title string `json:"title,omitempty"`
+	View  string `json:"view,omitempty"`
 }
 
 // StateInfo describes the state that is read.
@@ -148,6 +168,9 @@ type Node struct {
 	// Source is where the node is written in the specification: the field that
 	// holds it. It is nil for a node that is only in the state.
 	Source *Ref `json:"source,omitempty"`
+	// Note is the summary of the note that the author wrote for the node (see About), "" when there is none. Detail has the
+	// whole note.
+	Note string `json:"note,omitempty"`
 }
 
 // Edge says that Dependent depends on Dependency: data flows from Dependency to
@@ -175,6 +198,8 @@ type Namespace struct {
 	Definition *Ref `json:"definition,omitempty"`
 	// Template names the template that the namespace is an instance of, when it carries the marker.
 	Template *NamespaceTemplate `json:"template,omitempty"`
+	// About is the note that the author wrote for the group, when there is one.
+	About *About `json:"about,omitempty"`
 }
 
 // NamespaceTemplate is the template an instance was made from.
@@ -223,6 +248,8 @@ type PlanInfo struct {
 	// stored plans (StoredPlan.Conflicts) says what cannot.
 	Stale   bool     `json:"stale,omitempty"`
 	Reasons []string `json:"reasons,omitempty"`
+	// Notes are the warnings that authors wrote ($about.warn) for the nodes that the plan changes: what to know before applying.
+	Notes   []PlanNote `json:"notes,omitempty"`
 	Summary struct {
 		Add         int `json:"add"`
 		Change      int `json:"change"`
@@ -282,6 +309,8 @@ type PlanApproval struct {
 	Claimed string    `json:"claimed,omitempty"`
 	Role    string    `json:"role,omitempty"`
 	At      time.Time `json:"at,omitempty"`
+	// Comment is the line that the approver signed with the approval; only an approval that verified has one.
+	Comment string `json:"comment,omitempty"`
 }
 
 // PlanSignatures are the signatures of a stored plan. No Items and no Note is a plan with
@@ -337,6 +366,10 @@ type Detail struct {
 	Lock           *LockInfo       `json:"lock,omitempty"`
 	Times          Times           `json:"times"`
 	Notes          []string        `json:"notes,omitempty"`
+	// About is the note that the author wrote for the node, and Why says in sentences why the node is in the estate, from
+	// what the viewer knows: where it is written, who made it and for what reason, what depends on it.
+	About *About   `json:"about,omitempty"`
+	Why   []string `json:"why,omitempty"`
 	// AsOf is set when the request named a run (at=ID): the node as that run left it. Attrs are the attributes it held
 	// then, worked out from the diffs that the later runs recorded; Change, Lock and Times are left out.
 	AsOf *AsOf `json:"as_of,omitempty"`
@@ -431,17 +464,19 @@ type SecretVersion struct {
 
 // HistoryEntry is a transaction that wrote the node.
 type HistoryEntry struct {
-	ID        string    `json:"id"`
-	Kind      string    `json:"kind"`
-	Status    string    `json:"status"`
-	Time      time.Time `json:"time"`
-	User      string    `json:"user,omitempty"`
-	Actor     string    `json:"actor,omitempty"`
-	Command   string    `json:"command,omitempty"`
-	Reason    string    `json:"reason,omitempty"`
-	Action    string    `json:"action,omitempty"`
-	RevBefore int       `json:"rev_before,omitempty"`
-	RevAfter  int       `json:"rev_after,omitempty"`
+	ID      string    `json:"id"`
+	Kind    string    `json:"kind"`
+	Status  string    `json:"status"`
+	Time    time.Time `json:"time"`
+	User    string    `json:"user,omitempty"`
+	Actor   string    `json:"actor,omitempty"`
+	Command string    `json:"command,omitempty"`
+	Reason  string    `json:"reason,omitempty"`
+	// Chapter is the stretch of the history that the run belongs to, taken from the start of its reason: see chapterOf.
+	Chapter   string `json:"chapter,omitempty"`
+	Action    string `json:"action,omitempty"`
+	RevBefore int    `json:"rev_before,omitempty"`
+	RevAfter  int    `json:"rev_after,omitempty"`
 	// Plan is the stored plan an apply ran from, and GitRevision the revision of
 	// the specification it ran against, as the transaction recorded them.
 	Plan        string `json:"plan,omitempty"`
@@ -581,6 +616,12 @@ type PlanPolicy struct {
 	Change string `json:"change"`
 	// Base is the number of the version in force when the plan was made, 0 for none.
 	Base int `json:"base"`
+}
+
+// PlanNote is the warning of the author of a node that a plan changes.
+type PlanNote struct {
+	Addr string `json:"addr"`
+	Warn string `json:"warn"`
 }
 
 // PlanChange is a resource that a stored plan changes.
@@ -1240,6 +1281,10 @@ type PolicyInfo struct {
 	Declared bool   `json:"declared"`
 	// Description is what the specification says the policy is for; empty when it says nothing or does not declare the policy.
 	Description string `json:"description,omitempty"`
+	// Why, Fix and Docs are what the specification says about why the policy exists, what to do to meet it and where it is explained.
+	Why  string `json:"why,omitempty"`
+	Fix  string `json:"fix,omitempty"`
+	Docs string `json:"docs,omitempty"`
 	// Source is where the specification writes the policy.
 	Source *Ref `json:"source,omitempty"`
 	// Written is the policy as the specification writes it, with the lines around it kept out; nil when the specification does not load or the file cannot be read.

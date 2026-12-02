@@ -27,6 +27,18 @@ type GenOptions struct {
 
 // MetaCUE is the CUE source of the meta fields accepted in resource bodies.
 const MetaCUE = `
+// What the viewer shows beside a resource or a group: a note for the people who read the estate.
+#About: {
+	// One or two sentences: what it is for.
+	summary?: __string
+	// Who to ask.
+	owner?: __string
+	// Where the procedure is written, usually a link.
+	runbook?: __string
+	// Shown while a plan changes it, and in the summary of the plan.
+	warn?: __string
+}
+
 // Lifecycle customisations for a managed resource.
 #Lifecycle: {
 	create_before_destroy?: __bool
@@ -101,6 +113,8 @@ const discoveryMeta = `		// The most objects one run lists. Leave out for the pr
 const resourceMeta = `		// Additional dependencies, as references to other resources.
 		$depends_on?: [..._]
 		$lifecycle?: #Lifecycle
+		// A note for the people who read the estate in the viewer: a sentence, or an #About.
+		$about?: __string | #About
 		// Marks of the resource that a policy can read, such as protected: "true".
 		// They reach the provider as nothing: they are kept in the state and shown
 		// in the plan document as labels.
@@ -109,6 +123,8 @@ const resourceMeta = `		// Additional dependencies, as references to other resou
 
 const dataMeta = `		// Additional dependencies, as references to other resources.
 		$depends_on?: [..._]
+		// A note for the people who read the estate in the viewer: a sentence, or an #About.
+		$about?: __string | #About
 `
 
 // GenerateCUE renders the provider schema as CUE source for package pkgName.

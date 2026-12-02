@@ -26,6 +26,8 @@ const GLYPH = {
   grid: [['fill', 'M3 3h3v3H3zM6.5 3h3v3h-3zM10 3h3v3h-3zM3 6.5h3v3H3zM6.5 6.5h3v3h-3zM10 6.5h3v3h-3zM3 10h3v3H3zM6.5 10h3v3h-3zM10 10h3v3h-3z']],
   up: [['line', 'M4.5 9.8L8 6.2l3.5 3.6']],
   plus: [['line', 'M8 3.5v9M3.5 8h9']],
+  // a note that an author wrote: a small page with two lines
+  note: [['line', 'M3.5 2.5h9v11h-9zM5.8 6h4.4M5.8 8.6h4.4M5.8 11.2h2.4']],
   // an output: a value leaves the root through a door
   out: [['line', 'M7 3.5H3.6v9H7M7.6 8h5.8M11 5.4L13.6 8 11 10.6']],
   // a data source reads: an eye; an ephemeral resource lives for a run: an hourglass
@@ -63,6 +65,14 @@ function glyph(name, x, y, size, cls) {
   return g;
 }
 
+// noteGlyph is the mark of a node or a group that an author wrote a note for. The note's first sentence is its hover; the
+// inspector has the whole note.
+function noteGlyph(x, y, summary) {
+  const g = glyph('note', x, y, 13, 'mk mk-note');
+  g.append(s('title', null, summary));
+  return g;
+}
+
 // declMark is the marker of what is declared and not created yet: a square, filled when all of it is, half filled when
 // part of it is. The shape tells the two apart, not a colour.
 function declMark(x, y, part) {
@@ -81,12 +91,12 @@ function declGlyph(x, y, part, words) {
 
 // what an item shows: when it changes the element is built again
 function itemSig(x, ctx) {
-  if (x.kind === 'node') return [x.n.name, x.n.type, x.n.action, x.n.drifted, x.n.gone, x.n.locked, x.n.sensitive, x.n.presence, x.n.mode, pvClass(providerOf(x.n.type, x.n.provider)), ctx.hasPlan, x.look, (x.n.plans || []).join(','), x.n.overlap ? 1 : 0,
+  if (x.kind === 'node') return [x.n.name, x.n.type, x.n.note || '', x.n.action, x.n.drifted, x.n.gone, x.n.locked, x.n.sensitive, x.n.presence, x.n.mode, pvClass(providerOf(x.n.type, x.n.provider)), ctx.hasPlan, x.look, (x.n.plans || []).join(','), x.n.overlap ? 1 : 0,
     x.n.draft || x.n.boardEdit ? 'd' + x.n.incomplete + (x.n.adopts ? 'a' : '') + (x.n.proposed ? 'g' : '') + (x.n.boardEdit || '') + (x.n.foldInto || '') + (x.n.sockets || []).map((k) => k.name + (k.required ? '!' : '') + (k.wired ? '+' : '')).join(',') : '', x.n.boardAction || ''].join('|');
   if (x.kind === 'ctl') return [x.shown, x.total].join('|');
   const a = x.agg;
   const pi = plansIn(x, ctx);
-  return [x.kind, pi.list.map((p) => p.id).join(','), pi.overlap ? 1 : 0, a.n, a.out, a.plan, a.create, a.update, a.replace, a.delete, a.drifted, a.gone, a.sensitive, a.locked, a.orphan, a.decl, a.managed, x.look, x.h, x.kind === 'namespace' ? x.ns.kids.length : '', x.kind === 'namespace' && x.ns.template ? x.ns.template.name : ''].join('|');
+  return [x.kind, pi.list.map((p) => p.id).join(','), pi.overlap ? 1 : 0, a.n, a.out, a.plan, a.create, a.update, a.replace, a.delete, a.drifted, a.gone, a.sensitive, a.locked, a.orphan, a.decl, a.managed, x.look, x.h, x.kind === 'namespace' ? x.ns.kids.length : '', x.kind === 'namespace' && x.ns.template ? x.ns.template.name : '', x.kind === 'namespace' && x.ns.about ? x.ns.about.summary : ''].join('|');
 }
 
 const trunc = (t, n) => (t.length > n ? t.slice(0, Math.max(1, n - 1)) + '…' : t);
@@ -613,6 +623,7 @@ export class GraphView {
     if (n.sensitive > 0) marks.push('lock');
     if (n.presence === 'state') marks.push('orphan');
     if (n.presence === 'spec') marks.push('decl');
+    if (n.note) marks.push('note');
     const g = s('g', { class: nodeClasses(n, this.ctx) + ' neutral', role: 'button', 'aria-label': describeNode(n, this.ctx) });
     const inn = s('g', { class: 'in' });
     g.append(zone(W, H));
@@ -631,7 +642,7 @@ export class GraphView {
       inn.append(b);
     }
     let mx = W - 12 - 13;
-    for (const m of marks) { inn.append(m === 'decl' ? declGlyph(mx + 2, 30, 'all', 'not published') : glyph(m, mx, 28, 13, 'mk mk-' + m)); mx -= 16; }
+    for (const m of marks) { inn.append(m === 'decl' ? declGlyph(mx + 2, 30, 'all', 'not published') : m === 'note' ? noteGlyph(mx, 28, n.note) : glyph(m, mx, 28, 13, 'mk mk-' + m)); mx -= 16; }
     inn.append(this.kindBadge('output', H));
     g.append(inn);
     return g;
@@ -647,6 +658,7 @@ export class GraphView {
     if (n.gone) marks.push('gone');
     if (n.presence === 'state') marks.push('orphan');
     if (n.presence === 'spec' && n.mode === 'managed' && !n.draft) marks.push('decl');
+    if (n.note) marks.push('note');
     const act = actionOf(n.action);
     const badge = !!(act && act.glyph);
     const pv = providerOf(n.type, n.provider);
@@ -674,7 +686,7 @@ export class GraphView {
       inn.append(b);
     }
     let mx = W - 12 - 13;
-    for (const m of marks) { inn.append(m === 'decl' ? declGlyph(mx + 2, 30, 'all', 'declared only') : glyph(m, mx, 28, 13, 'mk mk-' + m)); mx -= 16; }
+    for (const m of marks) { inn.append(m === 'decl' ? declGlyph(mx + 2, 30, 'all', 'declared only') : m === 'note' ? noteGlyph(mx, 28, n.note) : glyph(m, mx, 28, 13, 'mk mk-' + m)); mx -= 16; }
     const kind = isEnv(n) ? 'env' : isSecret(n) ? 'secret' : n.mode === 'data' || n.mode === 'ephemeral' ? n.mode : '';
     if (kind) inn.append(this.kindBadge(kind, H));
     // with a plan loaded the node says its action in a word, on the bottom edge, as well as in the glyph of its badge
@@ -794,7 +806,8 @@ export class GraphView {
     inn.append(planBadges(agg, W - 14, 14, true, bare));
     // the subtitle gives what fits, longest first
     const tplm = isNs && it.ns.template;
-    const markW = marks.reduce((w, [, c]) => w + String(c).length * 7 + 23, 0) + (tplm ? 21 : 0);
+    const aboutm = isNs && it.ns.about;
+    const markW = marks.reduce((w, [, c]) => w + String(c).length * 7 + 23, 0) + (tplm ? 21 : 0) + (aboutm ? 21 : 0);
     const room = chars(W - 38 - 14 - markW, 12);
     let opts;
     if (isNs) {
@@ -813,6 +826,11 @@ export class GraphView {
       const tg = s('g', { class: 'mkc mk-tpl' });
       tg.append(s('title', null, `An instance of the template ${it.ns.template.title}`), glyph('tpl', mx, 33, 13, 'mk mk-tpl'));
       inn.append(tg);
+      mx -= 8;
+    }
+    if (aboutm) {
+      mx -= 13;
+      inn.append(noteGlyph(mx, 33, it.ns.about.summary));
       mx -= 8;
     }
     for (const [m, count] of marks) {
@@ -870,13 +888,17 @@ export class GraphView {
     const hs = s('g', { class: 'hs' });
     const tg = glyph('tpl', 0, 0, 16, 'mk-tpl');
     const tt = s('title', null, '');
+    const ng = glyph('note', 0, 0, 16, 'mk-note');
+    const nt = s('title', null, '');
+    ng.append(nt);
+    ng.setAttribute('style', 'display:none');
     tg.append(tt);
     tg.setAttribute('style', 'display:none');
-    hs.append(glyph('chevD', 0, 0, 16, 'chv'), lbl, tg, cnt, s('g', { class: 'lpb' }));
+    hs.append(glyph('chevD', 0, 0, 16, 'chv'), lbl, tg, ng, cnt, s('g', { class: 'lpb' }));
     head.append(hs);
     hg.append(hit, head);
     this.headLayer.append(hg);
-    const r = { g, hg, rect, hit, head, hs, lbl, cnt, tg, tt, box: null, leaving: false };
+    const r = { g, hg, rect, hit, head, hs, lbl, cnt, tg, tt, ng, nt, box: null, leaving: false };
     this.updateLane(r, L, ns);
     return r;
   }
@@ -897,8 +919,13 @@ export class GraphView {
     r.tg.style.display = tmark ? '' : 'none';
     r.tg.setAttribute('transform', `translate(${20 + w + 6} -1) scale(${14 / 16})`);
     r.tt.textContent = tmark ? `An instance of the template ${ns.template.title}` : '';
-    r.cnt.setAttribute('x', 20 + w + 6 + tmark);
-    const cw = agg ? count.length * 7.4 + 6 + tmark : 0;
+    // a group with a note wears the mark of the note after its label (and its template mark), and says the first sentence on hover
+    const nmark = ns && ns.about ? 19 : 0;
+    r.ng.style.display = nmark ? '' : 'none';
+    r.ng.setAttribute('transform', `translate(${20 + w + 6 + tmark} -1) scale(${14 / 16})`);
+    r.nt.textContent = nmark ? ns.about.summary : '';
+    r.cnt.setAttribute('x', 20 + w + 6 + tmark + nmark);
+    const cw = agg ? count.length * 7.4 + 6 + tmark + nmark : 0;
     let x = 20 + w + 6 + cw + 10;
     if (agg && agg.plan) {
       pb.append(planBadges(agg, x, 1, false));

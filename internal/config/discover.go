@@ -18,7 +18,7 @@ import (
 
 // reservedTop lists the top-level fields that are not searched for
 // resources: they have a meaning of their own.
-var reservedTop = map[string]bool{"$settings": true, "$environments": true, "$environment": true}
+var reservedTop = map[string]bool{"$settings": true, "$environments": true, "$environment": true, "$glossary": true, "$tours": true}
 
 // discover finds every resource in the evaluated specification. A resource
 // is any struct that carries the identity fields of a generated definition:
@@ -58,7 +58,7 @@ func (r *Root) discover() error {
 		// resource is a mistake, such as a $moved list that has no meaning here: a
 		// silent no-op would let a rename destroy and create.
 		if name := sel.Unquoted(); strings.HasPrefix(name, "$") && len(r.Resources)+len(r.decls) == before {
-			return fmt.Errorf("%s: a top-level field that starts with $ is a provider ($name: pkg.#Provider), $settings or $environments; this one declares none of them. To rename a resource, put $from: \"old\" in the resource itself", name)
+			return fmt.Errorf("%s: a top-level field that starts with $ is a provider ($name: pkg.#Provider), $settings, $environments, $glossary or $tours; this one declares none of them. To rename a resource, put $from: \"old\" in the resource itself", name)
 		}
 	}
 	if err := r.checkCaseCollisions(); err != nil {
@@ -694,6 +694,9 @@ func newPolicy(v cue.Value, p cue.Path) (*Policy, error) {
 	}
 	desc, _ := v.LookupPath(cue.ParsePath("description")).String()
 	pol := &Policy{Name: p.String(), Path: p, Description: desc, Rule: rule}
+	for name, dst := range map[string]*string{"why": &pol.Why, "fix": &pol.Fix, "docs": &pol.Docs} {
+		*dst, _ = v.LookupPath(cue.ParsePath(name)).String()
+	}
 	pol.File, pol.Fields = ruleFields(rv)
 	return pol, nil
 }

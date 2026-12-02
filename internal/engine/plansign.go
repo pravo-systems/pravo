@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/pravo-systems/pravo/internal/protect"
 	"github.com/pravo-systems/pravo/internal/state"
@@ -57,6 +58,9 @@ type PlanSignature struct {
 	ID        string             `json:"id"`
 	At        time.Time          `json:"at"`
 	Signature *protect.Signature `json:"signature"`
+	// Comment is what the signer wrote with an approval, one line. It is part of what the signature covers, so that a comment
+	// that was changed afterwards reads as a signature that does not verify.
+	Comment string `json:"comment,omitempty"`
 }
 
 // PlanDigest is the SHA-256 of a plan file, in hex.
@@ -65,8 +69,32 @@ func PlanDigest(plain []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func planSigParts(digest string, at time.Time) [][]byte {
-	return [][]byte{[]byte(digest), []byte(at.UTC().Format(time.RFC3339Nano))}
+// planSigParts are the parts a signature of a plan covers. A comment is a third part, and no comment adds none, so that a
+// signature made without one is the one it always was.
+func planSigParts(digest string, at time.Time, comment string) [][]byte {
+	parts := [][]byte{[]byte(digest), []byte(at.UTC().Format(time.RFC3339Nano))}
+	if comment != "" {
+		parts = append(parts, []byte(comment))
+	}
+	return parts
+}
+
+// MaxApprovalComment bounds the comment of an approval, in bytes.
+const MaxApprovalComment = 280
+
+// ApprovalComment cleans the comment of an approval: one line, no control characters, at most MaxApprovalComment bytes.
+func ApprovalComment(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+	if len(s) > MaxApprovalComment {
+		s = strings.ToValidUTF8(s[:MaxApprovalComment], "")
+	}
+	return s
 }
 
 // signPlan makes the signature of the plan file data, or none for a state that is not
@@ -76,7 +104,7 @@ func (ps *PlanStore) signPlan(data []byte) (*PlanSignature, error) {
 		return nil, nil
 	}
 	at := ps.now()
-	sig, ok, err := ps.st.SignMessage(protect.DomainPlan, planSigParts(PlanDigest(data), at)...)
+	sig, ok, err := ps.st.SignMessage(protect.DomainPlan, planSigParts(PlanDigest(data), at, "")...)
 	if err != nil {
 		return nil, fmt.Errorf("storing the plan: %w", err)
 	}
@@ -203,6 +231,8 @@ type PlanVerdict struct {
 	// Key is the fingerprint of the signing key that the object names, verified or not.
 	Key string
 	At  time.Time
+	// Comment is what an approval said with it; empty for a signature that did not verify.
+	Comment string
 }
 
 // PlanDigest returns the digest of a stored plan: the SHA-256 in hex of the plan file
@@ -280,8 +310,12 @@ func (ps *PlanStore) verdicts(ctx context.Context, id, digest string, readers []
 			out = append(out, PlanVerdict{Status: protect.SigInvalid})
 			continue
 		}
-		status, name := protect.VerifySignature(obj.Signature, readers, domain, ps.lineage(), planSigParts(digest, obj.At)...)
-		out = append(out, PlanVerdict{Status: status, Signer: name, Claimed: obj.Signature.Signer, Key: obj.Signature.Key, At: obj.At})
+		status, name := protect.VerifySignature(obj.Signature, readers, domain, ps.lineage(), planSigParts(digest, obj.At, obj.Comment)...)
+		v := PlanVerdict{Status: status, Signer: name, Claimed: obj.Signature.Signer, Key: obj.Signature.Key, At: obj.At}
+		if status == protect.SigVerified {
+			v.Comment = obj.Comment
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }

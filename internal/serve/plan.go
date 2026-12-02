@@ -193,7 +193,7 @@ func (s *Server) overlay(ctx context.Context, m *model, pf *engine.PlanFile, dis
 		c := pf.Counts()
 		po.info.Summary.Add, po.info.Summary.Change, po.info.Summary.Destroy, po.info.Summary.Read = c.Add, c.Change, c.Destroy, c.Read
 	}
-	po.info.Hints = renameHints(m, pf)
+	po.info.Hints, po.info.Notes = renameHints(m, pf), m.planNotes(po)
 	if len(po.info.Reasons) > 0 {
 		po.info.Stale = true
 	}
@@ -732,4 +732,25 @@ func renameHints(m *model, pf *engine.PlanFile) []string {
 		}
 	}
 	return hints
+}
+
+// maxPlanNotes bounds the warnings listed for a plan.
+const maxPlanNotes = 20
+
+// planNotes lists the warnings that authors wrote for the nodes that the plan still changes, by address.
+func (m *model) planNotes(po *planOverlay) []PlanNote {
+	var out []PlanNote
+	for addr, e := range po.entries {
+		if e.applied || e.action == "" || e.action == "no-op" || e.action == "read" {
+			continue
+		}
+		if a := m.spec.notes[addr]; a != nil && a.Warn != "" {
+			out = append(out, PlanNote{Addr: addr, Warn: m.clipText(a.Warn)})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Addr < out[j].Addr })
+	if len(out) > maxPlanNotes {
+		out = out[:maxPlanNotes]
+	}
+	return out
 }

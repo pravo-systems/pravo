@@ -75,6 +75,16 @@ type specState struct {
 	cueMu sync.Mutex
 	// env is the environment the specification was loaded for, empty without one.
 	env string
+	// notes are the notes that authors wrote, by address (resources and outputs), nsNotes those of groups, by path,
+	// and readme the README of the project: see notes.go.
+	notes      map[string]*About
+	nsNotes    map[string]*About
+	noteMu     sync.Mutex
+	readme     *About
+	readmePath string
+	// glossary and tours are $glossary and $tours of the specification.
+	glossary map[string]string
+	tours    []Tour
 }
 
 // loadSpec loads the specification of the project. A specification that does
@@ -82,7 +92,7 @@ type specState struct {
 func loadSpec(opts Options, sig string) *specState {
 	ss := &specState{sig: sig, loaded: time.Now().UTC(), edges: map[string][]string{}, refs: map[string]*Ref{}, discRefs: map[string]*Ref{}, polRefs: map[string]*Ref{},
 		allowed: map[string]bool{}, real: map[string]string{}, namespaces: map[string][2]*Ref{}, byPath: map[string]*config.Resource{},
-		abs: map[string]string{}, typeDefs: map[string]*Ref{}, outputs: map[string]*config.Output{}}
+		abs: map[string]string{}, typeDefs: map[string]*Ref{}, outputs: map[string]*config.Output{}, notes: map[string]*About{}, nsNotes: map[string]*About{}}
 	dir := opts.Dir
 	lo := config.LoadOptions{Tags: opts.Tags, SysTags: opts.SysTags, Env: opts.Env}
 	ss.lock, _ = engine.ReadLock(dir)
@@ -133,6 +143,18 @@ func loadSpec(opts Options, sig string) *specState {
 		}
 	}
 	ss.computeEdges()
+	ss.readme, ss.readmePath = readmeOf(root.Dir)
+	ss.glossary, ss.tours = readGlossary(root.Value), readTours(root.Value)
+	for _, r := range root.Resources {
+		if a := ss.noteAt(r.Path); a != nil {
+			ss.notes[r.Address()] = a
+		}
+	}
+	for _, o := range root.Outputs {
+		if a := ss.noteAt(o.Path); a != nil {
+			ss.notes[o.Name] = a
+		}
+	}
 	for _, r := range root.Resources {
 		if _, ok := ss.refs[r.Address()]; ok {
 			continue

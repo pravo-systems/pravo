@@ -11,6 +11,7 @@ import { h, clear, icon, plural, relTime, stamp, fmt, signatureMark } from './ut
 import { tokenize } from './cue.js';
 import { attachFolds } from './fold.js';
 import { StudioView } from './studio.js';
+import { linkify } from './notes.js';
 
 // STATUS says what a policy is to the next apply, in words and in the one colour that means a decision is waiting.
 const STATUS = {
@@ -214,10 +215,19 @@ export class PoliciesView {
         fact('signed', head ? this.sig(head) : h('b', null, '–')),
         fact('written', head ? h('b', { title: stamp(head.at) }, relTime(head.at)) : h('b', null, '–')),
         fact('judged', h('b', null, p.judged ? plural(p.judged, 'run') : 'none yet'))),
+      this.explain(p),
       this.pending(p),
       this.rule(p),
       this.written(p),
       this.history(p));
+  }
+
+  // explain is what the author of the policy wrote for the person who meets it: why it is there, how to fix a change it
+  // blocks, and where to read more. A policy that says none of it shows nothing.
+  explain(p) {
+    if (!p.why && !p.fix && !p.docs) return null;
+    const line = (k, v) => v ? h('li', null, h('span', { class: 'k' }, k), h('span', { class: 'v' }, linkify(v, {}))) : null;
+    return h('ul', { class: 'po-explain' }, line('why', p.why), line('fix', p.fix), line('docs', p.docs));
   }
 
   sig(v) {

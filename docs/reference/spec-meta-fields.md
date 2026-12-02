@@ -22,6 +22,7 @@ Meta fields are not part of the provider schema. They all start with `$`, so the
 | `$depends_on` | list of references | resource, data, ephemeral | Dependencies that have no data flow. |
 | `$lifecycle` | `#Lifecycle` | resource | `create_before_destroy`, `prevent_destroy`, `ignore_changes`, `refresh`. |
 | `$labels` | map of strings | resource | Marks that a policy can read, such as `protected: "true"`. They go to no provider. See [Labels](#labels). |
+| `$about` | string or `#About` | resource, data; a group | A note for the people who read the estate in the viewer: `summary`, `owner`, `runbook` and `warn`. See [About](#about). |
 | `$from` | string | resource, data; a group of resources | The address the record had before. See [Moves and imports](spec-moves-and-imports.md). |
 | `$import` | string or struct | resource | The id of an existing object to adopt, or its identity. See [Moves and imports](spec-moves-and-imports.md#import). |
 
@@ -98,6 +99,18 @@ vault: $local.#Resource.local_file & {
 	filename: "vault.txt"
 	content:  "secret"
 	$labels: {protected: "true", owner: "platform"}
+}
+```
+
+## About
+
+`$about` is a note for the person who reads the estate in `pravo serve`. A string is the note. A struct has `summary`, `owner`, `runbook` and `warn`, all strings. The viewer shows `warn` on the node while a plan changes it. A comment above the declaration is a note too; see [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md). No provider receives it and no plan changes by it. A package generated before `$about` existed needs `pravo init` to learn it.
+
+```cue
+vault: $local.#Resource.local_file & {
+	filename: "vault.txt"
+	content:  "secret"
+	$about: {summary: "The vault file.", owner: "platform"}
 }
 ```
 

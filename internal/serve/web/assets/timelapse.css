@@ -151,3 +151,4 @@ body:has(.app[data-view="timelapse"]) .planstrip, body:has(.app[data-view="timel
 .lapse-back[hidden] { display: none; }
 .lapse-back .i { width: .9rem; height: .9rem; }
 @media (max-width: 68.75em) { .asof-x { display: none; } .asof { padding-right: 1rem; } }
+.tl-chap { margin: 0; }

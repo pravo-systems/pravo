@@ -8,6 +8,7 @@ import { GraphView, Minimap } from './graph.js';
 import { Pills } from './pills.js';
 import { ListView } from './list.js';
 import { Inspector } from './inspector.js';
+import { TourStrip } from './tour.js';
 import { Plans, planStrip, avatar, statusLabel } from './plans.js';
 import { AccessView } from './access.js';
 import { DiscoveryView } from './discovery.js';
@@ -424,6 +425,7 @@ function renderPlans() {
     onList: p ? () => openPlan(p.id) : null,
     signatures: p && S.graph && S.graph.plan && S.graph.plan.id === p.id ? S.graph.plan.signatures : null,
     approvals: p && S.graph && S.graph.plan && S.graph.plan.id === p.id ? S.graph.plan.approvals : null,
+    notes: p && S.graph && S.graph.plan && S.graph.plan.id === p.id ? S.graph.plan.notes : null,
     onClear: p ? () => selectPlan(null) : null,
   });
 }
@@ -737,6 +739,23 @@ function selectNode(addr, o = {}) {
   syncFragment();
   announce(isOut(n) ? `${n.name}, output${n.sensitive ? ', sensitive' : ''}. Reads ${n.deps.length}, read by ${n.used.length}.`
     : `${n.name}, ${n.type}${n.action ? ', ' + n.action : ''}. ${plural(n.deps.length, 'dependency', 'dependencies')}, ${plural(n.used.length, 'dependent')}.`);
+}
+
+// startTour walks a tour of the specification ($tours): the strip says each step, and the viewer goes to its place.
+let tourStrip = null;
+function startTour(name) {
+  const p = S.graph && S.graph.project;
+  const t = p && (p.tours || []).find((x) => x.name === name);
+  if (!t) return;
+  tourStrip = tourStrip || new TourStrip($('tourstrip'), { model: () => S.model, go: goTour });
+  tourStrip.start(t);
+}
+
+function goTour(st) {
+  if (st.view && st.view !== S.view) setView(st.view);
+  if (!st.at || !S.model) return;
+  if (S.model.nodes.has(st.at)) selectNode(st.at, { center: true });
+  else if (S.model.namespaces.has(st.at)) selectNamespace(st.at, { center: true });
 }
 
 function selectNamespace(path, o = {}) {
@@ -1981,6 +2000,7 @@ function wire() {
     onReach: (a) => { if (S.sel !== a) selectNode(a, {}); setReach(true, true); },
     onToggleNamespace: toggleNamespace,
     onFit: (p) => { const lane = S.lay.lanes.find((l) => l.path === p); if (lane) gv.centerOnBox(lane); else { const id = S.vis.items.get('ns:' + p) ? 'ns:' + p : null; if (id) gv.centerOn(id, 0.9); } if (S.view !== 'graph') setView('graph'); },
+    onTour: (name) => startTour(name),
     onError: (m) => toast(m, 'error', 6000),
     nodeTool: (n) => (board && board.on ? board.nodeTool(n) : null),
     announce,

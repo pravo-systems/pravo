@@ -29,7 +29,7 @@ func (s *Server) approvalsOf(ctx context.Context, m *model, e *engine.PlanEntry,
 	for _, a := range approvals {
 		it := PlanApproval{Status: a.Status.Key(), At: a.At}
 		if a.Status == protect.SigVerified {
-			it.Signer, it.Role = a.Signer, a.Role.String()
+			it.Signer, it.Role, it.Comment = a.Signer, a.Role.String(), m.clipText(a.Comment)
 		} else {
 			it.Claimed = a.Claimed
 		}

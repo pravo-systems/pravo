@@ -599,7 +599,7 @@ Error: no such stored plan: plan-000000 (see: pravo plan list --all)
 
 ### Approve a stored plan
 
-`pravo plan approve ID` signs an approval of a stored plan with your identity, in a [sealed state](../concepts/signatures-and-roles.md). A [policy can ask for approvals](policies-operations.md#ask-for-approvals) before a plan is applied; the apply counts the approvals of keys in the readers file whose role suffices, and not the key that stored the plan unless the policy allows it. Give the `-t` and `-T` that the plan was made with. `--json` prints the plan id, the signer and the time.
+`pravo plan approve ID` signs an approval of a stored plan with your identity, in a [sealed state](../concepts/signatures-and-roles.md). A [policy can ask for approvals](policies-operations.md#ask-for-approvals) before a plan is applied; the apply counts the approvals of keys in the readers file whose role suffices, and not the key that stored the plan unless the policy allows it. Give the `-t` and `-T` that the plan was made with. `--comment TEXT` adds a line of at most 280 characters to the approval; it is signed with it and the viewer shows it. `--json` prints the plan id, the signer, the time and the comment.
 
 ### Collect stored plans
 
