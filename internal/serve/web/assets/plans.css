@@ -233,3 +233,5 @@ body:has(.app[data-view="access"]) .planstrip, body:has(.app[data-view="plans"])
 .rg-t { font: 400 var(--fs-1)/1 var(--font-mono); white-space: nowrap; }
 .rg-chg .rg-t { color: var(--change); } .rg-bad .rg-t { color: var(--conflict); }
 .rp-row .rp.sel { box-shadow: none; }
+.planstrip .ps-warn { font-size: var(--fs-2); color: var(--change); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planstrip .ps-warn b { text-transform: uppercase; letter-spacing: .06em; margin-right: .25rem; }

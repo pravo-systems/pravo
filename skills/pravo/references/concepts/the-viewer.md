@@ -138,6 +138,10 @@ A record that the viewer cannot open is listed with its address, type, dependenc
 
 With a readers file, the viewer also judges signatures. The History tab says who signed each transaction, the Plans section who stored each plan, and the Policies section who applied each version of a policy, each as `signed by NAME` when the signature verifies against a key of the file. A signature that does not verify is said so, and a version of a policy that is not trusted is not shown as in force. The viewer verifies and reports. It decides nothing: a writer that opens the state makes the same checks and refuses what fails them.
 
+## Notes
+
+The author of a specification can explain it to the people who read it in the viewer. A comment above a declaration, the `$about` field of a resource or a group, the `README.md` of the root, `$glossary` and `$tours` are notes, and a policy can say `why` it exists. The viewer draws them as plain text and links, next to what the state holds, and the inspector adds a section that says why a resource is here from what the specification and the recorded runs say. A note is text that someone typed: the viewer never makes one from a value of the state. [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md) shows how to write each.
+
 ## The nine sections
 
 The bar at the top switches between nine sections, and each keeps its own view in the address, so that a link reproduces it.

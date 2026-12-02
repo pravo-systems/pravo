@@ -10,6 +10,7 @@ import { codeWindow, kindLabel } from './ui.js';
 import { StateView, withheld, unknownEl, timeRow } from './values.js';
 import { projectPanel, namespacePanel } from './panels.js';
 import { avatar, statusChip, conflictAt } from './plans.js';
+import { aboutSection, inline, linkify, makeCtx } from './notes.js';
 
 const TABS = [
   { key: 'state', label: 'State' },
@@ -541,6 +542,14 @@ export class Inspector {
     if (isOut(node)) return this.outputPane(d);
     if (d.as_of) return this.asOfStatePane(d);
     const wrap = h('div', { class: 'pane state-pane' });
+    const ctx = makeCtx(this.model);
+    const planned = node.action && node.action !== 'no-op' && node.action !== 'read';
+    // what the author wrote for the node, and what the viewer can say about why it is there; a warning that the author wrote
+    // shows first while a plan changes the node, because that is when it matters
+    if (d.about && d.about.warn && planned) wrap.append(h('section', { class: 'sec warnnote' }, h('h3', { class: 'h' }, 'Read before applying'), h('p', null, inline(d.about.warn, ctx))));
+    const about = aboutSection(d.about, ctx);
+    if (about) wrap.append(about);
+    if ((d.why || []).length) wrap.append(h('section', { class: 'sec why' }, h('h3', { class: 'h' }, 'Why it is here'), h('p', null, inline(d.why.join(' '), ctx))));
     const changed = new Set((d.change && d.change.attrs || []).map((a) => a.path));
     wrap.append(this.state.render(d, changed));
 
@@ -710,10 +719,11 @@ export class Inspector {
             e.id === shown ? h('span', { class: 'b here', 'data-tip': 'The time lapse shows the estate as this run left it' }, 'shown') : null,
             h('span', { class: 'b ' + statusClass(e.status) }, e.status),
             h('span', { class: 'kind' }, e.kind),
+            e.chapter ? h('span', { class: 'b chap', 'data-tip': 'The chapter of the history that this run belongs to' }, e.chapter) : null,
             a ? h('span', { class: 'act' }, h('span', { class: 'sq ' + a.cls }), a.label) : (e.action ? h('span', { class: 'dim' }, e.action) : null),
             h('time', { datetime: e.time, title: stamp(e.time) }, relTime(e.time))),
           e.command ? h('code', { class: 'cmd' }, e.command) : null,
-          e.reason ? h('p', { class: 'reason' }, e.reason) : null,
+          e.reason ? h('p', { class: 'reason' }, linkify(e.reason, makeCtx(this.model))) : null,
           h('div', { class: 'tl-meta' },
             h('span', { title: e.id }, e.id),
             e.user || e.actor ? h('span', null, [e.user, e.actor].filter(Boolean).join(' · ')) : null,

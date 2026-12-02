@@ -23,7 +23,7 @@ internal/schema/cue.go GenerateCUE 147
 internal/serve/detail.go model.detailFor 103
 internal/serve/model.go Server.newModel 147
 internal/serve/plan.go Server.overlay 113
-internal/serve/policies.go model.buildPolicies 109
+internal/serve/policies.go model.buildPolicies 105
 internal/serve/secrets.go model.buildSecrets 118
 internal/serve/source.go blockReader.mask 115
 internal/serve/source.go blockReader.read 106

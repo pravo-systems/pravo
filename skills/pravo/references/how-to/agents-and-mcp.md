@@ -75,6 +75,7 @@ random_integer: {
 	$import?: __string | {...}
 	$depends_on?: [..._]
 	$lifecycle?: #Lifecycle
+	$about?: __string | #About
 	$labels?: [string]: __string
 	max: number
 	min: number

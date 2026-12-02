@@ -9,6 +9,7 @@
 import { h, clear, icon, plural, stamp, clamp, fmt, motionOn, signatureMark } from './util.js';
 import * as api from './api.js';
 import { busy } from './ui.js';
+import { linkify } from './notes.js';
 import { build, activity, neighbours, HERE, GONE, CLASS, WORD, ORDER } from './lapse-model.js';
 
 export const FOOTER = 'This page replays the runs that the state recorded. It runs nothing and writes nothing.';
@@ -286,7 +287,8 @@ export class TimeLapseView {
       h('div', { class: 'tl-r tl-what' },
         step ? h('p', { class: 'tl-line' }, h('span', { class: 'tl-kind' }, step.kind), step.status !== 'applied' && step.status !== 'done' ? h('span', { class: 'tl-st' }, step.status) : null, who(step) ? h('span', null, ' by ', h('b', null, who(step))) : null,
           step.git_revision ? h('span', { class: 'dim' }, ' · ' + shortRev(step.git_revision)) : null) : h('p', { class: 'tl-line dim' }, 'The resources that no run made.'),
-        step && step.reason ? h('p', { class: 'tl-reason' }, step.reason) : null,
+        step && step.chapter ? h('p', { class: 'tl-chap' }, h('span', { class: 'b chap', 'data-tip': 'The chapter of the history that this run belongs to' }, step.chapter)) : null,
+        step && step.reason ? h('p', { class: 'tl-reason' }, linkify(step.reason, {})) : null,
         step ? h('p', { class: 'tl-cmd' }, h('code', null, step.command || '')) : null,
         h('p', { class: 'tl-cts' }, parts.length ? parts : h('span', { class: 'dim' }, 'no change'))),
       h('div', { class: 'tl-r tl-num' }, h('p', { class: 'tl-k' }, 'Resources'), h('p', { class: 'tl-n' }, fmt(f.counts.here))));

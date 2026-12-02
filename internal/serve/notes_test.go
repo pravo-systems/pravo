@@ -1,0 +1,210 @@
+package serve
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/pravo-systems/pravo/internal/state"
+)
+
+const notesCUE = `package demo
+
+$fake: {
+	$kind:   "provider"
+	$source: "example.test/x/fake"
+	#Resource: {
+		fake_db: {
+			$kind:   "resource"
+			$type:   "fake_db"
+			$source: "example.test/x/fake"
+			name:    string
+			...
+		}
+	}
+}
+
+// The services customers use. Owned by payments.
+//
+// Deploys go through staging first.
+services: {
+	// Takes card payments. Every order passes through it.
+	billing: $fake.#Resource.fake_db & {name: "billing"}
+	orders: $fake.#Resource.fake_db & {
+		name: "orders"
+		$about: {
+			summary: "The order ledger."
+			owner:   "payments"
+			runbook: "https://wiki.example/orders"
+			warn:    "Replacing it drops open sessions."
+		}
+	}
+	plain: $fake.#Resource.fake_db & {name: "plain"}
+}
+
+edge: {
+	$about: "The front door."
+	dns: $fake.#Resource.fake_db & {name: "dns"}
+}
+`
+
+func TestNotesReachTheGraphAndTheDetail(t *testing.T) {
+	dir := t.TempDir()
+	writeSpec(t, dir, notesCUE)
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Acme\n\nProduction estate. Owned by platform.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := state.Open(filepath.Join(dir, "pravo.state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	tx := st.Begin("apply", "pravo apply")
+	for _, a := range []string{"services.billing", "services.orders", "services.plain", "edge.dns"} {
+		r := record(a, "fake_db", `{"name":"`+a+`"}`)
+		if err := st.Set(r, tx.ID()); err != nil {
+			t.Fatal(err)
+		}
+		tx.Record(a, "create", 0, r.Revision)
+	}
+	if err := tx.Finish("applied", "4 created", true); err != nil {
+		t.Fatal(err)
+	}
+	p := start(t, dir, st, Options{})
+	g := p.graph()
+	notes := map[string]string{}
+	for _, n := range g.Nodes {
+		notes[n.Addr] = n.Note
+	}
+	if notes["services.billing"] != "Takes card payments." {
+		t.Errorf("billing note = %q", notes["services.billing"])
+	}
+	if notes["services.orders"] != "The order ledger." {
+		t.Errorf("orders note = %q", notes["services.orders"])
+	}
+	if notes["services.plain"] != "" {
+		t.Errorf("a node with no note has %q", notes["services.plain"])
+	}
+	ns := map[string]*Namespace{}
+	for i := range g.Namespaces {
+		ns[g.Namespaces[i].Path] = &g.Namespaces[i]
+	}
+	if a := ns["services"].About; a == nil || a.Summary != "The services customers use." || !strings.Contains(a.Text, "Deploys go through staging first.") {
+		t.Errorf("services about = %+v", a)
+	}
+	if a := ns["edge"].About; a == nil || a.Text != "The front door." {
+		t.Errorf("edge about = %+v", a)
+	}
+	if r := g.Project.Readme; r == nil || r.Summary != "Acme" || !strings.Contains(r.Text, "Owned by platform") {
+		t.Errorf("readme = %+v", r)
+	}
+	d := p.detail("services.orders")
+	if d.About == nil || d.About.Owner != "payments" || d.About.Runbook != "https://wiki.example/orders" || d.About.Warn == "" {
+		t.Errorf("orders detail about = %+v", d.About)
+	}
+	if len(d.Why) == 0 || !strings.HasPrefix(d.Why[0], "Written at main.cue:") {
+		t.Errorf("why = %q", d.Why)
+	}
+	joined := strings.Join(d.Why, " ")
+	if !strings.Contains(joined, "Created by ") {
+		t.Errorf("why does not say when it was created: %q", d.Why)
+	}
+	if d := p.detail("services.plain"); d.About != nil {
+		t.Errorf("a node with no note has about %+v", d.About)
+	}
+}
+
+func TestChapterOf(t *testing.T) {
+	for _, c := range []struct{ in, chapter, rest string }{
+		{"[Region move] new VPC", "Region move", "new VPC"},
+		{"  [Hardening]seal the state", "Hardening", "seal the state"},
+		{"no chapter here", "", "no chapter here"},
+		{"[] empty", "", "[] empty"},
+		{"[never closed", "", "[never closed"},
+		{"[" + strings.Repeat("x", 80) + "] too long", "", "[" + strings.Repeat("x", 80) + "] too long"},
+		{"", "", ""},
+	} {
+		if ch, rest := chapterOf(c.in); ch != c.chapter || rest != c.rest {
+			t.Errorf("chapterOf(%q) = %q, %q; want %q, %q", c.in, ch, rest, c.chapter, c.rest)
+		}
+	}
+}
+
+func TestNoteSummary(t *testing.T) {
+	for in, want := range map[string]string{
+		"One sentence. Two sentences.": "One sentence.",
+		"No full stop":                 "No full stop",
+		"Version 1.2 is out. Yes.":     "Version 1.2 is out.",
+		"# Title\n\nBody text.":        "Title",
+		"A line\nthat wraps. More.":    "A line that wraps.",
+		strings.Repeat("word ", 60):    strings.TrimSpace(strings.Repeat("word ", 60))[:139] + "…",
+		"":                             "",
+		"first paragraph\n\nsecond paragraph is ignored.": "first paragraph",
+	} {
+		if got := noteSummaryOf(in); got != want {
+			t.Errorf("noteSummaryOf(%q) = %q; want %q", in, got, want)
+		}
+	}
+}
+
+const guideCUE = `package demo
+
+$glossary: {
+	"promotion flow": "The order in which a release moves through the environments."
+	"bad":            5
+}
+
+$tours: "first day": [
+	{at: "services", title: "Services", say: "What customers use."},
+	{view: "policies", say: "The rules."},
+	{at: "nowhere"},
+]
+
+no_open: {
+	$kind:       "policy"
+	description: "No open ports."
+	why:         "An open port was used in an incident."
+	fix:         "Close the port."
+	docs:        "https://wiki.example/ports"
+	rule: changes: [...]
+}
+
+services: {
+	$about: {summary: "The services.", owner: "payments"}
+}
+`
+
+func TestGlossaryToursAndPolicyExplanationsReachTheViewer(t *testing.T) {
+	dir := t.TempDir()
+	writeSpec(t, dir, guideCUE)
+	st, err := state.Open(filepath.Join(dir, "pravo.state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	p := start(t, dir, st, Options{})
+	g := p.graph()
+	if g.Project.Glossary["promotion flow"] == "" || len(g.Project.Glossary) != 1 {
+		t.Errorf("glossary = %v", g.Project.Glossary)
+	}
+	if len(g.Project.Tours) != 1 || g.Project.Tours[0].Name != "first day" || len(g.Project.Tours[0].Steps) != 2 {
+		t.Fatalf("tours = %+v", g.Project.Tours)
+	}
+	if s := g.Project.Tours[0].Steps[1]; s.View != "policies" || s.Say != "The rules." {
+		t.Errorf("step = %+v", s)
+	}
+	var d Policies
+	if err := json.Unmarshal(p.get("/api/policies"), &d); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Policies) != 1 || d.Policies[0].Why != "An open port was used in an incident." || d.Policies[0].Fix != "Close the port." || d.Policies[0].Docs != "https://wiki.example/ports" {
+		t.Errorf("policy = %+v", d.Policies)
+	}
+	for _, n := range g.Namespaces {
+		if n.Path == "services" && (n.About == nil || n.About.Owner != "payments") {
+			t.Errorf("group about = %+v", n.About)
+		}
+	}
+}

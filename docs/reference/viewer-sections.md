@@ -133,6 +133,10 @@ The History tab lists the transactions that wrote the node, applies and imports 
 <a class="shot shot-light" href="../img/serve/history-light.png"><img src="../img/serve/history-light.png" width="1440" height="900" alt="The History tab of api.services.search.config in the inspector, with the badge 2. The newer entry is an applied replace by ben, applied from the stored plan plan-713e3be4 with the reason search moves to port 8084, signed by ben, revision 1 to 2, with 11 attributes altered. The older entry is the applied create by ada with the reason first apply of the platform, signed by ada, revision 0 to 1. The command of each entry withholds the actor and the reason as sealed. The graph behind shows the search group open with config selected." loading="lazy"></a>
 :::
 
+### Notes
+
+A resource or group with a note carries a mark on its card, and the inspector shows the note under About, with the owner and the runbook of `$about`. The graph shows the summary on hover. While a plan changes a resource, its `$about.warn` is shown on top of the inspector, and the plan strip names the first warning and counts the rest. The section Why it is here lists where the specification writes the resource, who created it with what reason, the last change, the labels and how many resources depend on it. With nothing selected the project panel shows the `README.md` of the root and the tours of `$tours`; a tour moves the viewer from place to place. Terms of `$glossary` are underlined in notes. See [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md).
+
 ### A plan over the graph
 
 A plan is laid over the graph in two ways: `pravo serve --plan FILE` lays a saved plan file, and the Plans section lays a stored plan with its View button or the `plan` parameter of a link. The actions of the plan become badges on the nodes, a closed card counts the changes inside it, the Change tab of each node answers for the plan, and the status bar says `planned N of M` with the number of resources the plan did not read. The first view opens the groups that the plan touches.
@@ -258,6 +262,8 @@ A group lists 100 objects and a button shows more. A discovery lists at most 200
 ## The Policies section
 
 The Policies section shows the rules that every plan is judged by. [Constraints and policies](../concepts/policies.md) explains what a policy is. The state keeps each one as numbered, signed versions that are never changed, and the section reads them with the specification, so it shows what is in force and what the next apply would write. The link is `view=policies`, with `pol=NAME` for the policy that is open. It has no toolbar of the Inventory and no inspector. A switch at the top right goes between the register and [the studio](#the-studio).
+
+A policy that sets `why`, `fix` or `docs` shows them above its rule. A comment on an approval of a stored plan, from `pravo plan approve --comment`, is shown beside the approval when its signature verifies. In the history of a resource and in the time lapse, a reason that starts with `[Chapter]` shows the chapter as a chip, and a link in a reason is a link.
 
 | Part | Holds |
 |---|---|

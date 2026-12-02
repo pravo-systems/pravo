@@ -82,6 +82,8 @@ random_integer: {
 	// Additional dependencies, as references to other resources.
 	$depends_on?: [..._]
 	$lifecycle?: #Lifecycle
+	// A note for the people who read the estate in the viewer: a sentence, or an #About.
+	$about?: __string | #About
 	// Marks of the resource that a policy can read, such as protected: "true".
 	// They reach the provider as nothing: they are kept in the state and shown
 	// in the plan document as labels.
@@ -132,6 +134,8 @@ random_pet: {
 	// Additional dependencies, as references to other resources.
 	$depends_on?: [..._]
 	$lifecycle?: #Lifecycle
+	// A note for the people who read the estate in the viewer: a sentence, or an #About.
+	$about?: __string | #About
 	// Marks of the resource that a policy can read, such as protected: "true".
 	// They reach the provider as nothing: they are kept in the state and shown
 	// in the plan document as labels.

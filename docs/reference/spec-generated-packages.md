@@ -94,6 +94,7 @@ grep -E '^#[A-Za-z0-9]+:' cue.mod/gen/pravo.dev/pravo/settings_gen.cue
 #Movable: {
 #Output: {
 #Policy: {
+#About: {
 #Plan: {
 #Action: "create" | "update" | "replace" | "delete" | "read" | "open" | "call" | "move" | "no-op"
 #Change: {

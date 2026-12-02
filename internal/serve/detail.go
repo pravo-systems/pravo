@@ -97,7 +97,7 @@ func (m *model) detailFor(mn *mnode, po *planOverlay) *Detail {
 			d.Notes = append(d.Notes, "The attribute changes of the plan are not shown; the warnings of the graph say why.")
 		}
 	}
-	d.History = m.historyOf(addr, mn.sch, j)
+	m.narrate(mn, d, j)
 	if l, ok := m.locks[addr]; ok {
 		kind := l.Kind
 		if kind == "" {
@@ -130,6 +130,13 @@ func (m *model) detailFor(mn *mnode, po *planOverlay) *Detail {
 	return d
 }
 
+// narrate sets what the detail says in words: the history, the note that the author wrote and why the node is there.
+func (m *model) narrate(mn *mnode, d *Detail, j judgement) {
+	d.History = m.historyOf(mn.Addr, mn.sch, j)
+	d.About = m.spec.notes[mn.Addr]
+	d.Why = m.why(mn, d)
+}
+
 // outputDetail is detail for an output: its value, as one attribute, and its
 // description. An output has no record, so no history, lock or times, and no
 // schema to be unknown. The value is withheld when the output is sensitive or the
@@ -138,7 +145,7 @@ func (m *model) detailFor(mn *mnode, po *planOverlay) *Detail {
 // apply has recorded it, it is not known.
 func (m *model) outputDetail(mn *mnode, po *planOverlay) *Detail {
 	addr := mn.Addr
-	d := &Detail{Version: APIVersion, Node: mn.Node, Attrs: []Attr{}, DependsOn: nonNil(m.deps[addr]), UsedBy: nonNil(m.used[addr]), SchemaKnown: true}
+	d := &Detail{Version: APIVersion, Node: mn.Node, Attrs: []Attr{}, DependsOn: nonNil(m.deps[addr]), UsedBy: nonNil(m.used[addr]), SchemaKnown: true, About: m.spec.notes[addr]}
 	d.Node.Action = ""
 	at := Attr{Name: "value", Type: "output"}
 	j := m.judge(po, addr)
@@ -381,8 +388,9 @@ func (m *model) historyOf(addr string, sch *schema.Schema, j judgement) []Histor
 				continue // a plan reads the node, and may refresh its record; it does not write it, but a read that found it changed outside pravo is news
 			}
 			entry := HistoryEntry{ID: t.ID, Kind: t.Kind, Status: t.Status, Time: t.Started, User: t.User, Actor: t.Actor,
-				Command: scrubCommand(t.Command), Reason: t.Reason, Action: c.Action, RevBefore: c.Before, RevAfter: c.After,
+				Command: scrubCommand(t.Command), Action: c.Action, RevBefore: c.Before, RevAfter: c.After,
 				Plan: t.PlanID, GitRevision: t.GitRevision, InLapse: inLapse[t.ID] && lapseAction(c.Action) != ""}
+			entry.Chapter, entry.Reason = chapterOf(t.Reason)
 			if diffs, sealed := m.store.TxnDiffs(t); sealed {
 				entry.AttrsSealed = true
 			} else if df, ok := diffs[addr]; ok {

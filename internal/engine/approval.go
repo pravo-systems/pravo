@@ -100,7 +100,8 @@ type Approval struct {
 
 // Approve signs the approval of the stored plan id with the identity of the store. The
 // state must be sealed, since an approval is a signature.
-func (ps *PlanStore) Approve(ctx context.Context, id string) (*PlanSignature, error) {
+func (ps *PlanStore) Approve(ctx context.Context, id, comment string) (*PlanSignature, error) {
+	comment = ApprovalComment(comment)
 	if ps.st == nil {
 		return nil, errors.New("approving a plan: the state is not sealed, and an approval is a signature")
 	}
@@ -109,14 +110,14 @@ func (ps *PlanStore) Approve(ctx context.Context, id string) (*PlanSignature, er
 		return nil, err
 	}
 	at := ps.now()
-	sig, ok, err := ps.st.SignMessage(protect.DomainPlanApproval, planSigParts(digest, at)...)
+	sig, ok, err := ps.st.SignMessage(protect.DomainPlanApproval, planSigParts(digest, at, comment)...)
 	if err != nil {
 		return nil, fmt.Errorf("approving the plan: %w", err)
 	}
 	if !ok {
 		return nil, errors.New("approving a plan: this identity has no signing key")
 	}
-	obj := &PlanSignature{V: sigVersion, ID: id, At: at, Signature: &sig}
+	obj := &PlanSignature{V: sigVersion, ID: id, At: at, Signature: &sig, Comment: comment}
 	enc, err := indentJSON(obj)
 	if err != nil {
 		return nil, err
@@ -151,7 +152,7 @@ func (ps *PlanStore) Approve(ctx context.Context, id string) (*PlanSignature, er
 // this digest at the time it names. A signature of ed25519 is the same every time it is
 // made, so the identity signs it again and the two are compared.
 func (ps *PlanStore) isMine(old PlanSignature, digest string) bool {
-	again, ok, err := ps.st.SignMessage(protect.DomainPlanApproval, planSigParts(digest, old.At)...)
+	again, ok, err := ps.st.SignMessage(protect.DomainPlanApproval, planSigParts(digest, old.At, old.Comment)...)
 	return err == nil && ok && again.Key == old.Signature.Key && bytes.Equal(again.Sig, old.Signature.Sig)
 }
 

@@ -326,6 +326,7 @@ func judgeVersions(e *Engine, doc cue.Value, force []state.PolicyVersion, replac
 		}
 		if err := rule.Unify(doc).Validate(cue.Concrete(true)); err != nil {
 			msg := fmt.Sprintf("the plan violates the policy %s@%d (sha256:%s):\n%s", v.Name, v.Seq, v.Digest()[:12], e.explainPolicyError(v.Name, v.Text, cueerrors.Details(err, nil)))
+			msg += e.policyNotes(v.Name)
 			if replacing[v.Name] {
 				msg += fmt.Sprintf("\nThis plan also replaces the policy %s, and the version in force judges the plan that replaces it. If the rule is at fault, apply the new text alone: put the resource changes of this plan aside (a plan that changes only policies is not judged), plan again, apply, and bring the resource changes back.", v.Name)
 			}
@@ -337,6 +338,28 @@ func judgeVersions(e *Engine, doc cue.Value, force []state.PolicyVersion, replac
 		return refs, refused("%s", strings.Join(failed, "\n"))
 	}
 	return refs, nil
+}
+
+// policyNotes is what the specification says of the policy name beside its rule: why it exists, how to meet it and where it is
+// explained. The state holds the text of the rule only, so these come from the specification that is loaded, and a policy
+// that the specification does not declare or does not explain adds nothing.
+func (e *Engine) policyNotes(name string) string {
+	if e.Root == nil {
+		return ""
+	}
+	for _, p := range e.Root.Policies {
+		if state.PolicyName(p.Name) != name {
+			continue
+		}
+		var b strings.Builder
+		for _, f := range [][2]string{{"Why", p.Why}, {"Fix", p.Fix}, {"Docs", p.Docs}} {
+			if t := strings.TrimSpace(f[1]); t != "" {
+				fmt.Fprintf(&b, "\n%s: %s", f[0], t)
+			}
+		}
+		return b.String()
+	}
+	return ""
 }
 
 // JudgePlan judges a plan that has not been saved, for the feedback of "plan": the

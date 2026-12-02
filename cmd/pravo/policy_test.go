@@ -153,6 +153,22 @@ func TestPoliciesJudgeLaterPlansAndTheReceiptListsThem(t *testing.T) {
 	if code != 5 || !strings.Contains(text, "violates the policy few@1") {
 		t.Fatalf("plan: exit %d\n%s", code, text)
 	}
+	// The author's why and fix come from the specification and follow the violation.
+	mainCue := filepath.Join(r.dir, "main.cue")
+	src, err := os.ReadFile(mainCue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	explained := strings.Replace(string(src), "few: pravo.#Policy & {rule:", `few: pravo.#Policy & {why: "Orders are kept.", fix: "Keep at most three.", rule:`, 1)
+	if explained == string(src) {
+		t.Fatal("the policy few is not declared as expected")
+	}
+	if err := os.WriteFile(mainCue, []byte(explained), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if text, code = runPravo(t, rt, r.dir, "plan"); code != 5 || !strings.Contains(text, "\nWhy: Orders are kept.") || !strings.Contains(text, "\nFix: Keep at most three.") {
+		t.Fatalf("plan with why and fix: exit %d\n%s", code, text)
+	}
 	text, code = r.apply(t, rt)
 	if code != 5 || !strings.Contains(text, "violates the policy few@1") {
 		t.Fatalf("apply: exit %d\n%s", code, text)

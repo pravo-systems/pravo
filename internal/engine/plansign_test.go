@@ -216,3 +216,54 @@ func TestAPlanFileCarriesTheDigestOfWhatWasRead(t *testing.T) {
 		t.Errorf("digest %q, want %q", pf.Digest, want)
 	}
 }
+
+func TestAnApprovalCommentIsSignedWithTheApproval(t *testing.T) {
+	ada, dan, readers, b := signedStores(t)
+	ctx := context.Background()
+	m := putSecret(t, ada, t0, change("a", ActionCreate, 0))
+	long := strings.Repeat("é", MaxApprovalComment+20)
+	if _, err := dan.Approve(ctx, m.ID, "  Checked with the platform team.\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ada.Approve(ctx, m.ID, long); err != nil {
+		t.Fatal(err)
+	}
+	digest, _ := ada.PlanDigest(ctx, m.ID)
+	aps, err := ada.Approvals(ctx, m.ID, digest, readers)
+	if err != nil || len(aps) != 2 {
+		t.Fatalf("approvals %+v %v", aps, err)
+	}
+	byName := map[string]Approval{}
+	for _, a := range aps {
+		if a.Status != protect.SigVerified {
+			t.Fatalf("approval of %s is %v", a.Signer, a.Status)
+		}
+		byName[a.Signer] = a
+	}
+	if got := byName["dan"].Comment; got != "Checked with the platform team." {
+		t.Errorf("comment = %q", got)
+	}
+	if n := len([]rune(byName["ada"].Comment)); n > MaxApprovalComment {
+		t.Errorf("a comment of %d characters was kept", n)
+	}
+	// A comment that is changed after it was signed does not verify.
+	for _, k := range listKeys(t, b, PlanDir) {
+		if !strings.Contains(k, ".ok-") {
+			continue
+		}
+		data, _ := b.Get(ctx, k)
+		if strings.Contains(string(data), "Checked with") {
+			if err := b.Put(ctx, k, []byte(strings.Replace(string(data), "Checked with", "Skipped by", 1))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	aps, _ = ada.Approvals(ctx, m.ID, digest, readers)
+	for _, a := range aps {
+		if a.Signer == "dan" || a.Claimed == "dan" {
+			if a.Status == protect.SigVerified {
+				t.Errorf("an approval with a changed comment verifies: %+v", a)
+			}
+		}
+	}
+}

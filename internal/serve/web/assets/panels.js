@@ -6,6 +6,7 @@ import { eachNode, isOut } from './model.js';
 import { providerOf, pvClass } from './provider.js';
 import { codeWindow } from './ui.js';
 import * as api from './api.js';
+import { aboutSection, makeCtx } from './notes.js';
 
 const num = (n, cls = '') => {
   const el = h('span', { class: 'bn' + (cls ? ' ' + cls : '') }, '0');
@@ -20,6 +21,11 @@ const sec = (title, ...kids) => h('section', { class: 'sec' }, title ? h('h3', {
 export function projectPanel(ins, model) {
   const g = model.graph, p = g.project;
   const body = [];
+  const readme = aboutSection(p.readme, makeCtx(model), 'README');
+  if (readme) body.push(readme);
+  if ((p.tours || []).length) {
+    body.push(sec(`Tours · ${p.tours.length}`, h('ul', { class: 'rows tours' }, p.tours.map((t) => h('li', null, h('button', { type: 'button', class: 'btn', on: { click: () => ins.cb.onTour && ins.cb.onTour(t.name) } }, icon('arrow'), t.name), h('span', { class: 'rs' }, plural(t.steps.length, 'step')))))));
+  }
 
   if ((p.providers || []).length) {
     // an instance is named by its key and drawn in its colour; a provider with one instance that is named like it needs no list
@@ -47,6 +53,8 @@ export function namespacePanel(ins, ns, model, collapsed) {
   const a = ns.agg;
   const body = [];
   const closed = collapsed.has(ns.path);
+  const about = aboutSection(ns.about, makeCtx(model));
+  if (about) body.push(about);
 
   body.push(h('section', { class: 'sec tight' },
     h('div', { class: 'actions' },
