@@ -40,6 +40,8 @@ func initCmd(rt *runContext) *cobra.Command {
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
+			_, stop := rt.startLive()
+			defer stop()
 			root, _, err := loadOrGenerate(ctx, rt, upgrade, false)
 			var none *config.NoSpecificationError
 			if errors.As(err, &none) {
@@ -53,19 +55,22 @@ func initCmd(rt *runContext) *cobra.Command {
 				return err
 			}
 			defer s.close()
-			locals := make([]string, 0, len(s.providers.Resolved))
-			for l := range s.providers.Resolved {
-				locals = append(locals, l)
-			}
-			sort.Strings(locals)
-			rt.out.Println(rt.out.C(ui.Bold, "Providers:"))
-			for _, l := range locals {
-				rp := s.providers.Resolved[l]
-				rt.out.Printf("  %s = %s v%s\n", l, rp.Req.Source.Display(), rp.Version)
+			if rt.live == nil {
+				locals := make([]string, 0, len(s.providers.Resolved))
+				for l := range s.providers.Resolved {
+					locals = append(locals, l)
+				}
+				sort.Strings(locals)
+				rt.out.Println(rt.out.C(ui.Bold, "Providers:"))
+				for _, l := range locals {
+					rp := s.providers.Resolved[l]
+					rt.out.Printf("  %s = %s v%s\n", l, rp.Req.Source.Display(), rp.Version)
+				}
 			}
 			if err := s.writeGenerated(rt, true); err != nil {
 				return err
 			}
+			stop()
 			rt.out.Println()
 			rt.out.Println(rt.out.C(ui.Bold+ui.Green, "pravo has been initialised.") + " Run \"pravo plan\" to see what it would do.")
 			return nil
@@ -108,7 +113,7 @@ func loadOrGenerate(ctx context.Context, rt *runContext, upgrade, report bool) (
 			}
 		}
 		if round == 0 {
-			rt.out.Println(rt.out.C(ui.Yellow, "Configuration does not load yet; generating schemas for the declared providers first."))
+			rt.say("%s", rt.out.C(ui.Yellow, "Configuration does not load yet; generating schemas for the declared providers first."))
 		}
 		bs, err := newSession(ctx, rt, sessionOptions{install: true, upgrade: upgrade, schemas: true, root: settings, regenerates: true})
 		if err != nil {
@@ -761,10 +766,7 @@ func runApply(rt *runContext, cmd *cobra.Command, refresh string, full, autoAppr
 		}
 	}
 	if !autoApprove {
-		question := "Do you want to perform these actions?"
-		if destroy {
-			question = "Do you really want to destroy all resources?"
-		}
+		question := applyQuestion(plan, destroy)
 		if ok, noInput := confirmApply(rt, question); !ok {
 			if noInput {
 				return errors.New("apply cancelled: not a terminal, so there was no one to ask. Use --auto-approve, or apply a saved plan file")
@@ -801,6 +803,16 @@ func runApply(rt *runContext, cmd *cobra.Command, refresh string, full, autoAppr
 			}
 		}
 	}
+}
+
+// applyQuestion is what an apply asks before it changes anything. A destroy repeats the count
+// of the plan, in the words of its summary.
+func applyQuestion(plan *engine.Plan, destroy bool) string {
+	if !destroy {
+		return "Do you want to perform these actions?"
+	}
+	_, _, n, _ := plan.Counts()
+	return "Destroy " + plural(n, "resource", "resources") + "?"
 }
 
 // confirmApply asks the question and reports whether the answer was yes. noInput says

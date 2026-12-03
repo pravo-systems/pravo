@@ -1464,7 +1464,7 @@ pravo will perform the following actions:
 Plan: 0 to add, 0 to change, 1 to destroy.
 Graph: 1 resources in state · refreshed 1
 
-Do you really want to destroy all resources?
+Destroy 1 resource?
   Only 'yes' will be accepted to approve.
 
   Enter a value:

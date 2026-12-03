@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/pravo-systems/pravo/internal/ui"
@@ -27,5 +28,15 @@ func TestTwoQuestionsReadTwoLinesOfOnePipe(t *testing.T) {
 	}
 	if ok, noInput := confirmApply(rt, "a third?"); ok || !noInput {
 		t.Fatalf("an empty input must be no input, got ok=%v noInput=%v", ok, noInput)
+	}
+}
+
+// The question of a destroy repeats the count of the plan, in the words of its summary.
+func TestDestroyAsksWithTheCount(t *testing.T) {
+	defer stdin(t, "no\n")()
+	dir, _ := pendingDir(t)
+	text, code := runPravo(t, &runContext{out: ui.NewPrinter(io.Discard, true)}, dir, "destroy")
+	if code == 0 || !strings.Contains(text, "Destroy 1 resource?") {
+		t.Fatalf("exit %d, and the question is not the count:\n%s", code, text)
 	}
 }

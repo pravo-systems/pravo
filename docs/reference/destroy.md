@@ -25,7 +25,7 @@ normalize:
 | Guards that went with their block | A record that carried `$lifecycle: prevent_destroy: true` whose block is gone from the specification is destroyed, with a warning in the plan. With `--auto-approve` the resource must be named with `--allow-destroy ADDR`. |
 | Objects that are gone | A record whose object a read does not find is removed without a call to the provider. |
 | Order | Dependents first. A resource is deleted once every resource that depends on it is gone, and independent resources are deleted at the same time. The plan reads the records at the same time as well. |
-| Confirmation | `Do you really want to destroy all resources?` Only `yes` is accepted. |
+| Confirmation | `Destroy 12 resources?` repeats the count of the plan. Only `yes` is accepted. |
 | Preview | `pravo plan --destroy` prints the same plan and changes nothing. |
 | Taught in | [Quick start](../how-to/quick-start.md), step 9, and [B3, Apply, outputs, state](../learn/b03-apply-outputs-state.md). |
 

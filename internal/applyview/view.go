@@ -94,6 +94,8 @@ func Wanted(mode Mode, tty bool, goos string, get func(string) string) bool {
 type flight struct {
 	addr, kind string
 	start      time.Time
+	stage      string // what an init is doing to a provider: fetching, schema, generating
+	got, size  int64  // bytes of a download that has come, and how many there will be
 }
 
 // View follows the events of one apply.
@@ -108,7 +110,8 @@ type View struct {
 	total   int
 	done    int
 	failed  int
-	plan    bool            // the run on the screen is a plan, not an apply
+	run     string          // what is on the screen when it is not an apply: plan, discover or init
+	objects int             // what the discoveries have listed
 	planned map[string]bool // addresses a plan has decided
 	tally   map[string]int  // what the plan decided, by action
 	began   time.Time
@@ -143,11 +146,12 @@ func (v *View) Handle(ev engine.Event) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	defer v.flush()
-	if ev.Kind == "plan" {
-		v.handlePlan(ev)
+	switch ev.Kind {
+	case "plan", "discover", "init":
+		v.handleRun(ev)
 		return
 	}
-	if v.plan {
+	if v.run == "plan" {
 		if (ev.Kind == "refresh" || ev.Kind == "read") && ev.Phase == "start" {
 			if f := v.flying[ev.Addr]; f != nil {
 				f.kind = ev.Kind
@@ -204,31 +208,46 @@ func (v *View) Log(format string, args ...any) {
 
 var started = regexp.MustCompile(`^\S+: (((Creating|Modifying|Destroying|Opening|Reading|Refreshing state)\.\.\.)|(Creating replacement|Destroying previous instance)\.\.\.|((Creation|Modifications|Replacement|Destruction|Read) complete after ))`)
 
-// handlePlan follows a plan: a block shows what is being planned and how many
-// resources are decided. Nothing is left on the screen when it ends; the plan
-// that is printed after it is the record.
-func (v *View) handlePlan(ev engine.Event) {
+// handleRun follows a run that is not an apply: a plan, the discoveries or the
+// providers of an init. A block shows what is under way and how many are done.
+// A plan and a discovery leave nothing on the screen when they end, since what is
+// printed after them is the record; a provider that is ready is left as a line.
+func (v *View) handleRun(ev engine.Event) {
+	kind := ev.Kind
 	switch ev.Phase {
 	case "start":
 		if ev.Addr == "" {
 			if !v.on {
-				v.plan, v.planned, v.tally = true, map[string]bool{}, map[string]int{}
+				v.run, v.planned, v.tally, v.objects = kind, map[string]bool{}, map[string]int{}, 0
 				v.begin(ev.Total)
+			} else if v.run == kind && ev.Total > v.total {
+				v.total = ev.Total
 			}
 			return
 		}
-		if !v.plan || v.planned[ev.Addr] {
+		if v.run != kind || v.planned[ev.Addr] {
 			return
 		}
 		if _, ok := v.flying[ev.Addr]; !ok {
 			v.order = append(v.order, ev.Addr)
 		}
-		v.flying[ev.Addr] = &flight{addr: ev.Addr, kind: "plan", start: v.now()}
+		v.flying[ev.Addr] = &flight{addr: ev.Addr, kind: kind, start: v.now(), stage: ev.Message}
+	case "stage", "progress":
+		f := v.flying[ev.Addr]
+		if v.run != kind || f == nil {
+			return
+		}
+		if ev.Phase == "stage" {
+			f.stage, f.got, f.size = ev.Message, 0, 0
+		} else {
+			f.got, f.size = ev.Bytes, ev.Size
+		}
 	case "done", "error":
-		if !v.plan || ev.Addr == "" || v.planned[ev.Addr] {
+		if v.run != kind || ev.Addr == "" || v.planned[ev.Addr] {
 			return
 		}
 		v.planned[ev.Addr] = true
+		f := v.flying[ev.Addr]
 		delete(v.flying, ev.Addr)
 		for i, a := range v.order {
 			if a == ev.Addr {
@@ -241,17 +260,36 @@ func (v *View) handlePlan(ev engine.Event) {
 		} else {
 			v.done++
 			v.tally[ev.Message]++
+			v.objects += ev.Total
+		}
+		if kind == "init" && f != nil {
+			// a provider that is ready stays as a line above the block
+			v.erase()
+			sym, color, what := "✓", green, "ready"
+			if ev.Phase == "error" {
+				sym, color, what = "✗", red, "failed"
+			}
+			v.print(v.row(sym, color, ev.Addr, what, v.since(f.start), ev.Message) + "\n")
 		}
 	case "end":
-		if !v.plan {
+		if v.run != kind {
 			return
 		}
 		v.flying, v.order = map[string]*flight{}, nil
 		v.finish()
-		v.plan = false
+		v.run = ""
 		return
 	}
 	v.draw()
+}
+
+// Close takes the block off the screen when the run that drew it ends without an
+// end event: an error, or a command that has nothing more to say.
+func (v *View) Close() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.finish()
+	v.run = ""
 }
 
 func tracked(kind string) bool {
@@ -394,7 +432,7 @@ func (v *View) addrWidth() int {
 
 // draw replaces the block: the changes in flight, the longest first, and the bar.
 func (v *View) draw() {
-	if !v.on || v.plan && v.now().Sub(v.began) < planDelay {
+	if !v.on || v.run != "" && v.run != "init" && v.now().Sub(v.began) < planDelay {
 		return
 	}
 	// A block that is on the screen is drawn again only when it has something new to show:
@@ -407,6 +445,16 @@ func (v *View) draw() {
 	frame, n := v.render()
 	v.print(frame)
 	v.block = n
+}
+
+// meter is the bar of a download that has a known size, and its percentage.
+func (v *View) meter(f *flight) string {
+	if f.size <= 0 {
+		return ""
+	}
+	pct := int(min(f.got, f.size) * 100 / f.size)
+	fill := pct * 10 / 100
+	return fmt.Sprintf("%s%s %3d%%", v.c(green, strings.Repeat("■", fill)), v.c(dim, strings.Repeat("□", 10-fill)), pct)
 }
 
 // erase takes the block off the screen, leaving the cursor where it started.
@@ -469,6 +517,8 @@ func ing(kind string) string {
 		return "refreshing"
 	case "read":
 		return "reading"
+	case "discover":
+		return "listing"
 	}
 	return "destroying"
 }

@@ -19,6 +19,10 @@ type DiscoverOptions struct {
 	// Error is called with the error of a discovery that failed, as soon as it
 	// does. The others still run.
 	Error func(name string, err error)
+	// Event, when set, receives the start and the end of each discovery, for a view of
+	// the run: Kind "discover", the name in Addr, and on the end of one the number of
+	// objects it listed in Total.
+	Event func(Event)
 }
 
 // DiscoverResult is what Discover did.
@@ -51,10 +55,24 @@ func (w *Workspace) Discover(ctx context.Context, o DiscoverOptions) (*DiscoverR
 	}
 	res := &DiscoverResult{Chosen: chosen}
 	eng := w.Engine(EngineOptions{})
+	emit := func(ev Event) {
+		if o.Event != nil {
+			ev.View = true
+			o.Event(ev)
+		}
+	}
+	emit(Event{Kind: "discover", Phase: "start", Total: len(chosen)})
+	defer emit(Event{Kind: "discover", Phase: "end"})
 	for _, d := range chosen {
+		emit(Event{Kind: "discover", Addr: d.Name, Phase: "start"})
 		run, err := eng.Discover(ctx, d)
 		if err == nil {
 			err = w.state.PutDiscovery(run)
+		}
+		if err != nil {
+			emit(Event{Kind: "discover", Addr: d.Name, Phase: "error"})
+		} else {
+			emit(Event{Kind: "discover", Addr: d.Name, Phase: "done", Total: len(run.Items)})
 		}
 		if err != nil {
 			res.Failed++

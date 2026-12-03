@@ -61,9 +61,9 @@ servers  demo_server via demo
   3 unmanaged · 0 adopting · 0 acknowledged · 1 managed
 
   UNMANAGED
-    srv-batch-1                   batch-1  pravo discover adopt servers srv-batch-1
-    srv-batch-2                   batch-2  pravo discover adopt servers srv-batch-2
-    srv-web-old                   web-old  pravo discover adopt servers srv-web-old
+    srv-batch-1  batch-1  pravo discover adopt servers srv-batch-1
+    srv-batch-2  batch-2  pravo discover adopt servers srv-batch-2
+    srv-web-old  web-old  pravo discover adopt servers srv-web-old
 ```
 
 The provider listed four objects in the region `eu`. One is the object of `known`, which has a record, so it is counted as managed and not listed. The other three are unmanaged. The object in `us` is outside the scope and is not listed.
@@ -107,11 +107,11 @@ servers  demo_server via demo
   1 unmanaged · 0 adopting · 2 acknowledged · 1 managed
 
   UNMANAGED
-    srv-web-old                   web-old  pravo discover adopt servers srv-web-old
+    srv-web-old  web-old  pravo discover adopt servers srv-web-old
 
   ACKNOWLEDGED
-    srv-batch-1                   batch-1  $ack[0] “started and removed by the nightly job”
-    srv-batch-2                   batch-2  $ack[0] “started and removed by the nightly job”
+    srv-batch-1  batch-1  $ack[0] “started and removed by the nightly job”
+    srv-batch-2  batch-2  $ack[0] “started and removed by the nightly job”
 ```
 
 To acknowledge one object, write its id in `ids`.
@@ -145,7 +145,7 @@ pravo discover show
 
 ```text
   ADOPTING
-    srv-web-old                   web-old  by web_old
+    srv-web-old  web-old  by web_old
 ```
 
 Plan and apply as for any `$import`. [Rename, move and adopt resources](importing-and-moving.md) covers what the plan shows. Once the resource has a record, the object is managed.

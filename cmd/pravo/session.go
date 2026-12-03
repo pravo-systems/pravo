@@ -155,8 +155,9 @@ func newSession(ctx context.Context, rt *runContext, opts sessionOptions) (*sess
 		Identity: func(readers []protect.ReaderPublic) (*protect.Identity, error) {
 			return resolveIdentity(identityOptions{Name: rt.flags.Identity, Prompt: identityPrompt, Readers: readers})
 		},
-		Log:      func(msg string) { rt.out.Println(msg) },
-		Progress: func(format string, args ...any) { rt.out.Printf(format+"\n", args...) },
+		Log:      func(msg string) { rt.say("%s", msg) },
+		Progress: rt.say,
+		Event:    func(ev engine.Event) { rt.event(ev) },
 	})
 	if err != nil {
 		return nil, err
@@ -498,11 +499,11 @@ func (s *session) writeGenerated(rt *runContext, verbose bool) error {
 		if _, err := pravo.WriteIfChanged(filepath.Join(modDir, "module.cue"), []byte(content)); err != nil {
 			return err
 		}
-		rt.out.Printf("Created %s\n", filepath.Join("cue.mod", "module.cue"))
+		rt.say("Created %s", filepath.Join("cue.mod", "module.cue"))
 		root.ModRoot = root.Dir
 	} else if root.SharedModule() && verbose {
 		rel, _ := filepath.Rel(root.Dir, root.ModRoot)
-		rt.out.Printf("Using the module at %s\n", rel)
+		rt.say("Using the module at %s", rel)
 	}
 	locals := make([]string, 0, len(s.schemas))
 	for l := range s.schemas {
@@ -515,6 +516,7 @@ func (s *session) writeGenerated(rt *runContext, verbose bool) error {
 		importPath, pkgName := genPackage(rp.Req.Source)
 		opts := schema.GenOptions{Header: fmt.Sprintf("Provider %s v%s", rp.Req.Source.String(), rp.Version), Source: rp.Req.Source.String()}
 		dir := filepath.Join(modDir, "gen", filepath.FromSlash(importPath))
+		rt.event(engine.Event{Kind: "init", Addr: local, Phase: "stage", Message: "generating", View: true})
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
@@ -527,7 +529,11 @@ func (s *session) writeGenerated(rt *runContext, verbose bool) error {
 		if err != nil {
 			return err
 		}
-		if verbose {
+		if rt.live != nil {
+			// the block says it: a line for the provider, with what was made of it
+			rt.event(engine.Event{Kind: "init", Addr: local, Phase: "done", View: true,
+				Message: fmt.Sprintf("%s v%s · %s", rp.Req.Source.Display(), rp.Version, plural(len(ps.SortedResourceNames()), "resource type", "resource types"))})
+		} else if verbose {
 			verb := "Generated"
 			if !changed {
 				verb = "Up to date"

@@ -103,6 +103,9 @@ type Providers struct {
 	Registry *registry.Client
 	Resolved map[string]*ResolvedProvider // by local name
 	Log      func(string)
+	// Event, when set, receives the steps of readying each provider for a view of an init:
+	// Kind "init", the local name in Addr.
+	Event func(Event)
 	// Env is the environment the providers run in and are looked for by:
 	// TF_REATTACH_PROVIDERS, PRAVO_RECORD, PRAVO_REPLAY, PRAVO_LOG and the rest of
 	// what a provider process is given. It is empty unless the caller sets it.
@@ -203,6 +206,7 @@ func (m *Providers) Resolve(ctx context.Context, lock *Lock, upgrade, install bo
 			m.Resolved[local] = &ResolvedProvider{Req: req, Version: "dev", Path: p, Protocol: config.ProtocolTfplugin}
 			continue
 		}
+		m.step(local, "start", "checking")
 		ver := ""
 		if e, ok := lock.Providers[req.Source.String()]; ok && !upgrade {
 			if req.Version == "" || satisfies(e.Version, req.Version) {
@@ -216,6 +220,7 @@ func (m *Providers) Resolve(ctx context.Context, lock *Lock, upgrade, install bo
 			if !install {
 				return fmt.Errorf("provider %s (%s) is not locked; run \"pravo init\"", local, req.Source.Display())
 			}
+			m.step(local, "stage", "resolving")
 			rctx, end := setup(ctx, "resolve provider "+local, attribute.String("pravo.provider.source", req.Source.Display()))
 			v, err := m.Registry.Resolve(rctx, req.Source, req.Version)
 			end(err)
@@ -241,6 +246,8 @@ func (m *Providers) Resolve(ctx context.Context, lock *Lock, upgrade, install bo
 				}
 			}
 			ictx, end := setup(ctx, "install provider "+local, attribute.String("pravo.provider.source", req.Source.Display()), attribute.String("pravo.provider.version", ver))
+			m.step(local, "stage", "fetching")
+			ictx = m.downloadView(ictx, local)
 			res, err := m.Registry.Install(ictx, req.Source, ver, m.Log)
 			end(err)
 			if err != nil {
@@ -253,28 +260,8 @@ func (m *Providers) Resolve(ctx context.Context, lock *Lock, upgrade, install bo
 			}
 		}
 		if rp.Hash == "" && install && !m.mirrored(req.Source) {
-			// Found in the provider store, so nothing was downloaded. Pin what
-			// the source states for this platform when the lock has no hash.
-			plat := registry.CurrentPlatform()
-			if e, ok := lock.Providers[req.Source.String()]; !ok || e.Version != ver || e.Hashes[plat.String()] == "" {
-				cctx, end := setup(ctx, "checksum provider "+local)
-				sum, signer, err := m.Registry.ChecksumSigned(cctx, req.Source, ver, plat)
-				end(err)
-				if err == nil {
-					rp.Hash = "sha256:" + sum
-					// What an install would have recorded: the key that signed the list, and the same
-					// refusal when the lock file pins another one.
-					if want := lock.Providers[req.Source.String()]; want != nil && want.Version == ver && want.Hashes[SignerKey] != "" && want.Hashes[SignerKey] != signer {
-						got := signer
-						if got == "" {
-							got = "no signature"
-						}
-						return fmt.Errorf("provider %s v%s: the checksum list was signed by %s, but %s pins the key %s. The registry changed its signing key or stopped signing. If that is expected, remove the %q line from the lock file and run \"pravo init\"", req.Source.Display(), ver, got, LockFileName, want.Hashes[SignerKey], SignerKey)
-					}
-					rp.Signer, rp.recordSigner = signer, signer != ""
-				} else {
-					plog.Debug(ctx, "the checksum of an installed provider was not recorded", "provider", local, "error", err.Error())
-				}
+			if err := m.pinFound(ctx, lock, local, rp); err != nil {
+				return err
 			}
 		}
 		if err := m.checkBinary(lock, rp, install); err != nil {
@@ -545,6 +532,7 @@ func (m *Providers) loadSchema(ctx context.Context, local string) (*schema.Provi
 func (m *Providers) Schemas(ctx context.Context) (map[string]*schema.ProviderSchema, error) {
 	out := map[string]*schema.ProviderSchema{}
 	for local := range m.Resolved {
+		m.step(local, "stage", "schema")
 		s, err := m.Schema(ctx, local)
 		if err != nil {
 			return nil, err
@@ -836,4 +824,49 @@ func (m *Providers) Partial(key string) bool {
 	defer m.mu.Unlock()
 	inst := m.instances[key]
 	return inst != nil && inst.partial
+}
+
+// step tells the view of an init what a provider is doing now.
+func (m *Providers) step(local, phase, msg string) {
+	if m.Event != nil {
+		m.Event(Event{Time: time.Now().UTC(), Kind: "init", Addr: local, Phase: phase, Message: msg, View: true})
+	}
+}
+
+// pinFound takes for the lock what the source states for this platform, for a provider that was
+// found in the provider store, when the lock has no hash for it.
+func (m *Providers) pinFound(ctx context.Context, lock *Lock, local string, rp *ResolvedProvider) error {
+	req, ver := rp.Req, rp.Version
+	plat := registry.CurrentPlatform()
+	if e, ok := lock.Providers[req.Source.String()]; !ok || e.Version != ver || e.Hashes[plat.String()] == "" {
+		cctx, end := setup(ctx, "checksum provider "+local)
+		sum, signer, err := m.Registry.ChecksumSigned(cctx, req.Source, ver, plat)
+		end(err)
+		if err == nil {
+			rp.Hash = "sha256:" + sum
+			// What an install would have recorded: the key that signed the list, and the same
+			// refusal when the lock file pins another one.
+			if want := lock.Providers[req.Source.String()]; want != nil && want.Version == ver && want.Hashes[SignerKey] != "" && want.Hashes[SignerKey] != signer {
+				got := signer
+				if got == "" {
+					got = "no signature"
+				}
+				return fmt.Errorf("provider %s v%s: the checksum list was signed by %s, but %s pins the key %s. The registry changed its signing key or stopped signing. If that is expected, remove the %q line from the lock file and run \"pravo init\"", req.Source.Display(), ver, got, LockFileName, want.Hashes[SignerKey], SignerKey)
+			}
+			rp.Signer, rp.recordSigner = signer, signer != ""
+		} else {
+			plog.Debug(ctx, "the checksum of an installed provider was not recorded", "provider", local, "error", err.Error())
+		}
+	}
+	return nil
+}
+
+// downloadView has the bytes of a download go to the view of an init, as the progress of the row of local.
+func (m *Providers) downloadView(ctx context.Context, local string) context.Context {
+	if m.Event == nil {
+		return ctx
+	}
+	return registry.WithDownloadProgress(ctx, func(got, size int64) {
+		m.Event(Event{Kind: "init", Addr: local, Phase: "progress", Bytes: got, Size: max(size, 0), View: true})
+	})
 }

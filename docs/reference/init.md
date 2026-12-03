@@ -256,6 +256,10 @@ pravo init --upgrade | tail -n 1
 pravo has been initialised. Run "pravo plan" to see what it would do.
 ```
 
+## The live view
+
+On a terminal, `init` draws one row for each provider while it works: what it is doing (`resolving`, `fetching`, `schema`, `generating`), for how long and, while an archive comes in, a bar with its percentage. A provider that is ready leaves a line with the source, the version and the number of resource types it offers, and the `Providers:` list is not printed again. A frame titled `Initialising` shows the time and a bar that counts the providers that are ready. Pipes, CI, `-v`, `--json` and `--progress=plain` get the lines of the example below; the conditions are those of [the live view of apply](apply.md#the-live-view).
+
 ## Behaviour to know
 
 - Every other command needs the generated packages. Run `pravo init` after a checkout, or commit `cue.mod/gen`.

@@ -19,8 +19,13 @@ func (v *View) render() (string, int) {
 
 	// title and time, the time on the right edge of the frame
 	title, elapsed := "Applying", v.since(v.began)
-	if v.plan {
+	switch v.run {
+	case "plan":
 		title = "Planning"
+	case "discover":
+		title = "Discovering"
+	case "init":
+		title = "Initialising"
 	}
 	line("  " + v.c(bold, title) + strings.Repeat(" ", max(2, cols-2-len(title)-len(elapsed))) + v.c(dim, elapsed))
 
@@ -49,22 +54,33 @@ func (v *View) render() (string, int) {
 
 	// what the plan has decided so far
 	var found []string
+	if v.run == "discover" {
+		found = append(found, v.c(dim, fmt.Sprintf("%d objects found", v.objects)))
+	}
 	for _, k := range []string{"create", "update", "replace", "delete"} {
 		if c := v.tally[k]; c > 0 {
 			sym, color := symbol(k)
 			word := map[string]string{"create": "created", "update": "changed", "replace": "replaced", "delete": "destroyed"}[k]
-			if v.plan {
+			if v.run == "plan" {
 				word = map[string]string{"create": "to create", "update": "to change", "replace": "to replace", "delete": "to delete"}[k]
 			}
 			found = append(found, v.c(color, fmt.Sprintf("%s %d", sym, c))+v.c(dim, " "+word))
 		}
 	}
-	if len(found) == 0 {
-		line("  " + v.c(dim, map[bool]string{true: "no changes yet", false: "nothing changed yet"}[v.plan]))
-	} else {
+	switch {
+	case len(found) > 0:
 		line("  " + strings.Join(found, "   "))
+	case v.run != "init": // an init has its rows to say what goes on
+		line("  " + v.c(dim, map[bool]string{true: "no changes yet", false: "nothing changed yet"}[v.run == "plan"]))
 	}
 
+	v.atWork(line)
+	return b.String(), n
+}
+
+// atWork lines the resources that are at work: the ones that take long are named, the others
+// are only counted.
+func (v *View) atWork(line func(string)) {
 	// the resources that take long are named; the others are only counted
 	fl := make([]*flight, 0, len(v.order))
 	for _, a := range v.order {
@@ -72,7 +88,7 @@ func (v *View) render() (string, int) {
 	}
 	sort.SliceStable(fl, func(i, j int) bool { return fl[i].start.Before(fl[j].start) })
 	limit, wait := maxFlies, time.Duration(0)
-	if v.plan {
+	if v.run == "plan" {
 		limit, wait = maxSlow, slowAfter
 	}
 	named := 0
@@ -81,18 +97,27 @@ func (v *View) render() (string, int) {
 			break
 		}
 		spin := frames[(v.frame+named)%len(frames)]
-		line(v.row(spin, cyan, f.addr, ing(f.kind), v.since(f.start), ""))
+		what, id := ing(f.kind), ""
+		if f.kind == "init" {
+			what, id = f.stage, v.meter(f)
+			if what == "" {
+				what = "checking"
+			}
+		}
+		line(v.row(spin, cyan, f.addr, what, v.since(f.start), id))
 		named++
 	}
 	if rest := len(fl) - named; rest > 0 {
 		what := "in flight"
-		if v.plan {
+		switch v.run {
+		case "plan":
 			what = "being read"
+		case "discover":
+			what = "being listed"
 		}
 		if named > 0 {
 			what = "more " + what
 		}
 		line("    " + v.c(dim, fmt.Sprintf("%d %s", rest, what)))
 	}
-	return b.String(), n
 }
