@@ -66,6 +66,7 @@ console.log('groups', g.nodes.length, 'nodes', g.edges.length, 'edges', g.namesp
     actor: k % 3 === 0 ? 'github-apply' : 'marcin', command: 'pravo apply', changes: s.changes,
     ...(k % 4 === 0 ? { reason: k === 0 ? '[Foundations] The first estate' : 'Roll out ' + s.changes[0].addr.split('.')[0] } : {}),
     ...(k === 0 ? { git_revision: '4c35d83a1b' } : {}),
+    ...(k === steps.length - 3 ? { status: 'failed', git_revision: '3c1667ea1934c67acd164f8e7c296fdefca75ecb-dirty', reason: 'harebellhq/infra@3c1667ea1934c67acd164f8e7c296fdefca75ecb', actor: 'github-apply' } : {}),
   }));
   fs.writeFileSync(path.join(__dirname, 'fixtures', 'timelapse.groups.json'), JSON.stringify({ version: 1, revision: g.revision, steps: out }) + '\n');
   console.log('timelapse groups', out.length, 'runs');

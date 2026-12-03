@@ -156,6 +156,11 @@ try {
     check(fit.deckBottom <= fit.win && fit.strip && fit.play, `${w}x${h}: the controls are in view: ${JSON.stringify(fit)}`);
   }
   await b.size(1440, 900);
+  // the badge of a run that failed is whole: the readout cuts a long line, and must not cut the frame of the badge with it
+  await b.load(`${groups}&again=badge#/?view=timelapse&ls=54&motion=off`);
+  await wait(600);
+  const badge = await b.eval(`(() => { const e = document.querySelector('#timelapse-pane .tl-st'), l = document.querySelector('#timelapse-pane .tl-line'); if (!e || !l) return null; const a = e.getBoundingClientRect(), c = l.getBoundingClientRect(); return { top: a.top - c.top, bottom: c.bottom - a.bottom }; })()`);
+  check(badge && badge.top >= 1 && badge.bottom >= 1, `the badge of a failed run keeps its frame: ${JSON.stringify(badge)}`);
 
   // a project without a run says so
   await b.load(`http://127.0.0.1:${srv.port}/index.html?mock=estate#/?view=timelapse&motion=off`);
