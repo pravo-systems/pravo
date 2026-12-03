@@ -75,6 +75,13 @@ func (v *View) render() (string, int) {
 		line("  " + strings.Join(found, "   "))
 	}
 
+	v.atWork(line)
+	return b.String(), n
+}
+
+// atWork lines the resources that are at work: the ones that take long are named, the others
+// are only counted.
+func (v *View) atWork(line func(string)) {
 	// the resources that take long are named; the others are only counted
 	fl := make([]*flight, 0, len(v.order))
 	for _, a := range v.order {
@@ -114,5 +121,4 @@ func (v *View) render() (string, int) {
 		}
 		line("    " + v.c(dim, fmt.Sprintf("%d %s", rest, what)))
 	}
-	return b.String(), n
 }
