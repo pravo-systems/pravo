@@ -2,7 +2,6 @@
 # lets an entry shrink and fails when it grows; when a function is brought under the
 # limit, delete its line (or run FUNCLEN_UPDATE=1 go test ./tools/funclen).
 cmd/pravo/commands.go planCmd 118
-cmd/pravo/commands.go runApply 102
 cmd/pravo/environments_cmd.go diffEnvironments 112
 cmd/pravo/protect_rewrap.go protectRun.rewrap 112
 cmd/pravo/statecmd.go stateLogCmd 110
@@ -18,7 +17,7 @@ internal/engine/graph.go Engine.run 106
 internal/engine/orphans.go inReverse 120
 internal/engine/plangc.go PlanStore.GC 105
 internal/engine/policyfile.go Trier.TryFile 121
-internal/engine/providers.go Providers.Resolve 123
+internal/engine/providers.go Providers.Resolve 107
 internal/schema/cue.go GenerateCUE 147
 internal/serve/detail.go model.detailFor 103
 internal/serve/model.go Server.newModel 147
