@@ -162,6 +162,9 @@ Output:
 
 ```text
 Success! 2 resources, 0 data sources, 0 ephemeral, 0 function calls, 0 outputs across 2 providers.
+
+hint: 1 note begins with a sentence that is too long for the caption of a card (24 characters on each of two lines for a resource, 23 for a group), so the viewer cuts it with an ellipsis. Shorten the first sentence, or move the detail to the second:
+  services (group): "The name of an instance is its key, so two instances cannot write one file."
 ```
 
 An entry is closed, so a misspelt key is an error of `pravo validate` with its line. A key that names no input of the definition cannot be an error of CUE, because the definition is open; the page of the template in the viewer lists it under problems.
