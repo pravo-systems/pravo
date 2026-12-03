@@ -104,8 +104,11 @@ Output:
 ...
 pravo will perform the following actions:
 
+  ±  release   random_integer  replace   seed
+  ±  manifest  local_file      replace   content
+
   # release (random_integer) must be replaced
--/+ release: {
+  ± release: {
   ~     id:      "15" -> (known after apply)
         max:     99
         min:     1
@@ -114,7 +117,7 @@ pravo will perform the following actions:
     }
 
   # manifest (local_file) must be replaced
--/+ manifest: {
+  ± manifest: {
   ~     content:              "release 15\n" -> (known after apply) # forces replacement
 ...
     }
@@ -139,8 +142,11 @@ Saved plan created <time> by "pravo plan --out change.plan"
 
 pravo will perform the following actions:
 
+  ±  release   random_integer  replace   seed
+  ±  manifest  local_file      replace   content
+
   # release (random_integer) must be replaced
--/+ release: {
+  ± release: {
   ~     id:      "15" -> (known after apply)
         max:     99
         min:     1
@@ -214,8 +220,11 @@ Saved plan created <time> by "pravo plan --out change.plan"
 
 pravo will perform the following actions:
 
+  ±  release   random_integer  replace   seed
+  ±  manifest  local_file      replace   content
+
   # release (random_integer) must be replaced (already applied in txn <txn>)
--/+ release: {
+  ± release: {
 ...
     }
 

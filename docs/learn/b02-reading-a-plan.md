@@ -112,6 +112,9 @@ pravo plan
 ```text out
 pravo will perform the following actions:
 
+  +  port  random_integer  create
+  +  web   local_file      create
+
   # port (random_integer) will be created
   + port: {
   +     id:     (known after apply)
@@ -148,7 +151,7 @@ The glyph opens each change, and the header above it says the same in words:
 |---|---|---|
 | `+` | will be created | The resource is new. |
 | `~` | will be updated in-place | The provider changes the object and keeps it. |
-| `-/+` | must be replaced | The provider destroys the object and creates a new one. |
+| `±` | must be replaced | The provider destroys the object and creates a new one. |
 | `-` | will be destroyed | The resource leaves the specification. |
 | `<=` | will be read | A data source whose arguments are unknown until apply. |
 
@@ -210,8 +213,11 @@ web: Refreshing state... [id=d79ddeb22063b83d015e9cd3e32402a02f16849e]
 
 pravo will perform the following actions:
 
+  ±  port  random_integer  replace   max
+  ±  web   local_file      replace   content
+
   # port (random_integer) must be replaced
--/+ port: {
+  ± port: {
   ~     id:      "26720" -> (known after apply)
   ~     max:     29999 -> 20999 # forces replacement
         min:     20000
@@ -220,7 +226,7 @@ pravo will perform the following actions:
     }
 
   # web (local_file) must be replaced
--/+ web: {
+  ± web: {
   ~     content:              "port = 26720\n" -> (known after apply) # forces replacement
 ...
         directory_permission: "0777"
@@ -306,6 +312,9 @@ port: Refreshing state... [id=20720]
 web: Refreshing state... [id=6089a5ab722262bb4cbcfb8dcc46d4e517ea8fc7]
 
 pravo will perform the following actions:
+
+  +  site  local_file  create
+  -  web   local_file  destroy
 
   # site (local_file) will be created
   + site: {

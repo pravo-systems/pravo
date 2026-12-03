@@ -40,7 +40,7 @@ func TestRowsAndBar(t *testing.T) {
 	v.Handle(engine.Event{Kind: "create", Addr: "net.vpc", Phase: "done", Elapsed: 1500, ID: "arn:aws:ec2:eu-north-1:123456789012:vpc/vpc-0abc"})
 	v.Handle(engine.Event{Kind: "apply", Phase: "end"})
 	out := buf.String()
-	for _, want := range []string{"+ net.vpc", "created", "1s", "vpc-0abc", "1/2", "creating", "lb.main", "stopped"} {
+	for _, want := range []string{"+ net.vpc", "created", "1s", "vpc-0abc", "1 of 2", "creating", "lb.main", "stopped"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}
@@ -96,7 +96,8 @@ func TestRowsFitTheTerminal(t *testing.T) {
 	long := "some.very.long.address." + strings.Repeat("x", 80)
 	v.Handle(engine.Event{Kind: "create", Addr: long, Phase: "start"})
 	v.Handle(engine.Event{Kind: "create", Addr: long, Phase: "done", Elapsed: 10, ID: strings.Repeat("i", 40)})
-	for _, l := range strings.Split(buf.String(), "\n") {
+	out := strings.NewReplacer(syncOn, "", syncOff, "").Replace(buf.String())
+	for _, l := range strings.Split(out, "\n") {
 		l = strings.TrimLeft(l, "\x1b[0123456789AJ\r")
 		if n := len([]rune(l)); n > 49 {
 			t.Errorf("a line of %d columns in a terminal of 50: %q", n, l)
@@ -186,5 +187,78 @@ func TestShortID(t *testing.T) {
 		if got := shortID(in); got != want {
 			t.Errorf("shortID(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestPlanBlockShowsWorkAndLeavesNothing(t *testing.T) {
+	var buf lockedBuf
+	v := newView(&buf)
+	now := time.Unix(0, 0)
+	v.now = func() time.Time { return now }
+	v.Handle(engine.Event{Kind: "plan", Phase: "start", Total: 3})
+	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "start"})
+	if buf.String() != "" {
+		t.Fatalf("a plan that has just started draws nothing, got %q", buf.String())
+	}
+	now = now.Add(time.Second)
+	v.Handle(engine.Event{Kind: "plan", Addr: "lb.main", Phase: "start"})
+	now = now.Add(time.Second)
+	v.Handle(engine.Event{Kind: "refresh", Addr: "lb.main", Phase: "start"})
+	now = now.Add(time.Second)
+	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "done", Message: "create"})
+	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "done", Message: "create"}) // a second walk
+	v.Handle(engine.Event{Kind: "plan", Phase: "end"})
+	out := buf.String()
+	for _, want := range []string{"planning", "refreshing", "1 of 3", "+ 1 to create", "lb.main"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "2 of 3") {
+		t.Errorf("a resource that was decided twice is counted twice:\n%s", out)
+	}
+	if !strings.HasSuffix(strings.TrimSuffix(out, syncOff), "\x1b[J") {
+		t.Errorf("the block is not taken off the screen when the plan ends: %q", out)
+	}
+	// an apply that follows draws as it did
+	v.Handle(engine.Event{Kind: "apply", Phase: "start", Total: 1})
+	v.Handle(engine.Event{Kind: "create", Addr: "net.vpc", Phase: "start"})
+	v.Handle(engine.Event{Kind: "create", Addr: "net.vpc", Phase: "done"})
+	v.Handle(engine.Event{Kind: "apply", Phase: "end"})
+	if !strings.Contains(buf.String(), "created") {
+		t.Errorf("the apply after a plan draws nothing:\n%s", buf.String())
+	}
+}
+
+func TestPlanNamesOnlyTheSlowOnesAndWritesOneFramePerUpdate(t *testing.T) {
+	var buf lockedBuf
+	v := newView(&buf)
+	now := time.Unix(0, 0)
+	v.now = func() time.Time { return now }
+	v.Handle(engine.Event{Kind: "plan", Phase: "start", Total: 100})
+	now = now.Add(time.Second)
+	for i := range 50 {
+		addr := "r" + strings.Repeat("x", i%5) + string(rune('a'+i%26))
+		v.Handle(engine.Event{Kind: "plan", Addr: addr, Phase: "start"})
+		now = now.Add(10 * time.Millisecond)
+		v.Handle(engine.Event{Kind: "plan", Addr: addr, Phase: "done", Message: "noop"})
+	}
+	v.Handle(engine.Event{Kind: "plan", Addr: "slow.one", Phase: "start"})
+	now = now.Add(2 * time.Second)
+	v.draw()
+	v.flush()
+	out := buf.String()
+	if strings.Contains(out, "planning      0") {
+		t.Errorf("a resource that took a moment is named:\n%s", out)
+	}
+	if !strings.Contains(out, "slow.one") {
+		t.Errorf("the slow one is not named:\n%s", out)
+	}
+	// one frame is one write, between the marks
+	if n := strings.Count(out, syncOn); n != strings.Count(out, syncOff) {
+		t.Errorf("%d frames begin and %d end", n, strings.Count(out, syncOff))
+	}
+	if n := strings.Count(out, syncOn); n > 15 {
+		t.Errorf("%d frames for 50 resources in half a second, want at most one every 50 ms", n)
 	}
 }

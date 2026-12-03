@@ -306,6 +306,9 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  →  names.first → ids.first    random_integer  move
+  →  names.second → ids.second  random_integer  move
+
   # names.first will be moved to ids.first (record renamed; no change to the object)
 
   # names.second will be moved to ids.second (record renamed; no change to the object)

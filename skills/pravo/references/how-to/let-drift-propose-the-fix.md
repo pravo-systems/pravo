@@ -42,13 +42,13 @@ pravo drift --plan
 
 ```text
 Drift. 1 of 2 resources changed outside pravo:
-  batch: create
-    - refresh found the real state differs from the state (drift)
+
+  +  batch  local_file  create    gone
 
 Putting it right adds 1, changes 0 and destroys 0. Run "pravo drift --plan --store" to keep that plan for review.
 ```
 
-The list is the one `pravo drift` prints. The last line is the plan: one resource to create. The command exits 2, as `pravo drift` does when it finds drift. Nothing is stored and the object is still gone.
+The table is the one `pravo drift` prints. The last line is the plan: one resource to create. The command exits 2, as `pravo drift` does when it finds drift. Nothing is stored and the object is still gone.
 
 The plan is what `pravo plan` would make after reading every record. If the specification has changes that nobody applied, they are in the plan too. Section 4 shows how to take the drift alone.
 
@@ -60,8 +60,8 @@ pravo --actor drift-cron drift --plan --store --ttl 36h
 
 ```text
 Drift. 1 of 2 resources changed outside pravo:
-  batch: create
-    - refresh found the real state differs from the state (drift)
+
+  +  batch  local_file  create    gone
 
 Stored the plan as plan-89f9966a; unless it is applied it is removed after 36 hours. To apply exactly these actions, run:
   pravo apply plan-89f9966a
@@ -100,7 +100,7 @@ The document is the same for every event; the fields that do not apply are left 
     "summary": {"add": 1, "change": 0, "destroy": 0}
   },
   "drifted": [
-    {"addr": "batch", "action": "create", "reasons": ["refresh found the real state differs from the state (drift)"], "gone": true}
+    {"addr": "batch", "type": "local_file", "action": "create", "reasons": ["refresh found the real state differs from the state (drift)"], "gone": true}
   ]
 }
 ```

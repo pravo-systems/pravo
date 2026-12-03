@@ -143,13 +143,13 @@ func TestRenderTerminal(t *testing.T) {
 }
 
 func TestColorizeOutput(t *testing.T) {
-	plan := "pravo will perform the following actions:\n\n  # pet (random_pet) will be created\n  + pet: {\n  +     id: (known after apply)\n    }\n\n  # hello must be replaced\n-/+ hello: {\n  ~     content: \"a\" -> \"b\" # forces replacement\n  -     old: 1\n    }\n\nPlan: 1 to add, 1 to change, 1 to destroy.\nGraph: planned 2 · skipped 338\n"
+	plan := "pravo will perform the following actions:\n\n  # pet (random_pet) will be created\n  + pet: {\n  +     id: (known after apply)\n    }\n\n  # hello must be replaced\n± hello: {\n  ~     content: \"a\" -> \"b\" # forces replacement\n  -     old: 1\n    }\n\nPlan: 1 to add, 1 to change, 1 to destroy.\nGraph: planned 2 · skipped 338\n"
 	got := colorizeOutput(plan)
 	mustContain(t, got,
 		`<span class="out-dim">  # pet (random_pet) will be created</span>`,
 		`<span class="out-add">  + pet: {</span>`,
 		`<span class="out-dim">(known after apply)</span>`,
-		`<span class="out-change">-/+ hello: {</span>`,
+		`<span class="out-change">± hello: {</span>`,
 		`<span class="out-change"># forces replacement</span>`,
 		`<span class="out-destroy">  -     old: 1</span>`,
 		`Plan: <span class="out-add">1 to add</span>, <span class="out-change">1 to change</span>, <span class="out-destroy">1 to destroy</span>.`,

@@ -184,10 +184,23 @@ func (s *session) engine(rt *runContext, opts engine.Options) *engine.Engine {
 	if opts.Memo == nil {
 		opts.Memo = planMemo(environment(), s.root)
 	}
-	if streamEvents && opts.Event == nil {
-		showEvents(rt, &opts)
+	if opts.Event == nil {
+		switch {
+		case streamEvents:
+			showEvents(rt, &opts)
+		case livePlan && !rt.flags.JSON:
+			if v := liveView(rt); v != nil {
+				opts.Event, opts.Progress = v.Handle, v.Log
+			}
+		}
 	}
 	return s.ws.Engine(opts)
+}
+
+// planEngine is engine for a command that only plans: on a terminal the plan is drawn as it runs.
+func (s *session) planEngine(rt *runContext, opts engine.Options) *engine.Engine {
+	livePlan = true
+	return s.engine(rt, opts)
 }
 
 // readersInto gives the options the readers that judge signatures, and the vouched

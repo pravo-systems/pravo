@@ -103,6 +103,9 @@ echo yes | pravo apply
 ```text out
 pravo will perform the following actions:
 
+  +  base  random_integer  create
+  +  port  random_integer  create
+
   # base (random_integer) will be created
   + base: {
   +     id:     (known after apply)

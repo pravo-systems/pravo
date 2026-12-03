@@ -440,8 +440,9 @@ pravo drift
 
 ```text out
 Drift. 1 of 4 resources changed outside pravo:
-  manifest: create
-    - refresh found the real state differs from the state (drift)
+
+  +  manifest  local_file  create    gone
+
 Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
 

@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -32,10 +31,15 @@ const (
 	yellow = "\x1b[33m"
 	cyan   = "\x1b[36m"
 
-	tick     = 100 * time.Millisecond
-	maxFlies = 8  // in-flight rows drawn before "and N more"
-	maxAddr  = 44 // widest address column
-	barWidth = 24
+	tick      = 100 * time.Millisecond
+	drawGap   = 50 * time.Millisecond
+	syncOn    = "\x1b[?2026h" // begin a synchronized update: a terminal that has none ignores it
+	syncOff   = "\x1b[?2026l"
+	planDelay = 400 * time.Millisecond // a plan that is quicker draws nothing
+	maxSlow   = 4                      // slow rows a plan names
+	slowAfter = time.Second            // how long a resource of a plan takes to be named
+	maxFlies  = 8                      // in-flight rows drawn before "and N more"
+	maxAddr   = 44                     // widest address column
 )
 
 // Mode says when the view is drawn: "auto" on a terminal that can redraw, "live"
@@ -104,10 +108,15 @@ type View struct {
 	total   int
 	done    int
 	failed  int
+	plan    bool            // the run on the screen is a plan, not an apply
+	planned map[string]bool // addresses a plan has decided
+	tally   map[string]int  // what the plan decided, by action
 	began   time.Time
 	flying  map[string]*flight
 	order   []string
 	block   int // lines of the block on the screen
+	last    time.Time
+	pending strings.Builder // what is written to the terminal at once, by flush
 	frame   int
 	release func()
 	stop    chan struct{}
@@ -133,6 +142,20 @@ func (v *View) c(code, s string) string {
 func (v *View) Handle(ev engine.Event) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	defer v.flush()
+	if ev.Kind == "plan" {
+		v.handlePlan(ev)
+		return
+	}
+	if v.plan {
+		if (ev.Kind == "refresh" || ev.Kind == "read") && ev.Phase == "start" {
+			if f := v.flying[ev.Addr]; f != nil {
+				f.kind = ev.Kind
+				v.draw()
+			}
+		}
+		return
+	}
 	if ev.Kind == "apply" {
 		switch ev.Phase {
 		case "start":
@@ -169,8 +192,9 @@ func (v *View) Log(format string, args ...any) {
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	defer v.flush()
 	if !v.on {
-		v.print(line + "\n")
+		_, _ = io.WriteString(v.w, line+"\n")
 		return
 	}
 	v.erase()
@@ -179,6 +203,56 @@ func (v *View) Log(format string, args ...any) {
 }
 
 var started = regexp.MustCompile(`^\S+: (((Creating|Modifying|Destroying|Opening|Reading|Refreshing state)\.\.\.)|(Creating replacement|Destroying previous instance)\.\.\.|((Creation|Modifications|Replacement|Destruction|Read) complete after ))`)
+
+// handlePlan follows a plan: a block shows what is being planned and how many
+// resources are decided. Nothing is left on the screen when it ends; the plan
+// that is printed after it is the record.
+func (v *View) handlePlan(ev engine.Event) {
+	switch ev.Phase {
+	case "start":
+		if ev.Addr == "" {
+			if !v.on {
+				v.plan, v.planned, v.tally = true, map[string]bool{}, map[string]int{}
+				v.begin(ev.Total)
+			}
+			return
+		}
+		if !v.plan || v.planned[ev.Addr] {
+			return
+		}
+		if _, ok := v.flying[ev.Addr]; !ok {
+			v.order = append(v.order, ev.Addr)
+		}
+		v.flying[ev.Addr] = &flight{addr: ev.Addr, kind: "plan", start: v.now()}
+	case "done", "error":
+		if !v.plan || ev.Addr == "" || v.planned[ev.Addr] {
+			return
+		}
+		v.planned[ev.Addr] = true
+		delete(v.flying, ev.Addr)
+		for i, a := range v.order {
+			if a == ev.Addr {
+				v.order = append(v.order[:i], v.order[i+1:]...)
+				break
+			}
+		}
+		if ev.Phase == "error" {
+			v.failed++
+		} else {
+			v.done++
+			v.tally[ev.Message]++
+		}
+	case "end":
+		if !v.plan {
+			return
+		}
+		v.flying, v.order = map[string]*flight{}, nil
+		v.finish()
+		v.plan = false
+		return
+	}
+	v.draw()
+}
 
 func tracked(kind string) bool {
 	switch kind {
@@ -193,6 +267,9 @@ func (v *View) begin(total int) {
 		return
 	}
 	v.on, v.total, v.began = true, total, v.now()
+	if v.tally == nil {
+		v.tally = map[string]int{}
+	}
 	if v.hold != nil {
 		v.release = v.hold()
 	}
@@ -214,6 +291,7 @@ func (v *View) loop(stop, stopped chan struct{}) {
 			if v.on {
 				v.frame++
 				v.draw()
+				v.flush()
 			}
 			v.mu.Unlock()
 		}
@@ -232,9 +310,10 @@ func (v *View) finish() {
 			v.print(v.row("·", dim, a, "stopped", v.since(f.start), "") + "\n")
 		}
 	}
-	v.flying, v.order, v.on = map[string]*flight{}, nil, false
+	v.flying, v.order, v.on, v.tally = map[string]*flight{}, nil, false, nil
 	stop, stopped, rel := v.stop, v.stopped, v.release
 	v.release = nil
+	v.flush()
 	v.mu.Unlock()
 	close(stop)
 	<-stopped
@@ -264,6 +343,7 @@ func (v *View) end(ev engine.Event, failed bool) {
 		return
 	}
 	v.done++
+	v.tally[strings.Replace(ev.Kind, "destroy", "delete", 1)]++
 	sym, color := symbol(ev.Kind)
 	v.print(v.row(sym, color, ev.Addr, past(ev.Kind), dur(elapsed), shortID(ev.ID)) + "\n")
 }
@@ -314,48 +394,19 @@ func (v *View) addrWidth() int {
 
 // draw replaces the block: the changes in flight, the longest first, and the bar.
 func (v *View) draw() {
-	if !v.on {
+	if !v.on || v.plan && v.now().Sub(v.began) < planDelay {
 		return
 	}
+	// A block that is on the screen is drawn again only when it has something new to show:
+	// at most 20 times a second, however many events come.
+	if now := v.now(); v.block > 0 && now.Sub(v.last) < drawGap {
+		return
+	}
+	v.last = v.now()
 	v.erase()
-	var b strings.Builder
-	n := 0
-	fl := make([]*flight, 0, len(v.order))
-	for _, a := range v.order {
-		fl = append(fl, v.flying[a])
-	}
-	sort.SliceStable(fl, func(i, j int) bool { return fl[i].start.Before(fl[j].start) })
-	for i, f := range fl {
-		if i == maxFlies {
-			fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("and %d more in flight", len(fl)-maxFlies)))
-			n++
-			break
-		}
-		spin := frames[(v.frame+i)%len(frames)]
-		b.WriteString(v.row(spin, cyan, f.addr, ing(f.kind), v.since(f.start), "") + "\n")
-		n++
-	}
-	b.WriteString(v.bar() + "\n")
-	n++
-	v.print(b.String())
+	frame, n := v.render()
+	v.print(frame)
 	v.block = n
-}
-
-func (v *View) bar() string {
-	elapsed := v.c(dim, v.since(v.began))
-	if v.total <= 0 {
-		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed)
-	}
-	fill := v.done * barWidth / v.total
-	if fill > barWidth {
-		fill = barWidth
-	}
-	bar := v.c(green, strings.Repeat("■", fill)) + v.c(dim, strings.Repeat("□", barWidth-fill))
-	s := fmt.Sprintf("  %s  %d/%d", bar, v.done, v.total)
-	if v.failed > 0 {
-		s += "  " + v.c(red, fmt.Sprintf("%d failed", v.failed))
-	}
-	return s + "  " + elapsed
 }
 
 // erase takes the block off the screen, leaving the cursor where it started.
@@ -366,8 +417,17 @@ func (v *View) erase() {
 	}
 }
 
-// print writes to the terminal; a terminal that cannot be written to has nothing to be told.
-func (v *View) print(s string) { _, _ = io.WriteString(v.w, s) }
+// print keeps what is to be written; flush writes it in one piece, between the marks that ask a
+// terminal to show it as one frame, so that taking the block off and drawing it again is not seen.
+func (v *View) print(s string) { v.pending.WriteString(s) }
+
+func (v *View) flush() {
+	if v.pending.Len() == 0 {
+		return
+	}
+	_, _ = io.WriteString(v.w, syncOn+v.pending.String()+syncOff)
+	v.pending.Reset()
+}
 
 func (v *View) since(t time.Time) string { return dur(v.now().Sub(t)) }
 
@@ -403,6 +463,12 @@ func ing(kind string) string {
 		return "updating"
 	case "replace":
 		return "replacing"
+	case "plan":
+		return "planning"
+	case "refresh":
+		return "refreshing"
+	case "read":
+		return "reading"
 	}
 	return "destroying"
 }

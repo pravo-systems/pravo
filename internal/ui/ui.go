@@ -11,12 +11,14 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/format"
 	cuejson "cuelang.org/go/encoding/json"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/mattn/go-isatty"
+	"golang.org/x/term"
 
 	"github.com/pravo-systems/pravo/internal/convert"
 	"github.com/pravo-systems/pravo/internal/engine"
@@ -34,16 +36,24 @@ type Printer struct {
 	// Errors, when set, receives Error instead of Out: the error that ends a command is
 	// standard error's, so that a script that captures standard output finds none in it.
 	Errors io.Writer
+	// Width is the columns of the terminal, 0 when it is not known.
+	Width int
 }
 
 // NewPrinter detects whether colour should be used for w. noColor turns it off:
 // the caller passes it set when NO_COLOR is, as the environment is not read here.
 func NewPrinter(w io.Writer, noColor bool) *Printer {
 	color := !noColor
-	if f, ok := w.(*os.File); ok && color {
-		color = isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+	width := 0
+	if f, ok := w.(*os.File); ok {
+		if color {
+			color = isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+		}
+		if cols, _, err := term.GetSize(int(f.Fd())); err == nil {
+			width = cols
+		}
 	}
-	return &Printer{Out: w, Color: color}
+	return &Printer{Out: w, Color: color, Width: width}
 }
 
 const (
@@ -99,7 +109,7 @@ func actionSymbol(a engine.Action) (sym, color string) {
 	case engine.ActionUpdate:
 		return "~", Yellow
 	case engine.ActionReplace:
-		return "-/+", Red
+		return "±", Yellow
 	case engine.ActionDelete:
 		return "-", Red
 	case engine.ActionRead:
@@ -159,7 +169,7 @@ func (p *Printer) RenderPlan(plan *engine.Plan) {
 		return
 	}
 	p.Println()
-	p.Println("pravo will perform the following actions:")
+	p.summaryHeader(shown)
 	for _, r := range plan.Relabels {
 		p.Println()
 		p.Println(p.C(Bold, fmt.Sprintf("  # %s will have its provider changed from %s to %s", r.Addr, r.From, r.To)) + p.C(Dim, " (record relabelled; no change to the object)"))
@@ -508,7 +518,7 @@ func (p *Printer) pad(sym string) string {
 	if p.Color {
 		plain = stripColor(sym)
 	}
-	return strings.Repeat(" ", 3-len(plain)) + sym
+	return strings.Repeat(" ", max(0, 3-utf8.RuneCountInString(plain))) + sym
 }
 
 func stripColor(s string) string {
@@ -652,9 +662,24 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 	sort.Strings(keys)
 	width := maxWidth(keys)
 	b.WriteString("{")
+	// A resource with many attributes that stay as they are says so once.
+	same := 0
+	if len(path) == 0 {
+		for _, k := range keys {
+			bv, bok := bm[k]
+			av, aok := am[k]
+			if bok && aok && !bv.IsNull() && bv.Equal(av) {
+				same++
+			}
+		}
+	}
+	fold := same >= foldUnchanged
 	for _, k := range keys {
 		bv, bok := bm[k]
 		av, aok := am[k]
+		if fold && bok && aok && !bv.IsNull() && bv.Equal(av) {
+			continue
+		}
 		label := fmt.Sprintf("%-*s ", width+1, convert.FieldLabel(k)+":")
 		sub := append(slices.Clone(path), k)
 		inner := indent + convert.Indent
@@ -678,9 +703,16 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 			}
 		}
 	}
+	if fold {
+		p.line(b, " ", "", indent+convert.Indent, p.C(Dim, fmt.Sprintf("… %d unchanged", same)))
+	}
 	b.WriteString("\n")
 	b.WriteString(p.pad(" ") + " " + indent + "}")
 }
+
+// foldUnchanged is how many attributes of a changed resource must stay as they are for the
+// plan to say "N unchanged" instead of printing each.
+const foldUnchanged = 5
 
 func maxWidth(keys []string) int {
 	w := 0

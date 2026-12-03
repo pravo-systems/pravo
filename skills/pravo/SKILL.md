@@ -101,7 +101,7 @@ Exit codes: 0 success, 1 error, 2 changes (`plan --detailed-exitcode`, `drift`, 
 
 - Run `pravo validate` and `pravo plan` before saying that a change is right, and quote the plan's summary line. A change that was not planned has not been checked.
 - Do not run `pravo apply`, `pravo destroy`, `pravo state rm`, `pravo state push`, `pravo state unlock` or `pravo plan gc` unless the user asked for that action on that root. Save the plan and show it.
-- Treat the plan as the thing to review: look for `destroy`, `replace` and `-/+` actions on resources that hold data.
+- Treat the plan as the thing to review: look for `destroy`, `replace` and `±` actions on resources that hold data.
 - A stored plan, like a plan file, holds sensitive values: do not print one in full. Whoever can read the state can read its plans.
 - Do not print values of sensitive attributes or outputs, and do not put secrets in a specification. `pravo.#SecretEnv` reads one from the environment without recording it. A secret that has to end up in a file is a `local_sensitive_file` with `source` set to the path of the file that holds it (`references/how-to/secrets.md`, "A secret in a file"); `local_file` would record the content.
 - An agent that calls pravo through tools should use `pravo mcp`, which is judged by the policies of the state like any command. The server applies only from saved plans, a plan file or the id of a stored plan with its `tags` (`pravo_plan` with `store` stores one, `pravo_plan_list` lists them), and refuses arguments that start with `-`. `references/how-to/agents-and-mcp.md` states what that does and does not protect.

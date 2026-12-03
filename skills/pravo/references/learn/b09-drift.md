@@ -111,8 +111,9 @@ Output:
 
 ```text
 Drift. 1 of 2 resources changed outside pravo:
-  motd: create
-    - refresh found the real state differs from the state (drift)
+
+  +  motd  local_file  create    gone
+
 Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
 
@@ -131,6 +132,7 @@ Output:
   "drifted": [
     {
       "addr": "motd",
+      "type": "local_file",
       "action": "create",
       "reasons": [
         "refresh found the real state differs from the state (drift)"

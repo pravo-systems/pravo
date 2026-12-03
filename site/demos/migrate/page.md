@@ -257,6 +257,11 @@ pravo plan
 ```text out
 pravo will perform the following actions:
 
+  →  random_pet.server → server          random_pet  move
+  →  local_file.motd → motd              local_file  move
+  →  local_file.note_alpha → note.alpha  local_file  move
+  →  local_file.note_beta → note.beta    local_file  move
+
   # random_pet.server will be moved to server (record renamed; no change to the object)
 
   # local_file.motd will be moved to motd (record renamed; no change to the object)

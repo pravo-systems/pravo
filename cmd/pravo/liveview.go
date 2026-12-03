@@ -75,3 +75,16 @@ func liveView(rt *runContext) *applyview.View {
 	}
 	return applyview.New(rt.out.Out, rt.out.Color, width, hold)
 }
+
+// liveTune sets the live view of a plan on the options of an engine that plans for a command
+// that reports: on a terminal, as "pravo plan" does.
+func liveTune(rt *runContext) func(*engine.Options) {
+	return func(o *engine.Options) {
+		if rt.flags.JSON {
+			return
+		}
+		if v := liveView(rt); v != nil {
+			o.Event, o.Progress = v.Handle, v.Log
+		}
+	}
+}

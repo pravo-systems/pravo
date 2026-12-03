@@ -218,6 +218,9 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  +  listen  random_integer  create
+  -  port    random_integer  destroy
+
   # listen (random_integer) will be created
   + listen: {
   +     id:     (known after apply)
@@ -328,6 +331,9 @@ Output:
 
 ```text
 pravo will perform the following actions:
+
+  →  api.config → backend.config  local_file      move
+  →  api.secret → backend.secret  random_integer  move
 
   # api.config will be moved to backend.config (record renamed; no change to the object)
 

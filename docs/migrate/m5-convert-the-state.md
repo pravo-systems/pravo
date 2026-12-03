@@ -721,6 +721,16 @@ pravo plan
 ```text out
 pravo will perform the following actions:
 
+  →  data.local_file.banner → banner                  local_file      move
+  →  random_pet.server → server                       random_pet      move
+  →  local_file.hello → hello                         local_file      move
+  →  random_integer.port_0 → ports[0]                 random_integer  move
+  →  random_integer.port_1 → ports[1]                 random_integer  move
+  →  random_pet.region_eu → region.eu                 random_pet      move
+  →  random_pet.region_us → region.us                 random_pet      move
+  →  local_file.notes_note_alpha → notes.files.alpha  local_file      move
+  →  local_file.notes_note_beta → notes.files.beta    local_file      move
+
   # data.local_file.banner will be moved to banner (record renamed; no change to the object)
 
   # random_pet.server will be moved to server (record renamed; no change to the object)

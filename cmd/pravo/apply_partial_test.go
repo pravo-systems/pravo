@@ -85,6 +85,8 @@ func TestFailedApplyOfAStoredPlanRecordsWhatItApplied(t *testing.T) {
 // An apply of a plan file that fails marks the changes it made in the file, and
 // with --json the note goes to the error stream and the output stays a stream of
 // JSON lines.
+var errorLine = regexp.MustCompile(`(?m)^Error: `)
+
 func TestFailedApplyOfAPlanFileMarksWhatItApplied(t *testing.T) {
 	rt := &runContext{}
 
@@ -97,7 +99,8 @@ func TestFailedApplyOfAPlanFileMarksWhatItApplied(t *testing.T) {
 		t.Fatalf("the apply exited %d, want 1:\n%s", code, text)
 	}
 	// runPravo adds the error of the command after the output.
-	stream, _, _ := strings.Cut(text, "Error: ")
+	// The error is a line of its own: a message in a JSON line may hold "Error: " too.
+	stream := errorLine.Split(text, 2)[0]
 	for _, line := range strings.Split(strings.TrimSpace(stream), "\n") {
 		var v map[string]any
 		if err := json.Unmarshal([]byte(line), &v); err != nil {

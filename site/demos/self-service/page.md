@@ -118,6 +118,9 @@ pravo plan
 ```text out
 pravo will perform the following actions:
 
+  +  services.checkout.secret  random_password  create
+  +  services.checkout.config  local_file       create
+
   # services.checkout.secret (random_password) will be created
   + services: checkout: secret: {
 ...

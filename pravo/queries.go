@@ -49,6 +49,7 @@ func (w *Workspace) quiet(opts EngineOptions) *Engine {
 // DriftItem is a resource that changed outside pravo.
 type DriftItem struct {
 	Addr    string   `json:"addr"`
+	Type    string   `json:"type,omitempty"`
 	Action  string   `json:"action"`
 	Reasons []string `json:"reasons"`
 	// Gone says that the provider no longer finds the object as recorded: it was
@@ -97,10 +98,23 @@ func (w *Workspace) Drift(ctx context.Context) (*DriftReport, error) {
 // specification has it. It holds the pending changes of the specification too.
 // The plan is not stored or applied; that is for the caller to offer.
 func (w *Workspace) DriftPlanned(ctx context.Context) (*DriftReport, *Planned, error) {
+	return w.DriftPlannedWith(ctx, nil)
+}
+
+// DriftPlannedWith is DriftPlanned with a hook that may set options of the engine that
+// reads, such as the sink of its events.
+func (w *Workspace) DriftPlannedWith(ctx context.Context, tune func(*EngineOptions)) (*DriftReport, *Planned, error) {
 	if err := w.needPlanning(); err != nil {
 		return nil, nil, err
 	}
-	eng := w.quiet(EngineOptions{Refresh: engine.RefreshAll})
+	opts := EngineOptions{Refresh: engine.RefreshAll}
+	if tune != nil {
+		tune(&opts)
+	}
+	if opts.Progress == nil {
+		opts.Progress = func(string, ...any) {}
+	}
+	eng := w.Engine(opts)
 	plan, err := eng.Plan(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -113,7 +127,7 @@ func (w *Workspace) DriftPlanned(ctx context.Context) (*DriftReport, *Planned, e
 			if reasons == nil {
 				reasons = []string{}
 			}
-			item := DriftItem{Addr: c.Addr, Action: string(c.Action), Reasons: reasons, Gone: c.Action == engine.ActionCreate, Paths: c.DriftPaths}
+			item := DriftItem{Addr: c.Addr, Type: c.Type, Action: string(c.Action), Reasons: reasons, Gone: c.Action == engine.ActionCreate, Paths: c.DriftPaths}
 			if c.Action == engine.ActionNoop {
 				item.Reasons = []string{}
 				rep.Differed = append(rep.Differed, item)

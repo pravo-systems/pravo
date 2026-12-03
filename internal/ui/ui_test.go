@@ -253,3 +253,60 @@ func TestRenderPlanSaysWhenTheLastApplyDidNotFinish(t *testing.T) {
 		t.Errorf("the plan does not say it:\n%s", got)
 	}
 }
+
+func TestRenderPlanSummaryComesFirst(t *testing.T) {
+	plan := &engine.Plan{Changes: []*engine.Change{
+		{Addr: "page", Type: "local_file", Action: engine.ActionUpdate, Schema: pageBlock(), Prior: page("a", "x"), Planned: page("b", "x")},
+		{Addr: "other.page", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("c", "y")},
+		{Addr: "old", Type: "local_file", Action: engine.ActionDelete, Schema: pageBlock(), Prior: page("d", "z")},
+	}}
+	out := render(plan)
+	i := strings.Index(out, "# page (local_file)")
+	for _, want := range []string{"~  page", "+  other.page", "-  old", "update", "create", "destroy", "content"} {
+		j := strings.Index(out, want)
+		if j < 0 || j > i {
+			t.Errorf("the summary lacks %q before the details:\n%s", want, out)
+		}
+	}
+	if strings.Contains(strings.SplitN(out, "# page (local_file)", 2)[0], `"a"`) {
+		t.Errorf("the summary has a value:\n%s", out)
+	}
+	one := render(&engine.Plan{Changes: plan.Changes[:1]})
+	if strings.Contains(one, "update  ") {
+		t.Errorf("one change needs no summary:\n%s", one)
+	}
+}
+
+func TestRenderPlanFoldsUnchangedAttributesOfALargeResource(t *testing.T) {
+	names := []string{"a", "b", "c", "d", "e", "f"}
+	attrs := map[tftypes.Type]struct{}{}
+	_ = attrs
+	types := map[string]tftypes.Type{}
+	var as []*schema.Attribute
+	for _, n := range names {
+		types[n] = tftypes.String
+		as = append(as, &schema.Attribute{Name: n, TypeJSON: []byte(`"string"`), Optional: true})
+	}
+	obj := tftypes.Object{AttributeTypes: types}
+	val := func(f string) tftypes.Value {
+		m := map[string]tftypes.Value{}
+		for _, n := range names {
+			v := "same"
+			if n == "f" {
+				v = f
+			}
+			m[n] = tftypes.NewValue(tftypes.String, v)
+		}
+		return tftypes.NewValue(obj, m)
+	}
+	plan := &engine.Plan{Changes: []*engine.Change{{Addr: "big", Type: "t", Action: engine.ActionReplace, Schema: &schema.Schema{Block: &schema.Block{Attributes: as}}, Prior: val("x"), Planned: val("y"), PlannedCreate: val("y")}}}
+	out := render(plan)
+	for _, want := range []string{"… 5 unchanged", "±"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the plan lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `"same"`) || strings.Contains(out, "-/+") {
+		t.Errorf("the plan prints an unchanged value or the old mark:\n%s", out)
+	}
+}

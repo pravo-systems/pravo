@@ -25,6 +25,9 @@ import (
 // streamEvents makes --json stream progress as NDJSON (apply, destroy).
 var streamEvents bool
 
+// livePlan makes a command that only plans draw the plan as it runs on a terminal.
+var livePlan bool
+
 // jsonText encodes v as JSON for a person or a program to read. The characters
 // <, > and & are written as they are and not as \u003c, \u003e and \u0026, also
 // inside a value that is already encoded (a json.RawMessage, such as a
@@ -403,7 +406,7 @@ instead of the report: plan.stored, plan.drifted (not stored) or plan.refused
 			if due {
 				return driftDue(rt, cmd, s, limit, webhook)
 			}
-			report, planned, err := s.ws.DriftPlanned(cmd.Context())
+			report, planned, err := s.ws.DriftPlannedWith(cmd.Context(), liveTune(rt))
 			if err != nil {
 				return err
 			}
@@ -620,22 +623,7 @@ func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftPropos
 		printDiffered(rt, report, noWrite)
 	default:
 		rt.out.Printf("%s %d of %d resources changed outside pravo:\n", rt.out.C(ui.Bold+ui.Yellow, "Drift."), len(report.Drifted), report.Refreshed)
-		for _, d := range report.Drifted {
-			action := d.Action
-			if d.Note != "" && d.Gone {
-				action = "rewrite" // the file exists with other content: the plan writes it again
-			}
-			rt.out.Printf("  %s: %s\n", rt.out.C(ui.Bold, d.Addr), action)
-			for _, r := range d.Reasons {
-				rt.out.Printf("    - %s\n", r)
-			}
-			if d.Note != "" {
-				rt.out.Printf("    - %s\n", d.Note)
-			}
-			if len(d.Paths) > 0 {
-				rt.out.Printf("    - differs in %s\n", pathsText(d.Paths))
-			}
-		}
+		printDrifted(rt, report.Drifted, proposal == nil)
 		printDiffered(rt, report, noWrite)
 		if proposal == nil && noWrite {
 			rt.out.Println("Nothing was marked (--no-write), so pravo plan does not show these; run pravo drift without --no-write to mark them first.")
@@ -647,6 +635,59 @@ func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftPropos
 		proposal.print(rt)
 	}
 	return nil
+}
+
+// printDrifted prints the resources that changed outside pravo as the rows of a plan: what the
+// plan does to put each back, and what it found, then the reasons under the table.
+func printDrifted(rt *runContext, items []pravo.DriftItem, blank bool) {
+	rows := make([]ui.Row, 0, len(items))
+	for _, d := range items {
+		action := d.Action
+		if d.Note != "" && d.Gone {
+			action = "rewrite" // the file exists with other content: the plan writes it again
+		}
+		sym, color := "~", ui.Yellow
+		switch d.Action {
+		case "create":
+			sym, color = "+", ui.Green
+		case "replace":
+			sym = "±"
+		case "delete":
+			sym, color = "-", ui.Red
+		}
+		found := "differs in " + pathsText(d.Paths)
+		if len(d.Paths) == 0 {
+			found = ""
+		}
+		switch {
+		case d.Gone && d.Note != "":
+			found = d.Note
+		case d.Gone:
+			found = "gone"
+		}
+		rows = append(rows, ui.Row{Sym: sym, Color: color, Addr: d.Addr, Type: d.Type, Verb: action, Why: found})
+	}
+	rt.out.Println()
+	rt.out.Rows(rows)
+	for _, d := range items {
+		var why []string
+		for _, r := range d.Reasons {
+			// what the row says already
+			if !strings.HasPrefix(r, "refresh found the real state differs") {
+				why = append(why, r)
+			}
+		}
+		if len(why) == 0 {
+			continue
+		}
+		rt.out.Printf("\n  %s\n", rt.out.C(ui.Bold, d.Addr))
+		for _, r := range why {
+			rt.out.Printf("    %s\n", rt.out.C(ui.Dim, r))
+		}
+	}
+	if blank {
+		rt.out.Println()
+	}
 }
 
 // noDriftTail is what a run without drift says after its headline: the records that

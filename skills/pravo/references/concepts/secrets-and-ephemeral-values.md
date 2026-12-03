@@ -380,6 +380,7 @@ pravo plan -destroy | grep private_key
 Output:
 
 ```text
+  -  deploy  tls_private_key  destroy
   # deploy (tls_private_key) will be destroyed
   -     private_key_openssh:           (sensitive)
   -     private_key_pem:               (sensitive)

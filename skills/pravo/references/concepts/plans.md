@@ -17,7 +17,7 @@ Each part of a printed plan answers one question.
 | Part | Meaning |
 |---|---|
 | `# ADDRESS (TYPE) will be created` | The header of a change: the address of the resource, its provider type and the action in words. |
-| `+`, `~`, `-/+`, `-`, `<=` | The action as a glyph. |
+| `+`, `~`, `±`, `-`, `<=` | The action as a glyph. |
 | Attribute lines | The planned values. `OLD -> NEW` is a change, `(known after apply)` is an unknown value, `(sensitive)` is a hidden one. |
 | `# forces replacement` | The attribute that the provider cannot change in place. |
 | `Plan: N to add, N to change, N to destroy.` | The counts. A replacement counts as one add and one destroy. |
@@ -31,7 +31,7 @@ The action of a change is one of these.
 |---|---|---|
 | create | `+` | The address has no record. |
 | update | `~` | The planned state differs from the record, and the provider changes it in place. |
-| replace | `-/+` | The provider reports an attribute that cannot change in place, or `-replace` names the resource. |
+| replace | `±` | The provider reports an attribute that cannot change in place, or `-replace` names the resource. |
 | delete | `-` | A record has no address in the specification, or the plan is `-destroy`. |
 | read | `<=` | A data source whose read waits for the apply. |
 | no-op | none | The planned state equals the record. The plan does not print it. |
@@ -99,6 +99,9 @@ Output:
 
 ```text
 pravo will perform the following actions:
+
+  +  ports.a   random_integer  create
+  +  deploy.a  null_resource   create
 
   # ports.a (random_integer) will be created
   + ports: a: {
@@ -403,8 +406,11 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  ±  ports.c   random_integer  replace   max
+  ±  deploy.c  null_resource   replace   triggers
+
   # ports.c (random_integer) must be replaced
--/+ ports: c: {
+  ± ports: c: {
   ~     id:      "28969" -> (known after apply)
   ~     max:     29999 -> 29998 # forces replacement
         min:     20000
@@ -413,7 +419,7 @@ pravo will perform the following actions:
     }
 
   # deploy.c (null_resource) must be replaced
--/+ deploy: c: {
+  ± deploy: c: {
   ~     id:       "<id>" -> (known after apply)
   ~     triggers: {
   ~         port: "28969" -> (known after apply)
@@ -776,8 +782,9 @@ Output:
 
 ```text
 Drift. 1 of 21 resources changed outside pravo:
-  files.f7: create
-    - refresh found the real state differs from the state (drift)
+
+  +  files.f7  local_file  create    gone
+
 Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
 

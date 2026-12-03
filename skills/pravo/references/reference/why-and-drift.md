@@ -301,8 +301,9 @@ Output:
 
 ```text
 Drift. 1 of 2 resources changed outside pravo:
-  note: create
-    - refresh found the real state differs from the state (drift)
+
+  +  note  local_file  create    gone
+
 Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
 
@@ -358,8 +359,8 @@ pravo drift --plan
 
 ```text
 Drift. 1 of 2 resources changed outside pravo:
-  batch: create
-    - refresh found the real state differs from the state (drift)
+
+  +  batch  local_file  create    gone
 
 Putting it right adds 1, changes 0 and destroys 0. Run "pravo drift --plan --store" to keep that plan for review.
 ```
@@ -374,8 +375,8 @@ pravo --actor drift-cron drift --plan --store --ttl 36h
 
 ```text
 Drift. 1 of 2 resources changed outside pravo:
-  batch: create
-    - refresh found the real state differs from the state (drift)
+
+  +  batch  local_file  create    gone
 
 Stored the plan as plan-89f9966a; unless it is applied it is removed after 36 hours. To apply exactly these actions, run:
   pravo apply plan-89f9966a
@@ -418,7 +419,7 @@ With `--json`, the document is the report of `drift` with two more keys: `plan`,
     "summary": {"add": 1, "change": 0, "destroy": 0}
   },
   "drifted": [
-    {"addr": "batch", "action": "create", "reasons": ["refresh found the real state differs from the state (drift)"], "gone": true}
+    {"addr": "batch", "type": "local_file", "action": "create", "reasons": ["refresh found the real state differs from the state (drift)"], "gone": true}
   ]
 }
 ```

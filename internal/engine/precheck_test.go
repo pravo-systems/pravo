@@ -110,9 +110,15 @@ func TestSavedApplyOfAnUnchangedPlanStillApplies(t *testing.T) {
 func TestSavedApplyStillChecksEachResourceDuringTheApply(t *testing.T) {
 	h := newHarness(t)
 	e, p := savedChain(t, h)
+	// The three things are not ordered: c waits for a to change it, or it may be checked first.
+	changed := make(chan struct{})
 	e.onTask = func(addr string, apply bool) {
-		if apply && addr == "a" {
+		switch {
+		case apply && addr == "a":
 			h.fake.replan("c", "other")
+			close(changed)
+		case apply && addr == "c":
+			<-changed
 		}
 	}
 	res, err := e.ApplySaved(context.Background(), p)

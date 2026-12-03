@@ -119,6 +119,9 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  +  port  random_integer  create
+  +  web   local_file      create
+
   # port (random_integer) will be created
   + port: {
   +     id:     (known after apply)
