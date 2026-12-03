@@ -433,6 +433,11 @@ func (v *View) draw() {
 		b.WriteString(v.row(spin, cyan, f.addr, ing(f.kind), v.since(f.start), "") + "\n")
 		n++
 	}
+	if v.plan && n == 0 && len(v.flying) > 0 {
+		// nothing is slow yet: say what the bar is counting instead of leaving a gap
+		fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("reading %d resources at once", len(v.flying))))
+		n++
+	}
 	// the rows that are not in flight any more are blank, so that the bar stays where it was
 	v.rows = max(v.rows, n)
 	for ; n < v.rows; n++ {
@@ -474,9 +479,6 @@ func (v *View) bar() string {
 	s += "  " + elapsed
 	if v.plan {
 		s += v.found()
-		if n := len(v.flying); n > 0 {
-			s += "  " + v.c(dim, fmt.Sprintf("%d in flight", n))
-		}
 	}
 	return s
 }

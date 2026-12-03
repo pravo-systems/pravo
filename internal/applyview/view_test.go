@@ -237,7 +237,7 @@ func TestPlanNamesOnlyTheSlowOnesAndWritesOneFramePerUpdate(t *testing.T) {
 	v.now = func() time.Time { return now }
 	v.Handle(engine.Event{Kind: "plan", Phase: "start", Total: 100})
 	now = now.Add(time.Second)
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		addr := "r" + strings.Repeat("x", i%5) + string(rune('a'+i%26))
 		v.Handle(engine.Event{Kind: "plan", Addr: addr, Phase: "start"})
 		now = now.Add(10 * time.Millisecond)
@@ -251,8 +251,8 @@ func TestPlanNamesOnlyTheSlowOnesAndWritesOneFramePerUpdate(t *testing.T) {
 	if strings.Contains(out, "planning      0") {
 		t.Errorf("a resource that took a moment is named:\n%s", out)
 	}
-	if !strings.Contains(out, "slow.one") || !strings.Contains(out, "1 in flight") {
-		t.Errorf("the slow one is not named, or the bar does not count what is in flight:\n%s", out)
+	if !strings.Contains(out, "slow.one") {
+		t.Errorf("the slow one is not named:\n%s", out)
 	}
 	// one frame is one write, between the marks
 	if n := strings.Count(out, syncOn); n != strings.Count(out, syncOff) {
