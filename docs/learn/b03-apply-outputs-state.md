@@ -29,7 +29,7 @@ normalize:
 
 Two questions from [B2](b02-reading-a-plan.md). Decide, then open the answer.
 
-:::predict A plan shows `-/+ web: {`. What does the glyph say?
+:::predict A plan shows `± web: {`. What does the glyph say?
 ::reveal
 The provider destroys the object and creates a new one. The plan counts it once under add and once under destroy.
 :::

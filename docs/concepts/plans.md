@@ -36,7 +36,7 @@ Each part of a printed plan answers one question.
 | Part | Meaning |
 |---|---|
 | `# ADDRESS (TYPE) will be created` | The header of a change: the address of the resource, its provider type and the action in words. |
-| `+`, `~`, `-/+`, `-`, `<=` | The action as a glyph. |
+| `+`, `~`, `±`, `-`, `<=` | The action as a glyph. |
 | Attribute lines | The planned values. `OLD -> NEW` is a change, `(known after apply)` is an unknown value, `(sensitive)` is a hidden one. |
 | `# forces replacement` | The attribute that the provider cannot change in place. |
 | `Plan: N to add, N to change, N to destroy.` | The counts. A replacement counts as one add and one destroy. |
@@ -50,7 +50,7 @@ The action of a change is one of these.
 |---|---|---|
 | create | `+` | The address has no record. |
 | update | `~` | The planned state differs from the record, and the provider changes it in place. |
-| replace | `-/+` | The provider reports an attribute that cannot change in place, or `-replace` names the resource. |
+| replace | `±` | The provider reports an attribute that cannot change in place, or `-replace` names the resource. |
 | delete | `-` | A record has no address in the specification, or the plan is `-destroy`. |
 | read | `<=` | A data source whose read waits for the apply. |
 | no-op | none | The planned state equals the record. The plan does not print it. |
@@ -451,7 +451,7 @@ pravo will perform the following actions:
   ±  deploy.c  null_resource   replace   triggers
 
   # ports.c (random_integer) must be replaced
--/+ ports: c: {
+  ± ports: c: {
   ~     id:      "28969" -> (known after apply)
   ~     max:     29999 -> 29998 # forces replacement
         min:     20000
@@ -460,7 +460,7 @@ pravo will perform the following actions:
     }
 
   # deploy.c (null_resource) must be replaced
--/+ deploy: c: {
+  ± deploy: c: {
   ~     id:       "<id>" -> (known after apply)
   ~     triggers: {
   ~         port: "28969" -> (known after apply)
@@ -495,10 +495,10 @@ The provider cannot change `max` in place, so `ports.c` is replaced. A replaceme
 <line x1="280" y1="108.0" x2="360" y2="108.0" style="stroke:var(--change);stroke-width:1.6"/>
 <rect x="150" y="96" width="130" height="24" rx="2" style="fill:var(--change-wash);stroke:var(--change);stroke-width:1.6"/>
 <text x="160" y="112.5" style="fill:var(--text);font-size:12px;font-weight:600">ports.c</text>
-<text x="272" y="112.5" text-anchor="end" style="fill:var(--change);font-size:11px;font-weight:600">-/+</text>
+<text x="272" y="112.5" text-anchor="end" style="fill:var(--change);font-size:11px;font-weight:600">±</text>
 <rect x="360" y="96" width="130" height="24" rx="2" style="fill:var(--change-wash);stroke:var(--change);stroke-width:1.6"/>
 <text x="370" y="112.5" style="fill:var(--text);font-size:12px;font-weight:600">deploy.c</text>
-<text x="482" y="112.5" text-anchor="end" style="fill:var(--change);font-size:11px;font-weight:600">-/+</text>
+<text x="482" y="112.5" text-anchor="end" style="fill:var(--change);font-size:11px;font-weight:600">±</text>
 <line x1="280" y1="142.0" x2="360" y2="142.0" style="stroke:var(--line-strong);stroke-width:1"/>
 <rect x="150" y="130" width="130" height="24" rx="2" style="fill:var(--surface);stroke:var(--line-strong);stroke-width:1"/>
 <text x="160" y="146.5" style="fill:var(--text-3);font-size:12px">ports.d</text>

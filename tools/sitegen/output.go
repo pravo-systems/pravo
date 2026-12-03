@@ -11,7 +11,7 @@ var (
 	locRe      = regexp.MustCompile(`^\s+\S+:\d+(:\d+)?$`)
 	planHintRe = regexp.MustCompile(`(?m)^(Plan:|Apply complete!|Destroy complete!|\s*# \S.* (will be|must be) )`)
 	addRe      = regexp.MustCompile(`^\s*\+(\s|$)`)
-	changeRe   = regexp.MustCompile(`^\s*(~|-/\+|\+/-)(\s|$)`)
+	changeRe   = regexp.MustCompile(`^\s*(~|±|-/\+|\+/-)(\s|$)`)
 	destroyRe  = regexp.MustCompile(`^\s*-(\s|$)`)
 
 	unknownRe  = regexp.MustCompile(`\(known after apply\)`)

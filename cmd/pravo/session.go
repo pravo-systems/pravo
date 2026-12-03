@@ -197,6 +197,12 @@ func (s *session) engine(rt *runContext, opts engine.Options) *engine.Engine {
 	return s.ws.Engine(opts)
 }
 
+// planEngine is engine for a command that only plans: on a terminal the plan is drawn as it runs.
+func (s *session) planEngine(rt *runContext, opts engine.Options) *engine.Engine {
+	livePlan = true
+	return s.engine(rt, opts)
+}
+
 // readersInto gives the options the readers that judge signatures, and the vouched
 // transactions of the roles in the state.
 func (s *session) readersInto(rt *runContext, opts *engine.Options) {

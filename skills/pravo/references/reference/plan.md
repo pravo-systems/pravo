@@ -143,7 +143,7 @@ Each change has a header with the address and type, a marker, and the attributes
 |---|---|---|
 | `+` | will be created | The resource is not in the state. |
 | `~` | will be updated in-place | The provider changes the object and keeps it. Each changed attribute carries `~` too. |
-| `-/+` | must be replaced | The provider destroys the object and creates a new one. `# forces replacement` marks the attribute that requires it. |
+| `±` | must be replaced | The provider destroys the object and creates a new one. `# forces replacement` marks the attribute that requires it. |
 | `-` | will be destroyed | The resource is in the state and not in the specification, or `--destroy` was given. |
 | `<=` | will be read | A data source whose arguments are unknown until apply. |
 
@@ -295,7 +295,7 @@ pravo will perform the following actions:
   ±  port  random_integer  replace   min
 
   # base (random_integer) must be replaced
--/+ base: {
+  ± base: {
   ~     id:      "9" -> (known after apply)
   ~     max:     9 -> 8 # forces replacement
         min:     1
@@ -304,7 +304,7 @@ pravo will perform the following actions:
     }
 
   # port (random_integer) must be replaced
--/+ port: {
+  ± port: {
   ~     id:      "20093" -> (known after apply)
         max:     20100
   ~     min:     20009 -> (known after apply) # forces replacement

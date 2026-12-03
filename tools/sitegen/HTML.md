@@ -215,7 +215,7 @@ A `run` block and the `out` block after it are one window. A `run` block without
 - One `.term-line.cmd` per command. A command that continues over lines with a trailing backslash is one element with newlines in `.cmd-text` (use `white-space: pre-wrap`).
 - `data-exit` is always present. The exit badge appears when it is not 0. `data-status` appears when the block declared a status. `data-ran` is the pravo version that produced the output and is absent on pages with `capture: false` and on blocks without output.
 - `data-copy` holds the commands, one per line (`&#10;`), without the prompt.
-- Output spans, applied by the text of the line: `out-add` (`+`), `out-change` (`~`, `-/+`, `# forces replacement`), `out-destroy` (`-`), `out-err` (an `Error:` line and the message lines after it), `out-dim` (locations `file:line:col`, `...`, `(known after apply)`, plan comment lines). In the `Plan:` and `Apply complete!` lines the counts carry `out-add`, `out-change` and `out-destroy`. The glyph classes apply only to output that looks like a plan.
+- Output spans, applied by the text of the line: `out-add` (`+`), `out-change` (`~`, `±`, `# forces replacement`), `out-destroy` (`-`), `out-err` (an `Error:` line and the message lines after it), `out-dim` (locations `file:line:col`, `...`, `(known after apply)`, plan comment lines). In the `Plan:` and `Apply complete!` lines the counts carry `out-add`, `out-change` and `out-destroy`. The glyph classes apply only to output that looks like a plan.
 - Blocks marked `hidden` and `run check` blocks are not in the HTML.
 
 ### Compare and tabs

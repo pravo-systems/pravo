@@ -138,7 +138,7 @@ The glyph opens each change, and the header above it says the same in words:
 |---|---|---|
 | `+` | will be created | The resource is new. |
 | `~` | will be updated in-place | The provider changes the object and keeps it. |
-| `-/+` | must be replaced | The provider destroys the object and creates a new one. |
+| `±` | must be replaced | The provider destroys the object and creates a new one. |
 | `-` | will be destroyed | The resource leaves the specification. |
 | `<=` | will be read | A data source whose arguments are unknown until apply. |
 
@@ -212,7 +212,7 @@ pravo will perform the following actions:
   ±  web   local_file      replace   content
 
   # port (random_integer) must be replaced
--/+ port: {
+  ± port: {
   ~     id:      "26720" -> (known after apply)
   ~     max:     29999 -> 20999 # forces replacement
         min:     20000
@@ -221,7 +221,7 @@ pravo will perform the following actions:
     }
 
   # web (local_file) must be replaced
--/+ web: {
+  ± web: {
   ~     content:              "port = 26720\n" -> (known after apply) # forces replacement
 ...
         directory_permission: "0777"

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/format"
@@ -108,7 +109,7 @@ func actionSymbol(a engine.Action) (sym, color string) {
 	case engine.ActionUpdate:
 		return "~", Yellow
 	case engine.ActionReplace:
-		return "-/+", Red
+		return "±", Yellow
 	case engine.ActionDelete:
 		return "-", Red
 	case engine.ActionRead:
@@ -168,8 +169,7 @@ func (p *Printer) RenderPlan(plan *engine.Plan) {
 		return
 	}
 	p.Println()
-	p.Println("pravo will perform the following actions:")
-	p.renderSummary(shown)
+	p.summaryHeader(shown)
 	for _, r := range plan.Relabels {
 		p.Println()
 		p.Println(p.C(Bold, fmt.Sprintf("  # %s will have its provider changed from %s to %s", r.Addr, r.From, r.To)) + p.C(Dim, " (record relabelled; no change to the object)"))
@@ -518,7 +518,7 @@ func (p *Printer) pad(sym string) string {
 	if p.Color {
 		plain = stripColor(sym)
 	}
-	return strings.Repeat(" ", 3-len(plain)) + sym
+	return strings.Repeat(" ", max(0, 3-utf8.RuneCountInString(plain))) + sym
 }
 
 func stripColor(s string) string {
@@ -662,9 +662,24 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 	sort.Strings(keys)
 	width := maxWidth(keys)
 	b.WriteString("{")
+	// A resource with many attributes that stay as they are says so once.
+	same := 0
+	if len(path) == 0 {
+		for _, k := range keys {
+			bv, bok := bm[k]
+			av, aok := am[k]
+			if bok && aok && !bv.IsNull() && bv.Equal(av) {
+				same++
+			}
+		}
+	}
+	fold := same >= foldUnchanged
 	for _, k := range keys {
 		bv, bok := bm[k]
 		av, aok := am[k]
+		if fold && bok && aok && !bv.IsNull() && bv.Equal(av) {
+			continue
+		}
 		label := fmt.Sprintf("%-*s ", width+1, convert.FieldLabel(k)+":")
 		sub := append(slices.Clone(path), k)
 		inner := indent + convert.Indent
@@ -688,9 +703,16 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 			}
 		}
 	}
+	if fold {
+		p.line(b, " ", "", indent+convert.Indent, p.C(Dim, fmt.Sprintf("… %d unchanged", same)))
+	}
 	b.WriteString("\n")
 	b.WriteString(p.pad(" ") + " " + indent + "}")
 }
+
+// foldUnchanged is how many attributes of a changed resource must stay as they are for the
+// plan to say "N unchanged" instead of printing each.
+const foldUnchanged = 5
 
 func maxWidth(keys []string) int {
 	w := 0

@@ -276,3 +276,37 @@ func TestRenderPlanSummaryComesFirst(t *testing.T) {
 		t.Errorf("one change needs no summary:\n%s", one)
 	}
 }
+
+func TestRenderPlanFoldsUnchangedAttributesOfALargeResource(t *testing.T) {
+	names := []string{"a", "b", "c", "d", "e", "f"}
+	attrs := map[tftypes.Type]struct{}{}
+	_ = attrs
+	types := map[string]tftypes.Type{}
+	var as []*schema.Attribute
+	for _, n := range names {
+		types[n] = tftypes.String
+		as = append(as, &schema.Attribute{Name: n, TypeJSON: []byte(`"string"`), Optional: true})
+	}
+	obj := tftypes.Object{AttributeTypes: types}
+	val := func(f string) tftypes.Value {
+		m := map[string]tftypes.Value{}
+		for _, n := range names {
+			v := "same"
+			if n == "f" {
+				v = f
+			}
+			m[n] = tftypes.NewValue(tftypes.String, v)
+		}
+		return tftypes.NewValue(obj, m)
+	}
+	plan := &engine.Plan{Changes: []*engine.Change{{Addr: "big", Type: "t", Action: engine.ActionReplace, Schema: &schema.Schema{Block: &schema.Block{Attributes: as}}, Prior: val("x"), Planned: val("y"), PlannedCreate: val("y")}}}
+	out := render(plan)
+	for _, want := range []string{"… 5 unchanged", "±"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the plan lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `"same"`) || strings.Contains(out, "-/+") {
+		t.Errorf("the plan prints an unchanged value or the old mark:\n%s", out)
+	}
+}

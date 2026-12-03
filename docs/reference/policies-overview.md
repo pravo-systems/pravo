@@ -149,7 +149,7 @@ pet: Refreshing state... [id=<pet>]
 pravo will perform the following actions:
 
   # pet (random_pet) must be replaced
--/+ pet: {
+  ± pet: {
   ~     id:        "<pet>" -> (known after apply)
         keepers:   {
         owner: "platform"

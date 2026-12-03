@@ -138,7 +138,7 @@ pravo plan
     }
 
   # note (local_file) must be replaced
--/+ note: {
+  ± note: {
   ~     content:              "server 3\n" -> (known after apply) # forces replacement
 ...
     }

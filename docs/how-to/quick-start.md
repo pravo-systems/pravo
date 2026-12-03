@@ -301,7 +301,7 @@ pet: Refreshing state... [id=unique-coral]
 pravo will perform the following actions:
 
   # config (local_file) must be replaced
--/+ config: {
+  ± config: {
         content:              "NAME=unique-coral\nPORT=8080\n"
 ...
         directory_permission: "0777"
@@ -314,7 +314,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.
 Graph: planned 1 · skipped 1 · refreshed 2
 ```
 
-Only `config`. `~` marks an attribute that changes. `# forces replacement` marks one that the provider can change only by creating the resource again. `-/+` marks that replacement. `pet` has nothing to do with the rule, so pravo skips it: `planned 1`. The `Refreshing state` lines show pravo reading `config`, which the plan reaches, and `pet`, which `config` reads, from their providers first.
+Only `config`. `~` marks an attribute that changes. `# forces replacement` marks one that the provider can change only by creating the resource again. `±` marks that replacement. `pet` has nothing to do with the rule, so pravo skips it: `planned 1`. The `Refreshing state` lines show pravo reading `config`, which the plan reaches, and `pet`, which `config` reads, from their providers first.
 :::
 
 Apply the change and look at the mode of the file:
@@ -357,7 +357,7 @@ The first ten characters of `ls -l` are the file type and mode. Only the owner c
     <text x="84" y="57" font-size="15" font-weight="600" text-anchor="middle" opacity=".55">pet</text>
     <text x="84" y="77" font-size="11" text-anchor="middle" opacity=".55">skipped</text>
     <text x="356" y="57" font-size="15" font-weight="600" text-anchor="middle">config</text>
-    <text x="356" y="77" font-size="11" text-anchor="middle" style="fill: var(--change)">-/+ replaced</text>
+    <text x="356" y="77" font-size="11" text-anchor="middle" style="fill: var(--change)">± replaced</text>
   </g>
 </svg>
 :::

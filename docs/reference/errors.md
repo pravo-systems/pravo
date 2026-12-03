@@ -1205,7 +1205,7 @@ pet: Refreshing state... [id=<pet>]
 pravo will perform the following actions:
 
   # pet (random_pet) must be replaced
--/+ pet: {
+  ± pet: {
   ~     id:        "<pet>" -> (known after apply)
   ~     length:    2 -> 3 # forces replacement
         separator: "-"

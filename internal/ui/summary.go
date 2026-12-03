@@ -43,6 +43,12 @@ func summarySymbol(c *engine.Change) (sym, color, verb string) {
 	return " ", "", "unchanged"
 }
 
+// summaryHeader opens the plan: the line that says what follows, and the summary.
+func (p *Printer) summaryHeader(changes []*engine.Change) {
+	p.Println("pravo will perform the following actions:")
+	p.renderSummary(changes)
+}
+
 // renderSummary prints one row for each change, before the detail of each: the
 // address, the kind of resource, what happens to it and, for a change in place
 // or a replacement, what makes it. Nothing here is a value of the resource, only

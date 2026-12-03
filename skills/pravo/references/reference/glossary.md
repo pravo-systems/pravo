@@ -467,7 +467,7 @@ See [Environments](spec-environments.md#the-gate).
 
 ### replacement
 
-A change that destroys an object and creates it again, because the provider cannot change an attribute in place. The plan marks it `-/+` and `# forces replacement`, and the action is `replace`.
+A change that destroys an object and creates it again, because the provider cannot change an attribute in place. The plan marks it `±` and `# forces replacement`, and the action is `replace`.
 
 Taught in [B2](../learn/b02-reading-a-plan.md).
 
