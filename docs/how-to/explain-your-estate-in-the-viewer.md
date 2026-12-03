@@ -86,7 +86,7 @@ $tours: "first day": [
 ]
 ```
 
-A term of the glossary is underlined wherever a note says it. A hover shows its sentence. A tour is a list of steps. `at` names a resource or a group, `view` names a section, and `say` is the text. A tour needs `say` in every step: a step without it is left out. The project panel lists the tours, and a click starts one. A strip under the header shows each step and moves the viewer to its place. Escape ends the tour.
+A term of the glossary is underlined wherever a note says it. A hover shows its sentence. A tour is a list of steps. `at` names a resource or a group, `view` names a section, and `say` is the text. A step that names `at` and no `view` goes to the inventory and selects its target, also when the step before it showed another section. A step that names `view` goes to that section. A tour needs `say` in every step: a step without it is left out. The project panel lists the tours, and a click starts one. A strip under the header shows each step and moves the viewer to its place. Escape ends the tour.
 
 The viewer keeps at most 200 terms, 12 tours and 40 steps in a tour.
 

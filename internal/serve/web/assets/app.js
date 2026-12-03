@@ -8,7 +8,7 @@ import { GraphView, Minimap } from './graph.js';
 import { Pills } from './pills.js';
 import { ListView } from './list.js';
 import { Inspector } from './inspector.js';
-import { TourStrip } from './tour.js';
+import { TourStrip, tourView } from './tour.js';
 import { Plans, planStrip, avatar, statusLabel } from './plans.js';
 import { AccessView } from './access.js';
 import { DiscoveryView } from './discovery.js';
@@ -752,7 +752,8 @@ function startTour(name) {
 }
 
 function goTour(st) {
-  if (st.view && st.view !== S.view) setView(st.view);
+  const view = tourView(st, S.view);
+  if (view) setView(view);
   if (!st.at || !S.model) return;
   if (S.model.nodes.has(st.at)) selectNode(st.at, { center: true });
   else if (S.model.namespaces.has(st.at)) selectNamespace(st.at, { center: true });
