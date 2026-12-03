@@ -32,10 +32,11 @@ const (
 	yellow = "\x1b[33m"
 	cyan   = "\x1b[36m"
 
-	tick     = 100 * time.Millisecond
-	maxFlies = 8  // in-flight rows drawn before "and N more"
-	maxAddr  = 44 // widest address column
-	barWidth = 24
+	tick      = 100 * time.Millisecond
+	planDelay = 400 * time.Millisecond // a plan that is quicker draws nothing
+	maxFlies  = 8                      // in-flight rows drawn before "and N more"
+	maxAddr   = 44                     // widest address column
+	barWidth  = 24
 )
 
 // Mode says when the view is drawn: "auto" on a terminal that can redraw, "live"
@@ -104,6 +105,9 @@ type View struct {
 	total   int
 	done    int
 	failed  int
+	plan    bool            // the run on the screen is a plan, not an apply
+	planned map[string]bool // addresses a plan has decided
+	tally   map[string]int  // what the plan decided, by action
 	began   time.Time
 	flying  map[string]*flight
 	order   []string
@@ -133,6 +137,19 @@ func (v *View) c(code, s string) string {
 func (v *View) Handle(ev engine.Event) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if ev.Kind == "plan" {
+		v.handlePlan(ev)
+		return
+	}
+	if v.plan {
+		if (ev.Kind == "refresh" || ev.Kind == "read") && ev.Phase == "start" {
+			if f := v.flying[ev.Addr]; f != nil {
+				f.kind = ev.Kind
+				v.draw()
+			}
+		}
+		return
+	}
 	if ev.Kind == "apply" {
 		switch ev.Phase {
 		case "start":
@@ -179,6 +196,56 @@ func (v *View) Log(format string, args ...any) {
 }
 
 var started = regexp.MustCompile(`^\S+: (((Creating|Modifying|Destroying|Opening|Reading|Refreshing state)\.\.\.)|(Creating replacement|Destroying previous instance)\.\.\.|((Creation|Modifications|Replacement|Destruction|Read) complete after ))`)
+
+// handlePlan follows a plan: a block shows what is being planned and how many
+// resources are decided. Nothing is left on the screen when it ends; the plan
+// that is printed after it is the record.
+func (v *View) handlePlan(ev engine.Event) {
+	switch ev.Phase {
+	case "start":
+		if ev.Addr == "" {
+			if !v.on {
+				v.plan, v.planned, v.tally = true, map[string]bool{}, map[string]int{}
+				v.begin(ev.Total)
+			}
+			return
+		}
+		if !v.plan || v.planned[ev.Addr] {
+			return
+		}
+		if _, ok := v.flying[ev.Addr]; !ok {
+			v.order = append(v.order, ev.Addr)
+		}
+		v.flying[ev.Addr] = &flight{addr: ev.Addr, kind: "plan", start: v.now()}
+	case "done", "error":
+		if !v.plan || ev.Addr == "" || v.planned[ev.Addr] {
+			return
+		}
+		v.planned[ev.Addr] = true
+		delete(v.flying, ev.Addr)
+		for i, a := range v.order {
+			if a == ev.Addr {
+				v.order = append(v.order[:i], v.order[i+1:]...)
+				break
+			}
+		}
+		if ev.Phase == "error" {
+			v.failed++
+		} else {
+			v.done++
+			v.tally[ev.Message]++
+		}
+	case "end":
+		if !v.plan {
+			return
+		}
+		v.flying, v.order = map[string]*flight{}, nil
+		v.finish()
+		v.plan = false
+		return
+	}
+	v.draw()
+}
 
 func tracked(kind string) bool {
 	switch kind {
@@ -314,7 +381,7 @@ func (v *View) addrWidth() int {
 
 // draw replaces the block: the changes in flight, the longest first, and the bar.
 func (v *View) draw() {
-	if !v.on {
+	if !v.on || v.plan && v.now().Sub(v.began) < planDelay {
 		return
 	}
 	v.erase()
@@ -341,10 +408,23 @@ func (v *View) draw() {
 	v.block = n
 }
 
+// found is what a plan has decided so far, as the symbols of the lines of the
+// summary: only the changes, a resource that stays is only counted by the bar.
+func (v *View) found() string {
+	var b strings.Builder
+	for _, k := range []string{"create", "update", "replace", "delete"} {
+		if n := v.tally[k]; n > 0 {
+			sym, color := symbol(k)
+			b.WriteString("  " + v.c(color, fmt.Sprintf("%s%d", sym, n)))
+		}
+	}
+	return b.String()
+}
+
 func (v *View) bar() string {
 	elapsed := v.c(dim, v.since(v.began))
 	if v.total <= 0 {
-		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed)
+		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed) + v.found()
 	}
 	fill := v.done * barWidth / v.total
 	if fill > barWidth {
@@ -355,7 +435,11 @@ func (v *View) bar() string {
 	if v.failed > 0 {
 		s += "  " + v.c(red, fmt.Sprintf("%d failed", v.failed))
 	}
-	return s + "  " + elapsed
+	s += "  " + elapsed
+	if v.plan {
+		s += v.found()
+	}
+	return s
 }
 
 // erase takes the block off the screen, leaving the cursor where it started.
@@ -403,6 +487,12 @@ func ing(kind string) string {
 		return "updating"
 	case "replace":
 		return "replacing"
+	case "plan":
+		return "planning"
+	case "refresh":
+		return "refreshing"
+	case "read":
+		return "reading"
 	}
 	return "destroying"
 }

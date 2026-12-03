@@ -109,6 +109,9 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  +  base  random_integer  create
+  +  port  random_integer  create
+
   # base (random_integer) will be created
   + base: {
   +     id:     (known after apply)
@@ -287,6 +290,9 @@ base: Refreshing state... [id=9]
 port: Refreshing state... [id=20093]
 
 pravo will perform the following actions:
+
+  ±  base  random_integer  replace   max
+  ±  port  random_integer  replace   min
 
   # base (random_integer) must be replaced
 -/+ base: {

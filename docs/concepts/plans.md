@@ -111,6 +111,9 @@ pravo -C zones plan
 ```text out
 pravo will perform the following actions:
 
+  +  ports.a   random_integer  create
+  +  deploy.a  null_resource   create
+
   # ports.a (random_integer) will be created
   + ports: a: {
   +     id:     (known after apply)
@@ -443,6 +446,9 @@ pravo -C zones plan
 
 ```text out
 pravo will perform the following actions:
+
+  ±  ports.c   random_integer  replace   max
+  ±  deploy.c  null_resource   replace   triggers
 
   # ports.c (random_integer) must be replaced
 -/+ ports: c: {

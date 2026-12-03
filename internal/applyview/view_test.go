@@ -188,3 +188,41 @@ func TestShortID(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanBlockShowsWorkAndLeavesNothing(t *testing.T) {
+	var buf lockedBuf
+	v := newView(&buf)
+	now := time.Unix(0, 0)
+	v.now = func() time.Time { return now }
+	v.Handle(engine.Event{Kind: "plan", Phase: "start", Total: 3})
+	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "start"})
+	if buf.String() != "" {
+		t.Fatalf("a plan that has just started draws nothing, got %q", buf.String())
+	}
+	now = now.Add(time.Second)
+	v.Handle(engine.Event{Kind: "plan", Addr: "lb.main", Phase: "start"})
+	v.Handle(engine.Event{Kind: "refresh", Addr: "lb.main", Phase: "start"})
+	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "done", Message: "create"})
+	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "done", Message: "create"}) // a second walk
+	v.Handle(engine.Event{Kind: "plan", Phase: "end"})
+	out := buf.String()
+	for _, want := range []string{"planning", "refreshing", "1/3", "+1", "lb.main"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "2/3") {
+		t.Errorf("a resource that was decided twice is counted twice:\n%s", out)
+	}
+	if !strings.HasSuffix(out, "\x1b[J") {
+		t.Errorf("the block is not taken off the screen when the plan ends: %q", out)
+	}
+	// an apply that follows draws as it did
+	v.Handle(engine.Event{Kind: "apply", Phase: "start", Total: 1})
+	v.Handle(engine.Event{Kind: "create", Addr: "net.vpc", Phase: "start"})
+	v.Handle(engine.Event{Kind: "create", Addr: "net.vpc", Phase: "done"})
+	v.Handle(engine.Event{Kind: "apply", Phase: "end"})
+	if !strings.Contains(buf.String(), "created") {
+		t.Errorf("the apply after a plan draws nothing:\n%s", buf.String())
+	}
+}

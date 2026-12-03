@@ -288,6 +288,9 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  →  ports[0] → port.http   random_integer  move
+  →  ports[1] → port.admin  random_integer  move
+
   # ports[0] will be moved to port.http (record renamed; no change to the object)
 
   # ports[1] will be moved to port.admin (record renamed; no change to the object)

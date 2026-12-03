@@ -3,6 +3,7 @@ package ui
 
 import (
 	"fmt"
+	"golang.org/x/term"
 	"io"
 	"maps"
 	"os"
@@ -34,16 +35,24 @@ type Printer struct {
 	// Errors, when set, receives Error instead of Out: the error that ends a command is
 	// standard error's, so that a script that captures standard output finds none in it.
 	Errors io.Writer
+	// Width is the columns of the terminal, 0 when it is not known.
+	Width int
 }
 
 // NewPrinter detects whether colour should be used for w. noColor turns it off:
 // the caller passes it set when NO_COLOR is, as the environment is not read here.
 func NewPrinter(w io.Writer, noColor bool) *Printer {
 	color := !noColor
-	if f, ok := w.(*os.File); ok && color {
-		color = isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+	width := 0
+	if f, ok := w.(*os.File); ok {
+		if color {
+			color = isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+		}
+		if cols, _, err := term.GetSize(int(f.Fd())); err == nil {
+			width = cols
+		}
 	}
-	return &Printer{Out: w, Color: color}
+	return &Printer{Out: w, Color: color, Width: width}
 }
 
 const (
@@ -160,6 +169,7 @@ func (p *Printer) RenderPlan(plan *engine.Plan) {
 	}
 	p.Println()
 	p.Println("pravo will perform the following actions:")
+	p.renderSummary(shown)
 	for _, r := range plan.Relabels {
 		p.Println()
 		p.Println(p.C(Bold, fmt.Sprintf("  # %s will have its provider changed from %s to %s", r.Addr, r.From, r.To)) + p.C(Dim, " (record relabelled; no change to the object)"))

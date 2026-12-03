@@ -191,6 +191,9 @@ pravo plan
 ```text out
 pravo will perform the following actions:
 
+  +  pet     random_pet  create
+  +  config  local_file  create
+
   # pet (random_pet) will be created
   + pet: {
   +     id:        (known after apply)
@@ -427,6 +430,9 @@ config: Refreshing state... [id=261ce15616ccd7d5df87e363a6975949dbddb862]
 pet: Refreshing state... [id=unique-coral]
 
 pravo will perform the following actions:
+
+  -  config  local_file  destroy
+  -  pet     random_pet  destroy
 
   # config (local_file) will be destroyed
   - config: {

@@ -25,6 +25,9 @@ import (
 // streamEvents makes --json stream progress as NDJSON (apply, destroy).
 var streamEvents bool
 
+// livePlan makes a command that only plans draw the plan as it runs on a terminal.
+var livePlan bool
+
 // jsonText encodes v as JSON for a person or a program to read. The characters
 // <, > and & are written as they are and not as \u003c, \u003e and \u0026, also
 // inside a value that is already encoded (a json.RawMessage, such as a

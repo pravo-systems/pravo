@@ -253,3 +253,26 @@ func TestRenderPlanSaysWhenTheLastApplyDidNotFinish(t *testing.T) {
 		t.Errorf("the plan does not say it:\n%s", got)
 	}
 }
+
+func TestRenderPlanSummaryComesFirst(t *testing.T) {
+	plan := &engine.Plan{Changes: []*engine.Change{
+		{Addr: "page", Type: "local_file", Action: engine.ActionUpdate, Schema: pageBlock(), Prior: page("a", "x"), Planned: page("b", "x")},
+		{Addr: "other.page", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("c", "y")},
+		{Addr: "old", Type: "local_file", Action: engine.ActionDelete, Schema: pageBlock(), Prior: page("d", "z")},
+	}}
+	out := render(plan)
+	i := strings.Index(out, "# page (local_file)")
+	for _, want := range []string{"~  page", "+  other.page", "-  old", "update", "create", "destroy", "content"} {
+		j := strings.Index(out, want)
+		if j < 0 || j > i {
+			t.Errorf("the summary lacks %q before the details:\n%s", want, out)
+		}
+	}
+	if strings.Contains(strings.SplitN(out, "# page (local_file)", 2)[0], `"a"`) {
+		t.Errorf("the summary has a value:\n%s", out)
+	}
+	one := render(&engine.Plan{Changes: plan.Changes[:1]})
+	if strings.Contains(one, "update  ") {
+		t.Errorf("one change needs no summary:\n%s", one)
+	}
+}

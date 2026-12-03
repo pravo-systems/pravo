@@ -114,6 +114,9 @@ pravo plan --out change.plan
 ...
 pravo will perform the following actions:
 
+  ±  release   random_integer  replace   seed
+  ±  manifest  local_file      replace   content
+
   # release (random_integer) must be replaced
 -/+ release: {
   ~     id:      "15" -> (known after apply)
@@ -146,6 +149,9 @@ pravo show change.plan
 Saved plan created <time> by "pravo plan --out change.plan"
 
 pravo will perform the following actions:
+
+  ±  release   random_integer  replace   seed
+  ±  manifest  local_file      replace   content
 
   # release (random_integer) must be replaced
 -/+ release: {
@@ -256,6 +262,9 @@ pravo show change.plan
 Saved plan created <time> by "pravo plan --out change.plan"
 
 pravo will perform the following actions:
+
+  ±  release   random_integer  replace   seed
+  ±  manifest  local_file      replace   content
 
   # release (random_integer) must be replaced (already applied in txn <txn>)
 -/+ release: {

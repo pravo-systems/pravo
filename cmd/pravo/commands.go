@@ -278,6 +278,7 @@ func planCmd(rt *runContext) *cobra.Command {
 				return err
 			}
 			defer s.close()
+			livePlan = true
 			eng := s.engine(rt, engine.Options{Refresh: mode, Destroy: destroy, Full: full, Reserve: reserve, Replace: replace})
 			noteUnnamed(cmd.Context(), rt, s.root, s.state)
 			plan, err := eng.Plan(cmd.Context())

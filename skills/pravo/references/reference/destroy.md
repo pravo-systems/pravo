@@ -89,6 +89,9 @@ port: Refreshing state... [id=20093]
 
 pravo will perform the following actions:
 
+  -  port  random_integer  destroy
+  -  base  random_integer  destroy
+
   # port (random_integer) will be destroyed
   - port: {
   -     id:     "20093"

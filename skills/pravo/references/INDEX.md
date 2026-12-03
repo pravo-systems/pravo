@@ -130,7 +130,7 @@ One task each, for a reader who knows the basics.
 
 | File | Covers | Size |
 |---|---|---|
-| [how-to/quick-start.md](how-to/quick-start.md) | Twelve minutes from install to a first plan, an apply, a conflict and a destroy. No account and no cloud. | 14 KB |
+| [how-to/quick-start.md](how-to/quick-start.md) | Twelve minutes from install to a first plan, an apply, a conflict and a destroy. No account and no cloud. | 15 KB |
 
 ### Maintain
 
@@ -211,12 +211,12 @@ The tutorial on pravo (track B), the team track (track C) and the companion page
 | File | Covers | Size |
 |---|---|---|
 | [learn/b01-providers-and-resources.md](learn/b01-providers-and-resources.md) | A provider is a struct built from a generated definition. A resource is a struct built through it. Its address is its path. | 10 KB |
-| [learn/b02-reading-a-plan.md](learn/b02-reading-a-plan.md) | A plan is a diff with a legend. Learn the glyphs, unknown values, the replacement marker and the Graph line, then predict three plans. | 13 KB |
+| [learn/b02-reading-a-plan.md](learn/b02-reading-a-plan.md) | A plan is a diff with a legend. Learn the glyphs, unknown values, the replacement marker and the Graph line, then predict three plans. | 14 KB |
 | [learn/b03-apply-outputs-state.md](learn/b03-apply-outputs-state.md) | Apply a plan, read the outputs and open the state. A plan with no changes shows that a refactor changed nothing. | 11 KB |
 | [learn/b04-inputs-tags-environments.md](learn/b04-inputs-tags-environments.md) | Run one specification as dev, staging and prod. Declare the environments, select one with a tag and derive the state path from it. | 11 KB |
 | [learn/b05-many-resources-from-one-rule.md](learn/b05-many-resources-from-one-rule.md) | A comprehension produces resources. Each key becomes the last element of an address, so reordering the source replaces nothing. | 9 KB |
 | [learn/b06-reuse-providers-credentials.md](learn/b06-reuse-providers-credentials.md) | Share one definition between instances, pass a provider in as an input, and keep a credential out of the state. | 19 KB |
-| [learn/b07-changing-live-infrastructure.md](learn/b07-changing-live-infrastructure.md) | Save a plan, apply exactly that plan or nothing, and apply it in stages. Read the refusal when the plan is stale. | 7 KB |
+| [learn/b07-changing-live-infrastructure.md](learn/b07-changing-live-infrastructure.md) | Save a plan, apply exactly that plan or nothing, and apply it in stages. Read the refusal when the plan is stale. | 8 KB |
 | [learn/b08-renames-moves-imports.md](learn/b08-renames-moves-imports.md) | Keep the object of a resource when its address changes, and adopt an object that already exists. | 14 KB |
 | [learn/b09-drift.md](learn/b09-drift.md) | Change a resource outside pravo, find the change with pravo drift, and reconcile it in both directions. | 7 KB |
 | [learn/b10-find-what-nothing-manages.md](learn/b10-find-what-nothing-manages.md) | Declare a discovery over a region, run it, acknowledge the objects that are meant to stay, adopt one into the specification and check the rest from a pipeline. | 13 KB |
@@ -250,9 +250,9 @@ From OpenTofu or Terraform: a runbook with its lookups.
 |---|---|---|
 | [migrate/m1-before-you-start.md](migrate/m1-before-you-start.md) | Make the OpenTofu plan empty, back up the state and the code, scan for constructs that need a decision, preview the conversion and write the recovery plan. | 16 KB |
 | [migrate/m2-concept-map.md](migrate/m2-concept-map.md) | Each OpenTofu construct, command and function beside its pravo equivalent, with one example for each group and the rows that have none. | 24 KB |
-| [migrate/m3-worked-example.md](migrate/m3-worked-example.md) | One stack with a module, a for_each, a remote output, a sensitive value and a moved history, translated by hand, converted and planned to empty. | 28 KB |
+| [migrate/m3-worked-example.md](migrate/m3-worked-example.md) | One stack with a module, a for_each, a remote output, a sensitive value and a moved history, translated by hand, converted and planned to empty. | 30 KB |
 | [migrate/m4-translate-the-specification.md](migrate/m4-translate-the-specification.md) | Rewrite each OpenTofu construct as CUE in a fixed order, and check every step with pravo validate. | 23 KB |
-| [migrate/m5-convert-the-state.md](migrate/m5-convert-the-state.md) | Convert the OpenTofu state into pravo records, point each record at its address, and plan until nothing changes. | 27 KB |
+| [migrate/m5-convert-the-state.md](migrate/m5-convert-the-state.md) | Convert the OpenTofu state into pravo records, point each record at its address, and plan until nothing changes. | 28 KB |
 | [migrate/m6-rewrite-plan-checks.md](migrate/m6-rewrite-plan-checks.md) | Turn the CI checks that read the OpenTofu plan JSON into plan policies, and run both until they agree. | 17 KB |
 | [migrate/m7-cut-over.md](migrate/m7-cut-over.md) | Remove OpenTofu's claim on the objects, move the pipeline to pravo, order roots that share outputs, and archive the old state. | 13 KB |
 | [migrate/m8-rollback.md](migrate/m8-rollback.md) | Where the migration can be undone by deleting the pravo files, and what to do after the first apply that changes an object. | 9 KB |

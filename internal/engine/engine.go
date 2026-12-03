@@ -458,7 +458,9 @@ func (e *Engine) replaceRequested(addr string) bool {
 func (e *Engine) planWalk(ctx context.Context) (cue.Value, error) {
 	pctx, done := e.phase(ctx, "evaluate and refresh", attribute.Int("pravo.tasks", len(e.Root.Resources)))
 	e.memoBegin()
+	e.emit(Event{Kind: "plan", Phase: "start", Total: len(e.Root.Resources), View: true})
 	final, err := e.run(pctx, false)
+	e.emit(Event{Kind: "plan", Phase: "end", View: true})
 	done(err)
 	if err == nil && e.Opts.Refresh == RefreshAge {
 		rctx, done := e.phase(ctx, "read inputs")
@@ -803,10 +805,13 @@ func (e *Engine) planTask(ctx context.Context, r *config.Resource, v cue.Value) 
 	if w != nil && e.only != nil && !e.only[r.Address()] {
 		return e.fromState(r)
 	}
+	e.emit(Event{Kind: "plan", Addr: r.Address(), Phase: "start", View: true})
 	ch, err := e.planResource(ctx, r, v, false)
 	if err != nil {
+		e.emit(Event{Kind: "plan", Addr: r.Address(), Phase: "error", View: true})
 		return tftypes.Value{}, err
 	}
+	e.emit(Event{Kind: "plan", Addr: r.Address(), Phase: "done", Message: string(ch.Action), View: true})
 	if w != nil {
 		e.noteChecked(w, ch)
 	}

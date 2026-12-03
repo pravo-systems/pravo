@@ -541,6 +541,21 @@ Output:
 ...
 pravo will perform the following actions:
 
+  +  services.api.host                 random_pet       create
+  +  services.api.config               local_file       create
+  +  services.web.host                 random_pet       create
+  +  services.web.config               local_file       create
+  +  services.worker.host              random_pet       create
+  +  services.worker.config            local_file       create
+  +  admin                             random_password  create
+  -  local_file.service_api_config     local_file       destroy
+  -  local_file.service_web_config     local_file       destroy
+  -  local_file.service_worker_config  local_file       destroy
+  -  random_password.admin             random_password  destroy
+  -  random_pet.service_api_host       random_pet       destroy
+  -  random_pet.service_web_host       random_pet       destroy
+  -  random_pet.service_worker_host    random_pet       destroy
+
   # services.api.host (random_pet) will be created
   + services: api: host: {
   +     id:        (known after apply)
@@ -630,6 +645,14 @@ Output:
 ```text
 ...
 pravo will perform the following actions:
+
+  →  random_password.admin → admin                              random_password  move
+  →  random_pet.service_api_host → services.api.host            random_pet       move
+  →  local_file.service_api_config → services.api.config        local_file       move
+  →  random_pet.service_web_host → services.web.host            random_pet       move
+  →  local_file.service_web_config → services.web.config        local_file       move
+  →  random_pet.service_worker_host → services.worker.host      random_pet       move
+  →  local_file.service_worker_config → services.worker.config  local_file       move
 
   # random_password.admin will be moved to admin (record renamed; no change to the object)
 

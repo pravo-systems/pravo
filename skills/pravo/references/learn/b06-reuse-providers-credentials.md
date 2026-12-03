@@ -136,6 +136,11 @@ Output:
 ```text
 pravo will perform the following actions:
 
+  +  api.serial     random_integer  create
+  +  api.config     local_file      create
+  +  worker.serial  random_integer  create
+  +  worker.config  local_file      create
+
   # api.serial (random_integer) will be created
   + api: serial: {
   +     id:     (known after apply)
