@@ -23,7 +23,7 @@ net: {
 	if code != 0 {
 		t.Fatalf("apply exited %d:\n%s", code, live)
 	}
-	contains(t, live, "net.vpc", "net.subnet", "created", "2/2", "Apply complete! Resources: 2 added")
+	contains(t, live, "net.vpc", "net.subnet", "created", "2 of 2", "Apply complete! Resources: 2 added")
 	lacks(t, live, "Creating...", "Creation complete")
 
 	if text, code := runPravo(t, rt, dir, "destroy", "--auto-approve", "--progress=plain"); code != 0 {
@@ -34,7 +34,7 @@ net: {
 		t.Fatalf("apply exited %d:\n%s", code, plain)
 	}
 	contains(t, plain, "net.vpc: Creating...", "net.vpc: Creation complete after")
-	lacks(t, plain, "2/2", "\x1b[")
+	lacks(t, plain, "2 of 2", "\x1b[")
 
 	// Not a terminal, so auto prints lines.
 	if text, code := runPravo(t, rt, dir, "destroy", "--auto-approve"); code != 0 || !strings.Contains(text, "Destruction complete") {

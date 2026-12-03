@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -41,7 +40,6 @@ const (
 	slowAfter = time.Second            // how long a resource of a plan takes to be named
 	maxFlies  = 8                      // in-flight rows drawn before "and N more"
 	maxAddr   = 44                     // widest address column
-	barWidth  = 24
 )
 
 // Mode says when the view is drawn: "auto" on a terminal that can redraw, "live"
@@ -113,14 +111,13 @@ type View struct {
 	done    int
 	failed  int
 	run     string          // what is on the screen when it is not an apply: plan, discover or init
+	objects int             // what the discoveries have listed
 	planned map[string]bool // addresses a plan has decided
 	tally   map[string]int  // what the plan decided, by action
-	objects int             // what the discoveries have listed
 	began   time.Time
 	flying  map[string]*flight
 	order   []string
 	block   int // lines of the block on the screen
-	rows    int // the most in-flight rows the block has had: it does not shrink, so nothing below it moves
 	last    time.Time
 	pending strings.Builder // what is written to the terminal at once, by flush
 	frame   int
@@ -308,6 +305,9 @@ func (v *View) begin(total int) {
 		return
 	}
 	v.on, v.total, v.began = true, total, v.now()
+	if v.tally == nil {
+		v.tally = map[string]int{}
+	}
 	if v.hold != nil {
 		v.release = v.hold()
 	}
@@ -348,7 +348,7 @@ func (v *View) finish() {
 			v.print(v.row("·", dim, a, "stopped", v.since(f.start), "") + "\n")
 		}
 	}
-	v.flying, v.order, v.on, v.rows = map[string]*flight{}, nil, false, 0
+	v.flying, v.order, v.on, v.tally = map[string]*flight{}, nil, false, nil
 	stop, stopped, rel := v.stop, v.stopped, v.release
 	v.release = nil
 	v.flush()
@@ -381,6 +381,7 @@ func (v *View) end(ev engine.Event, failed bool) {
 		return
 	}
 	v.done++
+	v.tally[strings.Replace(ev.Kind, "destroy", "delete", 1)]++
 	sym, color := symbol(ev.Kind)
 	v.print(v.row(sym, color, ev.Addr, past(ev.Kind), dur(elapsed), shortID(ev.ID)) + "\n")
 }
@@ -441,45 +442,8 @@ func (v *View) draw() {
 	}
 	v.last = v.now()
 	v.erase()
-	if v.run == "plan" || v.run == "discover" {
-		frame, n := v.planFrame()
-		v.print(frame)
-		v.block = n
-		return
-	}
-	var b strings.Builder
-	n := 0
-	fl := make([]*flight, 0, len(v.order))
-	for _, a := range v.order {
-		fl = append(fl, v.flying[a])
-	}
-	sort.SliceStable(fl, func(i, j int) bool { return fl[i].start.Before(fl[j].start) })
-	limit, more := maxFlies, "in flight"
-	for i, f := range fl {
-		if i == limit {
-			fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("and %d more %s", len(fl)-limit, more)))
-			n++
-			break
-		}
-		spin := frames[(v.frame+i)%len(frames)]
-		what, id := ing(f.kind), ""
-		if f.kind == "init" {
-			what, id = f.stage, v.meter(f)
-			if what == "" {
-				what = "checking"
-			}
-		}
-		b.WriteString(v.row(spin, cyan, f.addr, what, v.since(f.start), id) + "\n")
-		n++
-	}
-	// the rows that are not in flight any more are blank, so that the bar stays where it was
-	v.rows = max(v.rows, n)
-	for ; n < v.rows; n++ {
-		b.WriteString("\n")
-	}
-	b.WriteString(v.bar() + "\n")
-	n++
-	v.print(b.String())
+	frame, n := v.render()
+	v.print(frame)
 	v.block = n
 }
 
@@ -491,24 +455,6 @@ func (v *View) meter(f *flight) string {
 	pct := int(min(f.got, f.size) * 100 / f.size)
 	fill := pct * 10 / 100
 	return fmt.Sprintf("%s%s %3d%%", v.c(green, strings.Repeat("■", fill)), v.c(dim, strings.Repeat("□", 10-fill)), pct)
-}
-
-func (v *View) bar() string {
-	elapsed := v.c(dim, v.since(v.began))
-	if v.total <= 0 {
-		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed)
-	}
-	fill := v.done * barWidth / v.total
-	if fill > barWidth {
-		fill = barWidth
-	}
-	bar := v.c(green, strings.Repeat("■", fill)) + v.c(dim, strings.Repeat("□", barWidth-fill))
-	s := fmt.Sprintf("  %s  %d/%d", bar, v.done, v.total)
-	if v.failed > 0 {
-		s += "  " + v.c(red, fmt.Sprintf("%d failed", v.failed))
-	}
-	s += "  " + elapsed
-	return s
 }
 
 // erase takes the block off the screen, leaving the cursor where it started.

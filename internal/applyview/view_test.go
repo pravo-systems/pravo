@@ -40,7 +40,7 @@ func TestRowsAndBar(t *testing.T) {
 	v.Handle(engine.Event{Kind: "create", Addr: "net.vpc", Phase: "done", Elapsed: 1500, ID: "arn:aws:ec2:eu-north-1:123456789012:vpc/vpc-0abc"})
 	v.Handle(engine.Event{Kind: "apply", Phase: "end"})
 	out := buf.String()
-	for _, want := range []string{"+ net.vpc", "created", "1s", "vpc-0abc", "1/2", "creating", "lb.main", "stopped"} {
+	for _, want := range []string{"+ net.vpc", "created", "1s", "vpc-0abc", "1 of 2", "creating", "lb.main", "stopped"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}
@@ -312,7 +312,7 @@ func TestInitKeepsALineForEachProviderThatIsReady(t *testing.T) {
 	now = now.Add(100 * time.Millisecond)
 	v.Close()
 	out := buf.String()
-	for _, want := range []string{"fetching", "50%", "generating", "✓", "ready", "hashicorp/aws v5.0.0", "stopped", "1/2"} {
+	for _, want := range []string{"fetching", "50%", "generating", "✓", "ready", "hashicorp/aws v5.0.0", "stopped", "1 of 2"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}
