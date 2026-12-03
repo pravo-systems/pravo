@@ -459,7 +459,14 @@
 /* ---- notes: what an author wrote for the people who read the estate ---- */
 .sec.about .nbody p, .sec.why p, .sec.warnnote p { margin: 0 0 .55rem; font-size: var(--fs-5); line-height: 1.55; color: var(--text); }
 .sec.about .nbody > :last-child, .sec.why p:last-child, .sec.warnnote p:last-child { margin-bottom: 0; }
-.sec.about .nbody ul { margin: 0 0 .55rem; padding-left: 1.1rem; font-size: var(--fs-5); line-height: 1.5; }
+.sec.about .nbody :is(ul, ol) { margin: 0 0 .55rem; padding-left: 1.3rem; font-size: var(--fs-5); line-height: 1.5; }
+.sec.about .nbody strong { font-weight: 600; }
+.sec.about .nbody blockquote { margin: 0 0 .55rem; padding: .1rem 0 .1rem .7rem; border-left: 2px solid var(--line); color: var(--text-2); font-size: var(--fs-5); line-height: 1.55; }
+.sec.about .nbody .nhr { margin: .8rem 0; border: 0; border-top: 1px solid var(--line); }
+.sec.about .nbody .ntw { margin: 0 0 .55rem; overflow-x: auto; }
+.sec.about .nbody .ntable { border-collapse: collapse; font-size: var(--fs-4); line-height: 1.4; }
+.sec.about .nbody .ntable :is(th, td) { padding: .3rem .6rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.sec.about .nbody .ntable th { font-weight: 600; background: var(--surface-2); }
 .sec.about .nbody code, .sec.why code { font: 400 var(--fs-3) var(--font-mono); background: var(--surface-2); padding: 0 .25rem; }
 .sec.about .nbody .nh { margin: .8rem 0 .3rem; font: 600 var(--fs-1)/1.3 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .sec.about .nbody .nh:first-child { margin-top: 0; }

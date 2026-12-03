@@ -4,7 +4,7 @@
 
 Write notes next to the code that the viewer shows: doc comments, $about, a README, a glossary, guided tours, policy explanations, plan warnings, approval comments and chapters of the history.
 
-`pravo serve` shows what the specification says and what the state holds. It can also show what the people who wrote the specification want a reader to know. Every note on this page is text that an author wrote into the specification, a policy, a README or a command. The viewer never computes a note from a value of the state, so a note holds no secret that its author did not type. It draws a note as plain text with a small Markdown subset: paragraphs, lists, headings, code fences, inline code and links. It sends no markup. [Explore an estate in a browser](explore-your-estate.md) shows the rest of the viewer.
+`pravo serve` shows what the specification says and what the state holds. It can also show what the people who wrote the specification want a reader to know. Every note on this page is text that an author wrote into the specification, a policy, a README or a command. The viewer never computes a note from a value of the state, so a note holds no secret that its author did not type. It draws a note as plain text with a small Markdown subset: paragraphs, bulleted and numbered lists, simple pipe tables, headings, quotes, code fences, **bold**, *italic*, inline code and links. It sends no markup. [Explore an estate in a browser](explore-your-estate.md) shows the rest of the viewer.
 
 `capture: false` is set on this page because a viewer is a browser. Every field below is checked by `pravo validate` like any other part of the specification.
 
@@ -61,6 +61,16 @@ A generated package that was made before this field existed does not know `$abou
 ## 3. Put a README on the front page
 
 When no resource or group is selected, the viewer shows the project. If the root holds a `README.md`, its text is shown there. The viewer reads a regular file in the root directory and follows no link out of it. It reads at most 64 KiB, and a note of more than 6000 bytes is cut at a line and says so.
+
+The README is drawn with the same subset as every other note. A table is a row of cells between pipes, a row of dashes under it and a row for each line:
+
+```md
+| Group | Owner |
+|-------|-------|
+| net   | platform team |
+```
+
+HTML in a note is shown as text, and an image is not loaded: a link is a link only when it starts with `https://`.
 
 ## 4. Define terms and tours
 
