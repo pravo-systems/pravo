@@ -55,9 +55,9 @@ plan, one resource to create: 2
 plan, nothing to do: 0
 drift, none found: 0
 Drift. 1 of 1 resources changed outside pravo:
-  hello: rewrite
-    - refresh found the real state differs from the state (drift)
-    - hello.txt exists, so it was changed, not deleted
+
+  +  hello  local_file  rewrite   hello.txt exists, so it was changed, not deleted
+
 Run pravo plan to see what puts them back, or pravo apply to do it.
 drift, found: 2
 ```

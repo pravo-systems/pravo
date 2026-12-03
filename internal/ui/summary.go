@@ -55,35 +55,47 @@ func (p *Printer) summaryHeader(changes []*engine.Change) {
 // the names of its attributes, so it holds nothing that a plan withholds.
 func (p *Printer) renderSummary(all []*engine.Change) {
 	// a read of a data source is not a change; the details say it will be read
-	var changes []*engine.Change
+	var rows []Row
 	for _, c := range all {
-		if c.Action != engine.ActionRead {
-			changes = append(changes, c)
-		}
-	}
-	if len(changes) < 2 {
-		return
-	}
-	aw, tw := 0, 0
-	for _, c := range changes {
-		aw = max(aw, utf8.RuneCountInString(summaryAddr(c)))
-		tw = max(tw, utf8.RuneCountInString(c.Type))
-	}
-	aw, tw = min(aw, summaryMaxAddr), min(tw, summaryMaxType)
-	cols := p.width()
-	// the room that is left for the reason: marks, address, type, verb and the gaps
-	room := cols - (2 + 2 + 1 + aw + 2 + tw + 2 + 8 + 2) - 1
-	p.Println()
-	for i, c := range changes {
-		if i == summaryMaxRows {
-			p.Println(p.C(Dim, fmt.Sprintf("    and %d more", len(changes)-summaryMaxRows)))
-			break
+		if c.Action == engine.ActionRead {
+			continue
 		}
 		sym, color, verb := summarySymbol(c)
-		addr := summaryAddr(c)
-		line := fmt.Sprintf("  %s %s  %s  %s", p.C(color, padRunes(sym, 2)), padRunes(clipRunes(addr, aw), aw), p.C(Dim, padRunes(clipRunes(c.Type, tw), tw)), padRunes(verb, 8))
-		if why := changeWhy(c); why != "" && room > 8 {
-			line += "  " + p.C(Dim, clipRunes(why, room))
+		rows = append(rows, Row{Sym: sym, Color: color, Addr: summaryAddr(c), Type: c.Type, Verb: verb, Why: changeWhy(c)})
+	}
+	if len(rows) < 2 {
+		return
+	}
+	p.Println()
+	p.Rows(rows)
+}
+
+// Row is one line of a table of changes: the mark of the change, the address, the kind of
+// resource, what happens and, dimmed, what makes it.
+type Row struct {
+	Sym, Color, Addr, Type, Verb, Why string
+}
+
+// Rows prints the rows in columns that fit the terminal. Nothing in a row is a value of a
+// resource, only names.
+func (p *Printer) Rows(rows []Row) {
+	aw, tw, vw := 0, 0, 8
+	for _, r := range rows {
+		aw = max(aw, utf8.RuneCountInString(r.Addr))
+		tw = max(tw, utf8.RuneCountInString(r.Type))
+		vw = max(vw, utf8.RuneCountInString(r.Verb))
+	}
+	aw, tw = min(aw, summaryMaxAddr), min(tw, summaryMaxType)
+	// the room that is left for the reason: marks, address, type, verb and the gaps
+	room := p.width() - (2 + 2 + 1 + aw + 2 + tw + 2 + vw + 2) - 1
+	for i, r := range rows {
+		if i == summaryMaxRows {
+			p.Println(p.C(Dim, fmt.Sprintf("    and %d more", len(rows)-summaryMaxRows)))
+			break
+		}
+		line := fmt.Sprintf("  %s %s  %s  %s", p.C(r.Color, padRunes(r.Sym, 2)), padRunes(clipRunes(r.Addr, aw), aw), p.C(Dim, padRunes(clipRunes(r.Type, tw), tw)), padRunes(r.Verb, vw))
+		if r.Why != "" && room > 8 {
+			line += "  " + p.C(Dim, clipRunes(r.Why, room))
 		}
 		p.Println(strings.TrimRight(line, " "))
 	}

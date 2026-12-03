@@ -860,8 +860,9 @@ pravo -C reads drift
 
 ```text out
 Drift. 1 of 21 resources changed outside pravo:
-  files.f7: create
-    - refresh found the real state differs from the state (drift)
+
+  +  files.f7  local_file  create    gone
+
 Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
 

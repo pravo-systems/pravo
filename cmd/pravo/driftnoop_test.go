@@ -72,7 +72,7 @@ func TestDriftSeparatesNoOpDifferencesFromDrift(t *testing.T) {
 	if code != 2 {
 		t.Fatalf("drift exited %d:\n%s", code, text)
 	}
-	contains(t, text, "Drift. 1 of 2 resources changed outside pravo", "edit: update", "differs in size",
+	contains(t, text, "Drift. 1 of 2 resources changed outside pravo", "~  edit  demo_server  update", "differs in size",
 		"1 record differed only in values the specification does not set", "keep: id", "pending changes of the specification")
 	if kinds := hook.kinds(); len(kinds) != 1 || kinds[0] != eventDrifted {
 		t.Errorf("events %v, want one %s", kinds, eventDrifted)
