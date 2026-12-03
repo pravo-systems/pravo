@@ -3,6 +3,7 @@ package serve
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -33,18 +34,20 @@ var readmeNames = []string{"README.md", "readme.md", "Readme.md"}
 const (
 	// maxNoteText bounds one note, in bytes. A longer one is cut at a line and says so.
 	maxNoteText = 6000
-	// maxSummary bounds the summary, in runes.
-	maxSummary = 140
+	// maxSummary bounds the summary, in runes. A longer first sentence is cut at the last word that fits, with an ellipsis.
+	maxSummary = 240
 	// maxReadme bounds the README that is read, in bytes.
 	maxReadme = 64 << 10
 )
 
 // noteSummaryOf is the first sentence of a note: up to the first full stop that ends a word or the first blank line,
-// at most maxSummary runes, white space collapsed.
+// white space collapsed and the marks of Markdown that a caption cannot draw (emphasis, code, a link) taken out. A
+// sentence of more than maxSummary runes is cut at a word, never inside one.
 func noteSummaryOf(text string) string {
 	para, _, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
 	para = strings.Join(strings.Fields(para), " ")
 	para = strings.TrimLeft(para, "#> ")
+	para = summaryMarks.ReplaceAllString(para, "$1$2$3")
 	runes := []rune(para)
 	for i, r := range runes {
 		if (r == '.' || r == '!' || r == '?') && (i+1 == len(runes) || unicode.IsSpace(runes[i+1])) {
@@ -52,11 +55,23 @@ func noteSummaryOf(text string) string {
 			break
 		}
 	}
-	if len(runes) > maxSummary {
-		runes = append(runes[:maxSummary-1], '…')
+	if len(runes) <= maxSummary {
+		return string(runes)
 	}
-	return string(runes)
+	// the ellipsis takes a rune: keep the words that end within the first maxSummary-1
+	head, next := runes[:maxSummary-1], runes[maxSummary-1]
+	if unicode.IsSpace(next) {
+		return strings.TrimRight(string(head), " ,;:-") + "…"
+	}
+	// the cut falls inside a word: back to the end of the one before it
+	if cut := strings.LastIndexFunc(string(head), unicode.IsSpace); cut > 0 {
+		return strings.TrimRight(string(head)[:cut], " ,;:-") + "…"
+	}
+	return string(head) + "…"
 }
+
+// summaryMarks are the marks of Markdown that the summary drops, keeping their text: **bold**, *italic*, `code` and [text](link).
+var summaryMarks = regexp.MustCompile("\\*\\*([^*\\n]+)\\*\\*|`([^`\\n]+)`|\\[([^\\]\\n]+)\\]\\([^)\\s]*\\)")
 
 // clipNote cuts a note that is too long at a line break.
 func clipNote(text string) string {

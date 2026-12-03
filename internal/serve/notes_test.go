@@ -139,7 +139,7 @@ func TestNoteSummary(t *testing.T) {
 		"Version 1.2 is out. Yes.":     "Version 1.2 is out.",
 		"# Title\n\nBody text.":        "Title",
 		"A line\nthat wraps. More.":    "A line that wraps.",
-		strings.Repeat("word ", 60):    strings.TrimSpace(strings.Repeat("word ", 60))[:139] + "…",
+		strings.Repeat("word ", 60):    strings.TrimSpace(strings.Repeat("word ", 48)) + "…",
 		"":                             "",
 		"first paragraph\n\nsecond paragraph is ignored.": "first paragraph",
 	} {
@@ -206,5 +206,35 @@ func TestGlossaryToursAndPolicyExplanationsReachTheViewer(t *testing.T) {
 		if n.Path == "services" && (n.About == nil || n.About.Owner != "payments") {
 			t.Errorf("group about = %+v", n.About)
 		}
+	}
+}
+
+func TestNoteSummaryIsCutAtAWord(t *testing.T) {
+	long := strings.Repeat("The shop edge takes every request from the content network and ", 8) + "ends."
+	got := noteSummaryOf(long)
+	if !strings.HasSuffix(got, "…") || len([]rune(got)) > maxSummary {
+		t.Fatalf("a long first sentence is cut with an ellipsis within %d runes: %d runes, %q", maxSummary, len([]rune(got)), got)
+	}
+	// the text before the ellipsis is whole words of the sentence
+	words := map[string]bool{}
+	for _, w := range strings.Fields(long) {
+		words[w] = true
+	}
+	for _, w := range strings.Fields(strings.TrimSuffix(got, "…")) {
+		if !words[w] {
+			t.Errorf("%q is not a whole word of the sentence: %q", w, got)
+		}
+	}
+	// a sentence that fits is kept whole, with its full stop, and a note with more sentences gives the first
+	if got := noteSummaryOf("The order ledger. It holds every order."); got != "The order ledger." {
+		t.Errorf("first sentence = %q", got)
+	}
+	// a word with no space in it is longer than the limit: it is cut, since nothing else can be
+	if got := noteSummaryOf(strings.Repeat("x", maxSummary+50)); !strings.HasSuffix(got, "…") || len([]rune(got)) > maxSummary {
+		t.Errorf("one long word: %d runes", len([]rune(got)))
+	}
+	// the marks of Markdown are not in a caption
+	if got := noteSummaryOf("A pet that names the **primary** `thing`, see [the runbook](https://x.test/r)."); got != "A pet that names the primary thing, see the runbook." {
+		t.Errorf("marks = %q", got)
 	}
 }

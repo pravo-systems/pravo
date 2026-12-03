@@ -28,7 +28,7 @@ edge: $aws.#Resource.aws_lb & {
 }
 ```
 
-The first sentence is the summary, which the graph shows when you hover over the resource and a card shows as its caption. A resource with a note carries a small mark on its card. The inspector shows the whole note under About. A comment on a group, a definition or a template works the same way. The comments of a generated provider package describe its schema and are not notes.
+The first sentence is the summary, which a card shows as its caption and the graph shows whole when you hover over the resource. Keep it short: a card has room for about two lines, wrapped at a word and ended with an ellipsis when it is longer, and a first sentence of more than 240 characters is cut at a word before it is sent. The marks of Markdown in the summary (`**bold**`, `code`, a link) are left out of the caption. The inspector shows the whole note under About. A comment on a group, a definition or a template works the same way. The comments of a generated provider package describe its schema and are not notes.
 
 Write `[[api.services.billing]]` in a note to link to a resource or a group. A click goes there.
 
