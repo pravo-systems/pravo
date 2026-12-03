@@ -67,12 +67,11 @@ func (v *View) render() (string, int) {
 			found = append(found, v.c(color, fmt.Sprintf("%s %d", sym, c))+v.c(dim, " "+word))
 		}
 	}
-	if len(found) == 0 && v.run == "init" {
-		// the rows below say what is going on
-	} else if len(found) == 0 {
-		line("  " + v.c(dim, map[bool]string{true: "no changes yet", false: "nothing changed yet"}[v.run == "plan"]))
-	} else {
+	switch {
+	case len(found) > 0:
 		line("  " + strings.Join(found, "   "))
+	case v.run != "init": // an init has its rows to say what goes on
+		line("  " + v.c(dim, map[bool]string{true: "no changes yet", false: "nothing changed yet"}[v.run == "plan"]))
 	}
 
 	v.atWork(line)
