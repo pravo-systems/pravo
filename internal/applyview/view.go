@@ -33,7 +33,12 @@ const (
 	cyan   = "\x1b[36m"
 
 	tick      = 100 * time.Millisecond
+	drawGap   = 50 * time.Millisecond
+	syncOn    = "\x1b[?2026h" // begin a synchronized update: a terminal that has none ignores it
+	syncOff   = "\x1b[?2026l"
 	planDelay = 400 * time.Millisecond // a plan that is quicker draws nothing
+	maxSlow   = 4                      // slow rows a plan names
+	slowAfter = time.Second            // how long a resource of a plan takes to be named
 	maxFlies  = 8                      // in-flight rows drawn before "and N more"
 	maxAddr   = 44                     // widest address column
 	barWidth  = 24
@@ -112,6 +117,9 @@ type View struct {
 	flying  map[string]*flight
 	order   []string
 	block   int // lines of the block on the screen
+	rows    int // the most in-flight rows the block has had: it does not shrink, so nothing below it moves
+	last    time.Time
+	pending strings.Builder // what is written to the terminal at once, by flush
 	frame   int
 	release func()
 	stop    chan struct{}
@@ -137,6 +145,7 @@ func (v *View) c(code, s string) string {
 func (v *View) Handle(ev engine.Event) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	defer v.flush()
 	if ev.Kind == "plan" {
 		v.handlePlan(ev)
 		return
@@ -186,8 +195,9 @@ func (v *View) Log(format string, args ...any) {
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	defer v.flush()
 	if !v.on {
-		v.print(line + "\n")
+		_, _ = io.WriteString(v.w, line+"\n")
 		return
 	}
 	v.erase()
@@ -281,6 +291,7 @@ func (v *View) loop(stop, stopped chan struct{}) {
 			if v.on {
 				v.frame++
 				v.draw()
+				v.flush()
 			}
 			v.mu.Unlock()
 		}
@@ -299,9 +310,10 @@ func (v *View) finish() {
 			v.print(v.row("·", dim, a, "stopped", v.since(f.start), "") + "\n")
 		}
 	}
-	v.flying, v.order, v.on = map[string]*flight{}, nil, false
+	v.flying, v.order, v.on, v.rows = map[string]*flight{}, nil, false, 0
 	stop, stopped, rel := v.stop, v.stopped, v.release
 	v.release = nil
+	v.flush()
 	v.mu.Unlock()
 	close(stop)
 	<-stopped
@@ -384,6 +396,12 @@ func (v *View) draw() {
 	if !v.on || v.plan && v.now().Sub(v.began) < planDelay {
 		return
 	}
+	// A block that is on the screen is drawn again only when it has something new to show:
+	// at most 20 times a second, however many events come.
+	if now := v.now(); v.block > 0 && now.Sub(v.last) < drawGap {
+		return
+	}
+	v.last = v.now()
 	v.erase()
 	var b strings.Builder
 	n := 0
@@ -392,15 +410,33 @@ func (v *View) draw() {
 		fl = append(fl, v.flying[a])
 	}
 	sort.SliceStable(fl, func(i, j int) bool { return fl[i].start.Before(fl[j].start) })
+	limit, more := maxFlies, "in flight"
+	if v.plan {
+		// A plan reads hundreds of resources that each take a moment: listing them is a
+		// flicker, not information. Only the ones that take long are named; the bar counts the rest.
+		limit, more = maxSlow, "slow"
+		slow := fl[:0:0]
+		for _, f := range fl {
+			if v.now().Sub(f.start) >= slowAfter {
+				slow = append(slow, f)
+			}
+		}
+		fl = slow
+	}
 	for i, f := range fl {
-		if i == maxFlies {
-			fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("and %d more in flight", len(fl)-maxFlies)))
+		if i == limit {
+			fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("and %d more %s", len(fl)-limit, more)))
 			n++
 			break
 		}
 		spin := frames[(v.frame+i)%len(frames)]
 		b.WriteString(v.row(spin, cyan, f.addr, ing(f.kind), v.since(f.start), "") + "\n")
 		n++
+	}
+	// the rows that are not in flight any more are blank, so that the bar stays where it was
+	v.rows = max(v.rows, n)
+	for ; n < v.rows; n++ {
+		b.WriteString("\n")
 	}
 	b.WriteString(v.bar() + "\n")
 	n++
@@ -438,6 +474,9 @@ func (v *View) bar() string {
 	s += "  " + elapsed
 	if v.plan {
 		s += v.found()
+		if n := len(v.flying); n > 0 {
+			s += "  " + v.c(dim, fmt.Sprintf("%d in flight", n))
+		}
 	}
 	return s
 }
@@ -450,8 +489,17 @@ func (v *View) erase() {
 	}
 }
 
-// print writes to the terminal; a terminal that cannot be written to has nothing to be told.
-func (v *View) print(s string) { _, _ = io.WriteString(v.w, s) }
+// print keeps what is to be written; flush writes it in one piece, between the marks that ask a
+// terminal to show it as one frame, so that taking the block off and drawing it again is not seen.
+func (v *View) print(s string) { v.pending.WriteString(s) }
+
+func (v *View) flush() {
+	if v.pending.Len() == 0 {
+		return
+	}
+	_, _ = io.WriteString(v.w, syncOn+v.pending.String()+syncOff)
+	v.pending.Reset()
+}
 
 func (v *View) since(t time.Time) string { return dur(v.now().Sub(t)) }
 
