@@ -49,3 +49,24 @@ const g = b.graph({
 for (const ns of g.namespaces) if (notes.has(ns.path)) ns.about = notes.get(ns.path);
 fs.writeFileSync(path.join(__dirname, 'fixtures', 'graph.groups.json'), JSON.stringify(g) + '\n');
 console.log('groups', g.nodes.length, 'nodes', g.edges.length, 'edges', g.namespaces.length, 'namespaces');
+
+// timelapse.groups.json: sixty runs that wrote the groups estate, the size of a real one (278 resources in 60 groups), with a reason,
+// a chapter and a signature on some of them, and a few changes, a removal and a move late on. Deterministic.
+{
+  const { H } = require('./gen-lib');
+  const managed = g.nodes.filter((n) => n.mode === 'managed').map((n) => n.addr);
+  const ch = (addr, action) => ({ addr, namespace: addr.includes('.') ? addr.slice(0, addr.lastIndexOf('.')) : '', action });
+  const steps = [];
+  const per = Math.ceil(managed.length / 44);
+  for (let k = 0; k * per < managed.length; k++) steps.push({ kind: 'apply', changes: managed.slice(k * per, (k + 1) * per).map((a) => ch(a, 'add')) });
+  const later = [['change', 3], ['change', 1], ['replace', 2], ['change', 6], ['remove', 1], ['change', 2], ['move', 1], ['change', 4], ['change', 1], ['change', 9], ['add', 3], ['change', 2], ['change', 5], ['replace', 1], ['change', 1], ['change', 2]];
+  later.forEach(([action, n], k) => steps.push({ kind: k % 5 === 4 ? 'destroy' : 'apply', changes: Array.from({ length: n }, (_, j) => ch(managed[(k * 17 + j * 5) % managed.length], action)) }));
+  const out = steps.map((s, k) => ({
+    id: (0x1000 + k * 7919).toString(16).padStart(16, '0'), kind: s.kind, status: 'applied', time: iso((steps.length - k) * 7 * H + (k % 5) * 20 * 60 * 1000),
+    actor: k % 3 === 0 ? 'github-apply' : 'marcin', command: 'pravo apply', changes: s.changes,
+    ...(k % 4 === 0 ? { reason: k === 0 ? '[Foundations] The first estate' : 'Roll out ' + s.changes[0].addr.split('.')[0] } : {}),
+    ...(k === 0 ? { git_revision: '4c35d83a1b' } : {}),
+  }));
+  fs.writeFileSync(path.join(__dirname, 'fixtures', 'timelapse.groups.json'), JSON.stringify({ version: 1, revision: g.revision, steps: out }) + '\n');
+  console.log('timelapse groups', out.length, 'runs');
+}

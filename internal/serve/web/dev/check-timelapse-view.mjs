@@ -29,13 +29,13 @@ try {
     return { step: strip && Number(strip.getAttribute('aria-valuenow')), max: strip && Number(strip.getAttribute('aria-valuemax')), k: (document.querySelector('#timelapse-pane .tl-readout .tl-k') || {}).textContent,
       add: q('.tl-c.a-create'), chg: q('.tl-c.a-update'), rep: q('.tl-c.a-replace'), rem: q('.tl-c.a-delete'), mov: q('.tl-c.a-move'), on: q('.tl-c.tl-on'), gone: q('.tl-c.tl-gone'), off: q('.tl-c.tl-off'),
       n: (document.querySelector('#timelapse-pane .tl-n') || {}).textContent, hash: location.hash, play: (document.querySelector('#timelapse-pane .tl-play') || {}).textContent,
-      rows: q('.tl-table tbody tr'), listed: q('.tl-list li'), view: document.getElementById('app').dataset.view, title: document.title };
+      rows: q('.tl-bar'), listed: q('.tl-list li'), view: document.getElementById('app').dataset.view, title: document.title };
   })()`);
   const focus = () => b.eval(`document.querySelector('#timelapse-pane .tl-strip').focus()`);
 
   let s = await st();
   check(s.max === 9 && s.step === 9 && s.k === 'Run 9 of 9', `the film opens on the last run: ${JSON.stringify(s)}`);
-  check(s.rows === 9 && /Time lapse/.test(s.title), `a row for each run and the section in the title: ${s.rows} ${s.title}`);
+  check(s.rows === 9 && /Time lapse/.test(s.title), `a bar for each run and the section in the title: ${s.rows} ${s.title}`);
   check(s.view === 'timelapse', 'the view is the time lapse');
   // the last run changed one resource and did not add anything
   check(s.chg === 1 && s.add === 0 && s.listed === 1, `run 9 changed one resource: ${JSON.stringify(s)}`);
@@ -137,6 +137,25 @@ try {
   await wait(600);
   const gone = await b.eval(`(document.querySelector('#ibody') || {}).textContent`);
   check(/removed this resource/.test(gone || ''), `a removed resource is told: ${gone}`);
+
+  // the whole film is on one screen: nothing of the page, and nothing of the drawing, scrolls, from a large screen to a small laptop, and with a resource picked
+  const groups = `http://127.0.0.1:${srv.port}/index.html?mock=groups&timelapse=groups`;
+  for (const [w, h, frag] of [[1920, 1080, ''], [1440, 900, ''], [1280, 725, ''], [1024, 700, ''], [1280, 725, '&ls=42&lr=accounts.crypto.cloudwatch_log_group_0']]) {
+    await b.size(w, h);
+    await b.load(`${groups}&again=${w}${frag.length}#/?view=timelapse&motion=off${frag}`);
+    await wait(700);
+    const fit = await b.eval(`(() => {
+      const p = document.getElementById('timelapse-pane'), st = p.querySelector('.tl-stage'), r = (el) => el.getBoundingClientRect();
+      const cs = parseFloat(getComputedStyle(st).getPropertyValue('--cs'));
+      const last = p.querySelector('.tl-deck');
+      return { pane: p.scrollHeight - p.clientHeight, stageY: st.scrollHeight - st.clientHeight, stageX: st.scrollWidth - st.clientWidth, cs, cells: st.querySelectorAll('.tl-c').length,
+        groups: st.querySelectorAll('.tl-g').length, deckBottom: r(last).bottom, win: innerHeight, strip: !!p.querySelector('.tl-strip'), play: !!p.querySelector('.tl-play') };
+    })()`);
+    check(fit.pane <= 0 && fit.stageY <= 1 && fit.stageX <= 1, `${w}x${h}${frag ? ' with a pick' : ''}: nothing scrolls: ${JSON.stringify(fit)}`);
+    check(fit.cells === 278 && fit.groups === 60 && fit.cs >= 6, `${w}x${h}: every resource is drawn at a size that can be picked: ${JSON.stringify(fit)}`);
+    check(fit.deckBottom <= fit.win && fit.strip && fit.play, `${w}x${h}: the controls are in view: ${JSON.stringify(fit)}`);
+  }
+  await b.size(1440, 900);
 
   // a project without a run says so
   await b.load(`http://127.0.0.1:${srv.port}/index.html?mock=estate#/?view=timelapse&motion=off`);
