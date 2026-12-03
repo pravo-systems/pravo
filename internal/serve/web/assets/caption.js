@@ -40,3 +40,17 @@ export function wrapCaption(text, w1, w2 = w1) {
   }
   return { lines, cut: i < words.length };
 }
+
+// fitLine sets text on one line of at most room characters: whole when it fits, else cut at a word with an ellipsis, and ''
+// when not even one word with its ellipsis fits (a caption that is a few letters wide is no caption).
+export function fitLine(text, room) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= room) return t;
+  if (room < 6) return '';
+  const head = t.slice(0, room - 1);
+  const cut = head.lastIndexOf(' ');
+  // the word that the cut falls in is dropped, unless the cut falls at a word's end
+  const keep = t[room - 1] === ' ' ? head : cut > 0 ? head.slice(0, cut) : '';
+  const line = keep.replace(/[\s.,;:!?-]+$/, '');
+  return line ? line + '…' : '';
+}

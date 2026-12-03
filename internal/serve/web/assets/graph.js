@@ -10,7 +10,7 @@
 import { s, h, clamp, ease, schedule, actionOf, plural } from './util.js';
 import { G, FIT, fitScale, fitOverflows, padX, narrow, pathOf, badges, badgeSize, lengthOf, wiring } from './layout.js';
 import { eachNode, cellsOf, isOut, isEnv, isSecret, captionOf } from './model.js';
-import { wrapCaption } from './caption.js';
+import { wrapCaption, fitLine } from './caption.js';
 import { initials, hueOf } from './plans.js';
 import { providerOf, pvClass } from './provider.js';
 import { ENTITY_LABEL } from './query.js';
@@ -393,6 +393,7 @@ export class GraphView {
       L.look = lookOf(ns);
       setLook(r.g, L.look);
       setLook(r.hg, L.look);
+      this.fitHead(r);
       r.from = Object.assign({}, r.box);
       r.to = { x: L.x, y: L.y, w: L.w, h: L.h };
       if (!animate) { r.box = Object.assign({}, r.to); this.placeLane(r); } else { moves.lanes.push(r); this.placeLane(r); }
@@ -589,6 +590,7 @@ export class GraphView {
     r.g = g;
     r.base = g.getAttribute('class');
     r.sig = itemSig(it, this.ctx);
+    this.fitCardName(r);
     return r;
   }
 
@@ -612,6 +614,20 @@ export class GraphView {
     r.g = g;
     r.enterL = false;
     r.base = g.getAttribute('class');
+    this.fitCardName(r);
+  }
+
+  // fitCardName sets the name that a card of a group or of a type shows when the picture is too small for its own: at the largest
+  // size that the screen can read (13 px) that lets eight characters stand in the card, and shorter than that not at all
+  fitCardName(r) {
+    const el = r.g.querySelector && r.g.querySelector('.nmf');
+    if (!el) return;
+    const k = this.view.k, W = r.it.w;
+    const px = Math.min(13, (W * k - 8) / (MONO * 8));
+    if (px < 6.5) { el.textContent = ''; return; }
+    const fs = px / k;
+    el.style.fontSize = fs.toFixed(1) + 'px';
+    el.textContent = trunc(el.getAttribute('data-name'), Math.floor((W - 12) / (fs * MONO)));
   }
 
   // buildOutput draws an output as a card like the others: the bar, the tile with the glyph of a
@@ -815,6 +831,8 @@ export class GraphView {
     const tt = s('text', { class: 'nm', x: 38, y: 27 }, trunc(title, chars(troom, size)));
     if (size !== 16) tt.style.fontSize = size + 'px';
     inn.append(tt);
+    // far out, where the name above is too small to read, this one takes its place: as large as the card allows (fitCardName)
+    inn.append(s('text', { class: 'nmf', 'data-name': title, x: W / 2, y: H / 2 }));
     inn.append(planBadges(agg, W - 14, 14, true, bare));
     // the subtitle gives what fits, longest first
     const tplm = isNs && it.ns.template;
@@ -905,17 +923,18 @@ export class GraphView {
     const hs = s('g', { class: 'hs' });
     const tg = glyph('tpl', 0, 0, 16, 'mk-tpl');
     const tt = s('title', null, '');
+    const capl = s('text', { class: 'bandcap', x: 0, y: 11 });
     const ng = glyph('note', 0, 0, 16, 'mk-note');
     const nt = s('title', null, '');
     ng.append(nt);
     ng.setAttribute('style', 'display:none');
     tg.append(tt);
     tg.setAttribute('style', 'display:none');
-    hs.append(glyph('chevD', 0, 0, 16, 'chv'), lbl, tg, ng, cnt, s('g', { class: 'lpb' }));
+    hs.append(glyph('chevD', 0, 0, 16, 'chv'), lbl, capl, tg, ng, cnt, s('g', { class: 'lpb' }));
     head.append(hs);
     hg.append(hit, head);
     this.headLayer.append(hg);
-    const r = { g, hg, rect, hit, head, hs, lbl, cnt, tg, tt, ng, nt, box: null, leaving: false };
+    const r = { g, hg, rect, hit, head, hs, lbl, capl, cnt, tg, tt, ng, nt, box: null, leaving: false };
     this.updateLane(r, L, ns);
     return r;
   }
@@ -941,6 +960,9 @@ export class GraphView {
     r.ng.style.display = nmark ? '' : 'none';
     r.ng.setAttribute('transform', `translate(${20 + w + 6 + tmark} -1) scale(${14 / 16})`);
     r.nt.textContent = nmark ? ns.about.summary : '';
+    // its first sentence is the caption of the group, under the title, as far as it fits (fitHeads)
+    r.caption = ns && ns.about ? ns.about.summary : '';
+    r.lw = L.w;
     r.cnt.setAttribute('x', 20 + w + 6 + tmark + nmark);
     const cw = agg ? count.length * 7.4 + 6 + tmark + nmark : 0;
     let x = 20 + w + 6 + cw + 10;
@@ -960,6 +982,22 @@ export class GraphView {
     const textW = decl || (agg && agg.plan) ? x : 20 + w + 6 + cw + 6;
     r.hg.style.setProperty('--cap', Math.max(1, (L.w - 28) / textW).toFixed(2));
     r.label = label;
+    r.capX = (decl || (agg && agg.plan) ? x : 20 + w + 6 + cw) + 10;
+    r.capl.setAttribute('x', r.capX);
+    this.fitHead(r);
+  }
+
+  // fitHead sets the caption of a lane on the line of its title, after what the title carries, as far as it fits the width of
+  // the lane at the scale the title has now (the title is drawn larger when the picture is small, and the caption with it)
+  fitHead(r) {
+    if (!r.caption) { r.capl.textContent = ''; return; }
+    const top = !r.hg.classList.contains('deep');
+    const scale = Math.min(parseFloat((top ? this.headLayer.style.getPropertyValue('--lt') : this.headLayer.style.getPropertyValue('--ls')) || '1') || 1, parseFloat(r.hg.style.getPropertyValue('--cap')) || 1);
+    r.capl.textContent = fitLine(r.caption, Math.floor(((r.lw - 28) / scale - r.capX) / (11 * MONO)));
+  }
+
+  fitHeads() {
+    for (const r of this.lanes.values()) this.fitHead(r);
   }
 
   createEdge(e) {
@@ -1253,13 +1291,21 @@ export class GraphView {
     const lab = q(clamp((k - 0.3) / 0.22, 0, 1), 16);
     const sub = q(clamp((k - 0.5) / 0.2, 0, 1), 16);
     const ls = q(clamp(11.5 / (12.5 * k), 1, 9), 20);
+    // the names of the groups at the top level are drawn larger than the rest when the picture is small: they are what a
+    // first view says when the cards are too small to read
+    // (11.5 px on the screen, as the others, and up to 16 as the picture gets small)
+    const lt = q(clamp((11.5 + 4.5 * clamp((0.6 - k) / 0.35, 0, 1)) / (12.5 * k), 1, 14), 20);
     const far = k < 0.3 ? 1 : 0;
-    const key = `${lab}|${sub}|${ls}|${far}`;
+    const key = `${lab}|${sub}|${ls}|${lt}|${far}`;
     if (key === this.lodKey && !force) return;
     this.lodKey = key;
     this.svg.style.setProperty('--lab', String(lab));
     this.svg.style.setProperty('--sub', String(sub));
-    this.laneLayer.style.setProperty('--ls', String(ls));
+    // the lanes and their titles are two layers, and the titles read the scales from their own
+    for (const layer of [this.laneLayer, this.headLayer]) { layer.style.setProperty('--ls', String(ls)); layer.style.setProperty('--lt', String(lt)); }
+    this.lodFar = !!far;
+    this.fitHeads();
+    if (lab < 1) for (const r of this.items.values()) this.fitCardName(r);
     this.svg.classList.toggle('lod-far', !!far);
     this.svg.classList.toggle('lod-low', lab < 1);
   }

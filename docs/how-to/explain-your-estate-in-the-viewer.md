@@ -30,6 +30,8 @@ edge: $aws.#Resource.aws_lb & {
 
 The first sentence is the summary, which a card shows as its caption and the graph shows whole when you hover over the resource. Keep it short: a card has room for about two lines, wrapped at a word and ended with an ellipsis when it is longer, and a first sentence of more than 240 characters is cut at a word before it is sent. The marks of Markdown in the summary (`**bold**`, `code`, a link) are left out of the caption. The inspector shows the whole note under About. A comment on a group, a definition or a template works the same way. The comments of a generated provider package describe its schema and are not notes.
 
+On the graph a resource or a group with a note has the summary under its name, in place of the type or the count, which stay in the hover; when the summary is one line, the type or the count takes the second line. A card with a note is a little taller than one without. The caption shows and hides with the name when you zoom. When the picture is so small that a card cannot hold its own name, a group at the top level keeps a large title, with its summary after it as far as it fits, and a closed group says its name on its card.
+
 A field that a guard declares can take the comment above the guard. When the body of an `if` or a `for` declares exactly one field, a comment above the guard is the note of that field, unless the field has a comment of its own:
 
 ```cue

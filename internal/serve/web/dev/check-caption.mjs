@@ -3,7 +3,7 @@
 //
 //   node check-caption.mjs
 
-import { wrapCaption } from '../assets/caption.js';
+import { wrapCaption, fitLine } from '../assets/caption.js';
 import { captionOf, nodeHeight, cardHeight } from '../assets/model.js';
 import { G } from '../assets/layout.js';
 
@@ -38,5 +38,18 @@ check(nodeHeight({ ...res, note: 'Holds the exports.' }) === G.HN && nodeHeight(
 check(nodeHeight(res) === G.H, 'a resource with no note keeps its height');
 check(nodeHeight({ mode: 'output', type: 'output', note: 'x' }) === G.H && captionOf({ type: 'env', note: 'x' }) === '', 'outputs and variables have no caption');
 check(cardHeight(3, true) === cardHeight(3, false) + G.CAP, 'a group card with a note is taller by one line');
+// one line: whole when it fits, else cut at a word, and nothing when not even a word fits
+eq(fitLine('The services customers use.', 40), 'The services customers use.', 'fitLine whole');
+eq(fitLine('The services customers use.', 20), 'The services…', 'fitLine cut at a word');
+eq(fitLine('The services customers use.', 15), 'The services…', 'fitLine at the end of a word');
+eq(fitLine('The services customers use.', 8), 'The…', 'fitLine keeps the first word');
+eq(fitLine('The services customers use.', 5), '', 'fitLine too narrow for a word and its ellipsis');
+eq(fitLine('Supercalifragilistic words', 12), '', 'fitLine drops a word that does not fit alone');
+eq(fitLine('', 20), '', 'fitLine empty');
+for (let w = 6; w < 40; w++) {
+  const r = fitLine('The roles AI sessions sign in with, and then some more words follow here', w);
+  check(r.length <= w, `fitLine width ${w}: ${r}`);
+  if (r.endsWith('…')) check(!/\s…$/.test(r) && r.length > 1, `fitLine width ${w}: ellipsis follows a word: ${r}`);
+}
 if (failed) process.exit(1);
 console.log('caption: ok');

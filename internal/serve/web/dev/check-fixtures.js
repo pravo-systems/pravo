@@ -6,7 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const goSource = fs.readFileSync(path.join(__dirname, '..', '..', 'api.go'), 'utf8')
+// the types of the answers are in api.go, and the note that the viewer shows (About) is in notes.go
+const goSource = ['api.go', 'notes.go'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8')).join('\n')
   .split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
 
 // parseStruct reads "struct {" ... "}" starting at the opening brace index; returns fields and the end index.

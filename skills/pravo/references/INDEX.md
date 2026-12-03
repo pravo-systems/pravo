@@ -62,7 +62,7 @@ One page for each command and each part of the specification, tables first.
 
 | File | Covers | Size |
 |---|---|---|
-| [reference/viewer-sections.md](reference/viewer-sections.md) | What each section of the viewer shows and how to read it: Inventory, Templates, Plans, Discovery, Policies with the studio, Time lapse, Traces, Secrets, State and Environments, part by part, with the filter columns and the tabs of the inspector. | 73 KB |
+| [reference/viewer-sections.md](reference/viewer-sections.md) | What each section of the viewer shows and how to read it: Inventory, Templates, Plans, Discovery, Policies with the studio, Time lapse, Traces, Secrets, State and Environments, part by part, with the filter columns and the tabs of the inspector. | 74 KB |
 | [reference/viewer-keys-and-links.md](reference/viewer-keys-and-links.md) | The keyboard of the viewer, the command palette, and every parameter of the address that reproduces a view: selection, tabs, open groups, filters, a plan over the graph, a policy, a run. | 13 KB |
 | [reference/viewer-api.md](reference/viewer-api.md) | The read-only JSON endpoints behind the viewer, for a script: the graph, one node, the stored plans, a plan over the graph, the discoveries, the policies, the studio, the recorded runs and the event stream. | 36 KB |
 
@@ -146,7 +146,7 @@ One task each, for a reader who knows the basics.
 | [how-to/record-what-a-run-does.md](how-to/record-what-a-run-does.md) | Keep a trace of every command in the project, read it in the viewer as a timeline, find the slow resource and the call that failed, see the requests a run made over the network, and send the same spans to a collector. | 13 KB |
 | [how-to/ask-questions-about-your-estate.md](how-to/ask-questions-about-your-estate.md) | Turn on the read-only assistant of the viewer with environment variables, point it at Anthropic, OpenRouter or a model on your machine, ask in words, follow the links in an answer, read what was sent to the model and start a new chat. | 9 KB |
 | [how-to/debugging.md](how-to/debugging.md) | Read an evaluation error, ask pravo what it decided with -v, ask why a resource changes, check for drift and follow a run in a trace. | 16 KB |
-| [how-to/explain-your-estate-in-the-viewer.md](how-to/explain-your-estate-in-the-viewer.md) | Write notes next to the code that the viewer shows: doc comments, $about, a README, a glossary, guided tours, policy explanations, plan warnings, approval comments and chapters of the history. | 9 KB |
+| [how-to/explain-your-estate-in-the-viewer.md](how-to/explain-your-estate-in-the-viewer.md) | Write notes next to the code that the viewer shows: doc comments, $about, a README, a glossary, guided tours, policy explanations, plan warnings, approval comments and chapters of the history. | 10 KB |
 
 ### Operate
 
