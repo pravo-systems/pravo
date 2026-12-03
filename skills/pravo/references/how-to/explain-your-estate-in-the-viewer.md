@@ -56,6 +56,8 @@ edge: $aws.#Resource.aws_lb & {
 
 `owner` and `runbook` are shown under the note. `warn` is shown on the resource while a plan changes it, and the plan strip lists the warnings of every resource that the plan changes, so that they are read before the apply. This holds for a plan stored in the state and for a plan file that you opened with `pravo serve --plan plan.pravo`. On the resource the warning stands at the head of both the State tab and the Change tab, which is the tab that opens with a plan. A resource that no plan changes does not show its warning. When a doc comment and `$about` are both there, the comment is the text and the fields of `$about` add to it. A `summary` in `$about` is the caption and only the caption: the About panel shows the comment, and the summary is not repeated in it. A `$about` that is a string is the note itself, and it takes the place of the comment.
 
+`$about` is a regular field of its struct. A `for` over a group sees it as a key, so do not put `$about` on a struct that something iterates: write a doc comment on the group instead (section 1), or skip the key in the loop with `if k !~ "^\\$"`. [Meta fields](../reference/spec-meta-fields.md#about) shows both.
+
 A generated package that was made before this field existed does not know `$about`. Run `pravo init` again to regenerate it.
 
 ## 3. Put a README on the front page

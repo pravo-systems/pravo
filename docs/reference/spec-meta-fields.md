@@ -114,6 +114,30 @@ vault: $local.#Resource.local_file & {
 }
 ```
 
+`$about` is a regular field of its struct, as `$lifecycle` and `$labels` are. A `for` that iterates a struct sees it as a key, so a group that something iterates cannot carry it:
+
+```cue
+zones: {
+	$about: {summary: "Our zones."} // the loop below makes a "$about" element of this
+	console: {...}
+	apps:    {...}
+}
+caa: {for k, v in zones {"\(k)": v.ttl}}
+```
+
+Put a doc comment on the group instead, since a comment is not a field and no loop sees it, or make the loop skip the keys that start with `$`:
+
+```cue
+// Our zones. Each one gets a CAA record.
+zones: {
+	console: {...}
+	apps:    {...}
+}
+caa: {for k, v in zones if k !~ "^\\$" {"\(k)": v.ttl}}
+```
+
+The comment keeps the summary, and the `owner`, `runbook` and `warn` fields of `$about` need the filter: a doc comment is text alone.
+
 ## Lifecycle
 
 | Field | Default | Effect |
