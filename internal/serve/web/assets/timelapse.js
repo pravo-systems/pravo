@@ -14,13 +14,10 @@ import { build, activity, neighbours, HERE, GONE, CLASS, WORD, ORDER } from './l
 
 export const FOOTER = 'This page replays the runs that the state recorded. It runs nothing and writes nothing.';
 
-const LISTED = 40; // changes of a run listed before the button that shows the rest
+const CELL = [6, 18]; // the smallest and the largest square, in pixels: the page takes the largest at which the whole estate is in view
 const PLAY_MS = [150, 900]; // the time of a step while it plays: the whole film takes about fourteen seconds, within these bounds
-const BAR_MAX = 38; // the tallest bar of the timeline, in pixels
+const BAR_MAX = 34; // the tallest bar of the timeline, in pixels
 const TICK_COLOUR = { add: 'green', change: 'amber', replace: 'amber', remove: 'red', move: 'blue' }; // the colour of a mark under the timeline, as the caption names it
-
-// sizeFor is the class of a cell by how many there are: the glyph of an action shows at the full size only.
-const sizeFor = (n) => (n <= 400 ? '' : n <= 1500 ? ' tiny' : ' tiny micro');
 
 const who = (s) => s.actor || s.user || '';
 const shortRev = (rev) => (rev && rev.length > 7 ? rev.slice(0, 7) + (rev.endsWith('-dirty') ? '-dirty' : '') : rev || '');
@@ -39,12 +36,12 @@ export class TimeLapseView {
     this.playing = false;
     this.timer = 0;
     this.seq = 0;
-    this.all = false; // every change of the run is listed
     this.sel = ''; // the resource that is picked: the panel shows it as the shown run left it
     this.tab = 'state'; // the tab of the panel: state or history
     this.rel = { deps: new Set(), used: new Set() };
     this.wantRun = ''; // a run to show when the runs are read
     this.els = {};
+    this.watch = null; // the observer that fits the squares to the room
   }
 
   // ---- the address ----
@@ -145,6 +142,25 @@ export class TimeLapseView {
     this.stop();
   }
 
+  // fit takes the largest square at which the whole drawing is in the room it has, so that the page needs no scrolling: the squares
+  // are one size for every resource and the groups wrap, so a run of the same estate always has the same picture.
+  fit() {
+    const st = this.els.stage;
+    if (!st || !st.clientHeight) return;
+    const ok = (px) => {
+      st.style.setProperty('--cs', px + 'px');
+      st.style.setProperty('--gap', Math.max(1, Math.round(px / 5)) + 'px');
+      return st.scrollHeight <= st.clientHeight + 1 && st.scrollWidth <= st.clientWidth + 1;
+    };
+    let lo = CELL[0], hi = CELL[1];
+    if (ok(hi)) return;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (ok(mid)) lo = mid; else hi = mid - 1;
+    }
+    ok(lo);
+  }
+
   // changed is the page being told that the project changed: the runs are read again when the section is next shown, or now.
   changed() {
     if (this.active) this.reload();
@@ -181,18 +197,22 @@ export class TimeLapseView {
 
   render() {
     this.stop();
+    if (this.watch) { this.watch.disconnect(); this.watch = null; }
     clear(this.root);
     this.els = {};
-    const head = h('header', { class: 'tl-head' },
-      h('h2', { class: 'tl-title', id: 'tl-h' }, 'Time lapse'),
-      h('p', { class: 'tl-lede' }, 'The estate as the runs left it, one run after another. Every resource keeps its place, so that only what a run did moves. Pick a resource to see it as the run left it, and every run that changed it.'));
     let body;
     if (this.error) body = h('p', { class: 'tl-empty' }, this.error);
     else if (!this.doc) body = busy('Reading the runs…');
     else if (!this.model.steps.length) body = h('p', { class: 'tl-empty' }, 'No run has written a resource yet. The film is made from the runs that the state records, and the first apply starts it.');
     else body = this.film();
-    this.root.append(h('div', { class: 'tl-root' }, head, body, h('p', { class: 'tl-foot' }, FOOTER)));
-    if (this.model && this.model.steps.length && !this.error) this.show(false);
+    this.root.append(h('div', { class: 'tl-root', title: FOOTER }, body));
+    if (this.model && this.model.steps.length && !this.error) {
+      this.show(false);
+      let pending = 0;
+      this.watch = new ResizeObserver(() => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => this.fit()); });
+      this.watch.observe(this.els.stage);
+      this.fit();
+    }
   }
 
   film() {
@@ -201,17 +221,16 @@ export class TimeLapseView {
     e.readout = h('section', { class: 'tl-readout', 'aria-live': 'polite', 'aria-label': 'The run that is shown' });
     e.stage = h('section', { class: 'tl-stage', 'aria-label': `The estate: ${plural(m.cells.length, 'resource')} in ${plural(m.groups.length, 'group')}` });
     e.cells = new Array(m.cells.length);
-    const size = sizeFor(m.cells.length);
     for (const g of m.groups) {
-      const cols = clamp(Math.ceil(Math.sqrt(g.cells.length * 2.2)), 2, 24);
-      const grid = h('div', { class: 'tl-cells', style: `grid-template-columns: repeat(${Math.min(cols, g.cells.length)}, max-content)` });
+      const cols = clamp(g.cells.length, 2, 10); // a group of ten squares or fewer keeps them in one row, a larger one wraps at ten
+      const grid = h('div', { class: 'tl-cells' });
       for (const c of g.cells) {
-        const el = h('span', { class: 'sq tl-c' + size, 'data-tip': c.addr });
+        const el = h('span', { class: 'sq tiny tl-c', 'data-tip': c.addr });
         el.addEventListener('click', () => this.pick(c.addr));
         e.cells[c.i] = el;
         grid.append(el);
       }
-      e.stage.append(h('div', { class: 'tl-g' }, h('p', { class: 'tl-gn', title: g.ns || 'the root' }, g.ns || 'root', h('span', { class: 'tl-gc' }, String(g.cells.length))), grid));
+      e.stage.append(h('div', { class: 'tl-g', style: `--cols: ${Math.min(cols, g.cells.length)}` }, h('p', { class: 'tl-gn', title: g.ns || 'the root' }, g.ns || 'root', h('span', { class: 'tl-gc' }, String(g.cells.length))), grid));
     }
     e.legend = h('ul', { class: 'tl-key', 'aria-label': 'Key' },
       ORDER.map((a) => h('li', null, h('span', { class: 'sq ' + CLASS[a], 'aria-hidden': 'true' }), WORD[a])),
@@ -223,7 +242,7 @@ export class TimeLapseView {
     e.next = h('button', { type: 'button', class: 'btn tl-btn', 'aria-label': 'Next run', on: { click: () => { this.stop(); this.go(this.step + 1); } } }, icon('arrow'));
     const act = activity(m);
     const top = Math.max(1, ...act);
-    e.bars = act.map((n, i) => h('i', { class: 'tl-bar', style: `height: ${Math.round(3 + (BAR_MAX - 3) * Math.sqrt(n / top))}px`, 'aria-hidden': 'true', title: `Run ${i + 1}: ${plural(n, 'resource')} written`, data: { i: String(i + 1) } }));
+    e.bars = act.map((n, i) => h('i', { class: 'tl-bar', style: `height: ${Math.round(3 + (BAR_MAX - 3) * Math.sqrt(n / top))}px`, 'aria-hidden': 'true', title: `Run ${i + 1} · ${stamp(m.steps[i].time)} · ${plural(n, 'resource')} written`, data: { i: String(i + 1) } }));
     e.ticks = m.steps.map(() => h('i', { class: 'tl-tick', 'aria-hidden': 'true' }));
     e.tickrow = h('div', { class: 'tl-ticks', 'aria-hidden': 'true' }, e.ticks);
     e.tickcap = h('p', { class: 'tl-tickcap', hidden: true });
@@ -231,25 +250,16 @@ export class TimeLapseView {
     e.strip.addEventListener('pointerdown', (ev) => this.scrub(ev));
     e.strip.addEventListener('keydown', (ev) => this.key(ev));
     const first = m.steps[0], last = m.steps[m.steps.length - 1];
-    e.changes = h('section', { class: 'tl-sec', 'aria-labelledby': 'tl-h-ch' });
-    e.runs = h('section', { class: 'tl-sec', 'aria-labelledby': 'tl-h-runs' });
-    const older = this.doc.older ? h('p', { class: 'tl-memo' }, `${plural(this.doc.older, 'older run')} are left out. What they made is shown as there from the start.`) : null;
+    e.changes = h('section', { class: 'tl-aside', 'aria-labelledby': 'tl-h-ch' });
+    const older = this.doc.older ? h('span', { title: `${plural(this.doc.older, 'older run')} are left out. What they made is shown as there from the start.` }, `+${fmt(this.doc.older)} older`) : null;
     return h('div', { class: 'tl-film' },
       e.readout,
-      e.stage,
-      e.legend,
-      e.rel,
+      h('div', { class: 'tl-main' }, e.stage, e.changes),
+      h('div', { class: 'tl-keyrow' }, e.legend, e.rel, h('p', { class: 'tl-hint' }, 'Pick a square to see it as the run left it.')),
       h('div', { class: 'tl-deck' },
-        h('div', { class: 'tl-deck-h' },
-          h('span', { class: 'tl-deck-t' }, 'Runs'),
-          h('span', { class: 'tl-deck-d' }, `${stamp(first.time)} to ${stamp(last.time)}`)),
-        h('div', { class: 'tl-deck-b' }, e.strip, e.tickrow),
-        h('div', { class: 'tl-deck-f' },
-          h('div', { class: 'tl-btns' }, e.back, e.play, e.next),
-          h('div', { class: 'tl-deck-k' }, h('p', null, 'One bar for each run, as tall as the resources it wrote. Green bars have happened, the bright one is on screen. Click or drag to pick a run.'), e.tickcap))),
-      older,
-      e.changes,
-      e.runs);
+        h('div', { class: 'tl-btns' }, e.back, e.play, e.next),
+        h('div', { class: 'tl-track' }, e.strip, e.tickrow,
+          h('div', { class: 'tl-axis' }, h('span', null, stamp(first.time)), e.tickcap, older, h('span', null, stamp(last.time))))));
   }
 
   // ---- the step ----
@@ -259,7 +269,6 @@ export class TimeLapseView {
     const n = this.model.steps.length;
     const was = this.step;
     this.step = clamp(i, 0, n);
-    if (this.step !== was) this.all = false;
     this.show(say);
   }
 
@@ -272,7 +281,7 @@ export class TimeLapseView {
     for (const c of m.cells) {
       const mark = f.marks.get(c.i);
       const v = f.state[c.i];
-      const cls = 'sq tl-c' + sizeFor(m.cells.length) + (mark ? ' ' + CLASS[mark] + ' fresh' : v === HERE ? ' tl-on' : v === GONE ? ' tl-gone' : ' tl-off')
+      const cls = 'sq tiny tl-c' + (mark ? ' ' + CLASS[mark] + ' fresh' : v === HERE ? ' tl-on' : v === GONE ? ' tl-gone' : ' tl-off')
         + (c.addr === this.sel ? ' sel' : this.rel.deps.has(c.addr) ? ' rel-dep' : this.rel.used.has(c.addr) ? ' rel-use' : '');
       if (e.cells[c.i].className !== cls) e.cells[c.i].className = cls;
     }
@@ -280,17 +289,16 @@ export class TimeLapseView {
     // the readout
     const parts = ORDER.filter((a) => f.counts.by[a]).map((a) => h('span', { class: 'tl-ct' }, h('span', { class: 'sq ' + CLASS[a], 'aria-hidden': 'true' }), `${fmt(f.counts.by[a])} ${WORD[a]}`));
     clear(e.readout);
+    const sig = step && step.signature ? signatureMark(step.signature, step.signer) : null;
     e.readout.append(
       h('div', { class: 'tl-r' },
         h('p', { class: 'tl-k' }, step ? `Run ${i} of ${m.steps.length}` : 'Before the first run'),
-        step ? h('p', { class: 'tl-when' }, stamp(step.time)) : h('p', { class: 'tl-when dim' }, 'what the runs did not make')),
+        step ? h('p', { class: 'tl-when' }, stamp(step.time)) : h('p', { class: 'tl-when dim' }, 'before any run')),
       h('div', { class: 'tl-r tl-what' },
-        step ? h('p', { class: 'tl-line' }, h('span', { class: 'tl-kind' }, step.kind), step.status !== 'applied' && step.status !== 'done' ? h('span', { class: 'tl-st' }, step.status) : null, who(step) ? h('span', null, ' by ', h('b', null, who(step))) : null,
-          step.git_revision ? h('span', { class: 'dim' }, ' · ' + shortRev(step.git_revision)) : null) : h('p', { class: 'tl-line dim' }, 'The resources that no run made.'),
-        step && step.chapter ? h('p', { class: 'tl-chap' }, h('span', { class: 'b chap', 'data-tip': 'The chapter of the history that this run belongs to' }, step.chapter)) : null,
-        step && step.reason ? h('p', { class: 'tl-reason' }, linkify(step.reason, {})) : null,
-        step ? h('p', { class: 'tl-cmd' }, h('code', null, step.command || '')) : null,
-        h('p', { class: 'tl-cts' }, parts.length ? parts : h('span', { class: 'dim' }, 'no change'))),
+        step ? h('p', { class: 'tl-line', title: step.command || '' }, h('span', { class: 'tl-kind' }, step.kind), step.status !== 'applied' && step.status !== 'done' ? h('span', { class: 'tl-st' }, step.status) : null, who(step) ? h('span', null, ' by ', h('b', null, who(step))) : null,
+          step.git_revision ? h('span', { class: 'dim' }, ' · ' + shortRev(step.git_revision)) : null, sig ? h('span', { class: 'tl-sig' }, sig) : null) : h('p', { class: 'tl-line dim' }, 'The resources that no run made.'),
+        step && (step.chapter || step.reason) ? h('p', { class: 'tl-reason', title: step.reason || '' }, step.chapter ? h('span', { class: 'b chap', 'data-tip': 'The chapter of the history that this run belongs to' }, step.chapter) : null, step.chapter && step.reason ? ' ' : null, step.reason ? linkify(step.reason, {}) : null) : null),
+      h('div', { class: 'tl-r tl-cts' }, parts.length ? parts : h('span', { class: 'dim' }, step ? 'no change' : '')),
       h('div', { class: 'tl-r tl-num' }, h('p', { class: 'tl-k' }, 'Resources'), h('p', { class: 'tl-n' }, fmt(f.counts.here))));
     // the timeline
     e.bars.forEach((b, k) => { b.classList.toggle('past', k + 1 <= i); b.classList.toggle('cur', k + 1 === i); });
@@ -302,7 +310,6 @@ export class TimeLapseView {
     this.drawRel();
     this.drawPlay();
     this.drawChanges();
-    this.drawRuns();
     if (!this.playing && this.cb.onPick) this.cb.onPick();
     if (route && this.cb.onRoute) this.cb.onRoute();
   }
@@ -336,7 +343,8 @@ export class TimeLapseView {
       h('li', null, h('span', { class: 'sq tl-c sel', 'aria-hidden': 'true' }), 'picked'),
       deps ? h('li', null, h('span', { class: 'sq tl-c rel-dep', 'aria-hidden': 'true' }), `it depends on ${deps}`) : null,
       used ? h('li', null, h('span', { class: 'sq tl-c rel-use', 'aria-hidden': 'true' }), `${used} depend${used === 1 ? 's' : ''} on it`) : null,
-      !deps && !used ? h('li', { class: 'dim' }, 'The state records no connection for it.') : h('li', { class: 'dim' }, 'Connections are as the state records them now.')].filter(Boolean));
+      !deps && !used ? h('li', { class: 'dim' }, 'The state records no connection for it.') : null].filter(Boolean));
+    e.rel.title = 'Connections are as the state records them now, not as they were in an earlier run.';
   }
 
   drawPlay() {
@@ -351,45 +359,16 @@ export class TimeLapseView {
   drawChanges() {
     const m = this.model, e = this.els;
     clear(e.changes);
-    if (this.step === 0) return;
+    if (this.step === 0) { e.changes.append(h('h3', { class: 'tl-aside-h', id: 'tl-h-ch' }, 'Before the first run'), h('p', { class: 'tl-none' }, 'Step to a run to see what it did.')); return; }
     const step = m.steps[this.step - 1];
     const list = step.changes.slice().sort((a, b) => ORDER.indexOf(a.action) - ORDER.indexOf(b.action));
-    const shown = this.all ? list : list.slice(0, LISTED);
-    e.changes.append(h('h3', { class: 'h', id: 'tl-h-ch' }, `What run ${this.step} did`),
-      h('ul', { class: 'tl-list' }, shown.map((c) => h('li', null,
+    e.changes.append(...[h('h3', { class: 'tl-aside-h', id: 'tl-h-ch' }, `What run ${this.step} did`, h('span', null, fmt(list.length + (step.more || 0)))),
+      list.length ? h('ul', { class: 'tl-list' }, list.map((c) => h('li', null,
         h('span', { class: 'sq ' + CLASS[c.action], 'aria-hidden': 'true' }),
-        h('span', { class: 'tl-w' }, WORD[c.action]),
-        h('button', { type: 'button', class: 'tl-addr' + (c.addr === this.sel ? ' sel' : ''), title: 'Pick it: see it as this run left it', on: { click: () => this.pick(c.addr) } }, c.addr)))),
-      ...[
-        list.length > shown.length ? h('button', { type: 'button', class: 'btn tl-more', on: { click: () => { this.all = true; this.drawChanges(); } } }, `Show the other ${fmt(list.length - shown.length)}`) : null,
-        step.more ? h('p', { class: 'tl-memo' }, `${plural(step.more, 'more change')} of this run are not listed.`) : null,
-      ].filter(Boolean));
-  }
-
-  drawRuns() {
-    const m = this.model, e = this.els;
-    const rows = m.steps.map((s, k) => {
-      const i = k + 1;
-      const c = m.frames[i].counts;
-      const sig = s.signature ? signatureMark(s.signature, s.signer) : null;
-      const mine = this.sel && (m.touches.get(this.sel) || []).find((t) => t.step === i);
-      const tr = h('tr', { class: (i === this.step ? 'cur' : '') + (mine ? ' mine' : ''), 'aria-current': i === this.step ? 'step' : null },
-        h('td', { class: 'n' }, String(i)),
-        h('td', null, h('button', { type: 'button', class: 'tl-pick', on: { click: () => { this.stop(); this.go(i); } } }, stamp(s.time))),
-        h('td', null, h('span', { class: 'tl-kind' }, s.kind), who(s) ? ' ' + who(s) : ''),
-        h('td', null, h('div', { class: 'tl-ch' }, ORDER.filter((a) => c.by[a]).map((a) => h('span', { class: 'tl-ct' }, h('span', { class: 'sq tiny ' + CLASS[a], 'aria-hidden': 'true' }), String(c.by[a]))))),
-        h('td', { class: 'n' }, fmt(c.here)),
-        this.sel ? h('td', null, mine ? h('span', { class: 'tl-ct' }, h('span', { class: 'sq tiny ' + CLASS[mine.action], 'aria-hidden': 'true' }), WORD[mine.action]) : null) : null,
-        h('td', null, sig));
-      return tr;
-    });
-    clear(e.runs);
-    e.runs.append(h('h3', { class: 'h', id: 'tl-h-runs' }, 'The runs'),
-      h('div', { class: 'tl-scroll' }, h('table', { class: 'tl-table' },
-        h('thead', null, h('tr', null, h('th', { class: 'n' }, '#'), h('th', null, 'When'), h('th', null, 'Run'), h('th', null, 'Changes'), h('th', { class: 'n' }, 'Resources after'), this.sel ? h('th', null, 'The picked one') : null, h('th', null, 'Signature'))),
-        h('tbody', null, rows))));
-    const cur = e.runs.querySelector('tr.cur');
-    if (cur && this.playing) cur.scrollIntoView({ block: 'nearest' });
+        h('button', { type: 'button', class: 'tl-addr' + (c.addr === this.sel ? ' sel' : ''), title: `${WORD[c.action]}: pick it to see it as this run left it`, 'aria-label': `${WORD[c.action]} ${c.addr}`, on: { click: () => this.pick(c.addr) } }, c.addr)))) : h('p', { class: 'tl-none' }, 'It wrote no resource.'),
+      step.more ? h('p', { class: 'tl-memo' }, `${plural(step.more, 'more change')} of this run are not listed.`) : null].filter(Boolean));
+    const cur = e.changes.querySelector('.tl-addr.sel');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
 
   // ---- playing ----
