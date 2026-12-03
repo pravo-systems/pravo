@@ -99,7 +99,7 @@ vault: $local.#Resource.local_file & {
 
 ## About
 
-`$about` is a note for the person who reads the estate in `pravo serve`. A string is the note. A struct has `summary`, `owner`, `runbook` and `warn`, all strings. The viewer shows `warn` on the node while a plan changes it. A comment above the declaration is a note too; see [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md). No provider receives it and no plan changes by it. A package generated before `$about` existed needs `pravo init` to learn it.
+`$about` is a note for the person who reads the estate in `pravo serve`. A string is the note. A struct has `summary`, `owner`, `runbook` and `warn`, all strings. The viewer shows `warn` on the node while a plan changes it. A comment above the declaration is a note too: when both are there the comment is the text, the other fields add to it, and a `summary` is the caption and only the caption; a string `$about` replaces the comment. See [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md). No provider receives it and no plan changes by it. A package generated before `$about` existed needs `pravo init` to learn it.
 
 ```cue
 vault: $local.#Resource.local_file & {

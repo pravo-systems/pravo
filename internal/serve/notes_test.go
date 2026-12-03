@@ -238,3 +238,80 @@ func TestNoteSummaryIsCutAtAWord(t *testing.T) {
 		t.Errorf("marks = %q", got)
 	}
 }
+
+// noteProject serves a specification made of a fake provider and body, whose state holds one record for each address.
+func noteProject(t *testing.T, body string, addrs ...string) *project {
+	t.Helper()
+	dir := t.TempDir()
+	writeSpec(t, dir, notesCUE[:strings.Index(notesCUE, "// The services")]+body)
+	st, err := state.Open(filepath.Join(dir, "pravo.state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	tx := st.Begin("apply", "pravo apply")
+	for _, a := range addrs {
+		r := record(a, "fake_db", `{"name":"`+a+`"}`)
+		if err := st.Set(r, tx.ID()); err != nil {
+			t.Fatal(err)
+		}
+		tx.Record(a, "create", 0, r.Revision)
+	}
+	if err := tx.Finish("applied", "created", true); err != nil {
+		t.Fatal(err)
+	}
+	return start(t, dir, st, Options{})
+}
+
+func TestAboutSummaryIsTheCaptionAndNotTheText(t *testing.T) {
+	p := noteProject(t, `
+// Takes card payments.
+//
+// Every order passes through it. Change it with payments.
+billing: $fake.#Resource.fake_db & {
+	name: "billing"
+	$about: {summary: "Card payments.", owner: "payments"}
+}
+
+// Only a comment.
+orders: $fake.#Resource.fake_db & {name: "orders"}
+
+ledger: $fake.#Resource.fake_db & {
+	name: "ledger"
+	$about: {summary: "The ledger. It has two sentences.", owner: "finance"}
+}
+
+whole: $fake.#Resource.fake_db & {
+	name: "whole"
+	$about: "The note itself."
+}
+`, "billing", "orders", "ledger", "whole")
+	notes := map[string]string{}
+	for _, n := range p.graph().Nodes {
+		notes[n.Addr] = n.Note
+	}
+	if notes["billing"] != "Card payments." {
+		t.Errorf("the summary of $about is the caption: %q", notes["billing"])
+	}
+	if notes["orders"] != "Only a comment." {
+		t.Errorf("a comment alone gives its first sentence: %q", notes["orders"])
+	}
+	d := p.detail("billing")
+	if d.About == nil || !strings.Contains(d.About.Text, "Every order passes through it.") || !strings.Contains(d.About.Text, "Takes card payments.") {
+		t.Fatalf("the doc comment is the text of the note: %+v", d.About)
+	}
+	if strings.Contains(d.About.Text, "Card payments.") {
+		t.Errorf("the summary is the caption and not part of the text: %q", d.About.Text)
+	}
+	if d.About.Summary != "Card payments." || d.About.Owner != "payments" {
+		t.Errorf("billing about = %+v", d.About)
+	}
+	// with no comment the summary is the whole note, as before
+	if d := p.detail("ledger"); d.About == nil || d.About.Text != "The ledger. It has two sentences." || d.About.Summary != "The ledger." || d.About.Owner != "finance" {
+		t.Errorf("ledger about = %+v", d.About)
+	}
+	// a string $about is the note itself
+	if d := p.detail("whole"); d.About == nil || d.About.Text != "The note itself." {
+		t.Errorf("whole about = %+v", d.About)
+	}
+}

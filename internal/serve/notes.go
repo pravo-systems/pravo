@@ -26,6 +26,9 @@ type About struct {
 	Runbook string `json:"runbook,omitempty"`
 	// Warn is shown while a plan changes the node, and in the summary of a plan that changes it.
 	Warn string `json:"warn,omitempty"`
+
+	// whole says that the note is all that $about holds, a string, which a doc comment does not add to.
+	whole bool
 }
 
 // readmeNames are the file names that the viewer takes for the README of the project, in order.
@@ -120,7 +123,11 @@ func (ss *specState) aboutField(v cue.Value) *About {
 		return nil
 	}
 	if s, err := f.String(); err == nil {
-		return newAbout(s)
+		a := newAbout(s)
+		if a != nil {
+			a.whole = true
+		}
+		return a
 	}
 	str := func(name string) string {
 		x := f.LookupPath(cue.MakePath(cue.Str(name)))
@@ -149,20 +156,23 @@ func clipLine(s string) string {
 	return s
 }
 
-// noteOf is the note of the declaration at v: $about when the author wrote one, joined with the doc comment. When
-// both exist the doc comment is the text and the fields of $about add to it; a summary in $about wins as the caption.
+// noteOf is the note of the declaration at v: the doc comment and $about together. When both exist the doc comment is the
+// text, the fields of $about (owner, runbook, warn) add to it, and a summary in $about is the caption and only the caption.
+// A $about that is a string is the note itself and takes the place of the comment.
 func (ss *specState) noteOf(v cue.Value) *About {
 	doc, field := ss.docNote(v), ss.aboutField(v)
 	switch {
 	case field == nil:
 		return doc
-	case doc == nil:
+	case doc == nil || field.whole:
 		return field
 	}
-	if field.Text == "" {
-		field.Text, field.Summary = doc.Text, doc.Summary
+	out := *field
+	out.Text = doc.Text
+	if field.Summary == "" {
+		out.Summary = doc.Summary
 	}
-	return field
+	return &out
 }
 
 // noteAt is noteOf for the value at a path of the specification; the caller holds no lock on the evaluation.

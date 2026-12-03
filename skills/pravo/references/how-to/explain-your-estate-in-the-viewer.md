@@ -41,7 +41,7 @@ edge: $aws.#Resource.aws_lb & {
 }
 ```
 
-`owner` and `runbook` are shown under the note. `warn` is shown on the resource while a plan changes it, and the plan strip lists the warnings of every resource that the plan changes, so that they are read before the apply. A resource that no plan changes does not show its warning. When a doc comment and `$about` are both there, the comment is the text and the fields of `$about` add to it. A `summary` in `$about` is the caption.
+`owner` and `runbook` are shown under the note. `warn` is shown on the resource while a plan changes it, and the plan strip lists the warnings of every resource that the plan changes, so that they are read before the apply. A resource that no plan changes does not show its warning. When a doc comment and `$about` are both there, the comment is the text and the fields of `$about` add to it. A `summary` in `$about` is the caption and only the caption: the About panel shows the comment, and the summary is not repeated in it. A `$about` that is a string is the note itself, and it takes the place of the comment.
 
 A generated package that was made before this field existed does not know `$about`. Run `pravo init` again to regenerate it.
 
