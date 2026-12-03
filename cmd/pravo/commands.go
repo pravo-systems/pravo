@@ -766,12 +766,7 @@ func runApply(rt *runContext, cmd *cobra.Command, refresh string, full, autoAppr
 		}
 	}
 	if !autoApprove {
-		question := "Do you want to perform these actions?"
-		if destroy {
-			// the count again, in the words of the plan's own summary
-			_, _, n, _ := plan.Counts()
-			question = "Destroy " + plural(n, "resource", "resources") + "?"
-		}
+		question := applyQuestion(plan, destroy)
 		if ok, noInput := confirmApply(rt, question); !ok {
 			if noInput {
 				return errors.New("apply cancelled: not a terminal, so there was no one to ask. Use --auto-approve, or apply a saved plan file")
@@ -808,6 +803,16 @@ func runApply(rt *runContext, cmd *cobra.Command, refresh string, full, autoAppr
 			}
 		}
 	}
+}
+
+// applyQuestion is what an apply asks before it changes anything. A destroy repeats the count
+// of the plan, in the words of its summary.
+func applyQuestion(plan *engine.Plan, destroy bool) string {
+	if !destroy {
+		return "Do you want to perform these actions?"
+	}
+	_, _, n, _ := plan.Counts()
+	return "Destroy " + plural(n, "resource", "resources") + "?"
 }
 
 // confirmApply asks the question and reports whether the answer was yes. noInput says

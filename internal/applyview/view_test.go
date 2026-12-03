@@ -269,18 +269,23 @@ func TestDiscoverBlockShowsTheListingsAndLeavesNothing(t *testing.T) {
 	now := time.Unix(0, 0)
 	v.now = func() time.Time { return now }
 	v.Handle(engine.Event{Kind: "discover", Phase: "start", Total: 2})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "discover", Addr: "vms", Phase: "start"})
+	now = now.Add(100 * time.Millisecond)
 	now = now.Add(time.Second)
 	v.Handle(engine.Event{Kind: "discover", Addr: "buckets", Phase: "start"})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "discover", Addr: "vms", Phase: "done", Total: 7})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "discover", Phase: "end"})
+	now = now.Add(100 * time.Millisecond)
 	out := buf.String()
 	for _, want := range []string{"listing", "buckets", "1/2", "7 found"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}
 	}
-	if !strings.HasSuffix(out, "\x1b[J") {
+	if !strings.HasSuffix(out, "\x1b[J"+syncOff) {
 		t.Errorf("the block is not taken off the screen when the discoveries end: %q", out)
 	}
 }
@@ -291,13 +296,20 @@ func TestInitKeepsALineForEachProviderThatIsReady(t *testing.T) {
 	now := time.Unix(0, 0)
 	v.now = func() time.Time { return now }
 	v.Handle(engine.Event{Kind: "init", Phase: "start", Total: 2})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "start", Message: "checking"})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "stage", Message: "fetching"})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "progress", Bytes: 50, Size: 100})
+	now = now.Add(100 * time.Millisecond)
 	now = now.Add(time.Second)
 	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "stage", Message: "generating"})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "done", Message: "hashicorp/aws v5.0.0 · 1 resource type"})
+	now = now.Add(100 * time.Millisecond)
 	v.Handle(engine.Event{Kind: "init", Addr: "kube", Phase: "start", Message: "checking"})
+	now = now.Add(100 * time.Millisecond)
 	v.Close()
 	out := buf.String()
 	for _, want := range []string{"fetching", "50%", "generating", "✓", "ready", "hashicorp/aws v5.0.0", "stopped", "1/2"} {
