@@ -1360,6 +1360,10 @@ func validateCmd(rt *runContext) *cobra.Command {
 				rt.out.Println()
 				rt.out.Println(h)
 			}
+			if h := captionHint(s.root); h != "" {
+				rt.out.Println()
+				rt.out.Println(h)
+			}
 			return nil
 		},
 	}

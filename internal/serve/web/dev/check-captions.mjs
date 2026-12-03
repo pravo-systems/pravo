@@ -56,6 +56,27 @@ try {
   const near = await b.eval(`(() => [...document.querySelectorAll('.ns-item .nmf')].every((f) => getComputedStyle(f).display === 'none' || getComputedStyle(f).opacity < 0.05))()`);
   check(near, 'the far name is gone when the name of the card can be read');
 
+  // ---- one name per card at every zoom: the large name takes the place of the name, the type and the caption ----
+  // The switch is at lab < 0.5 (k < about 0.41); the sweep runs across it.
+  for (const z of [0.2, 0.28, 0.35, 0.4, 0.41, 0.42, 0.45, 0.5, 0.6, 1]) {
+    await open(`mock=groups#/?motion=off&collapse=all&zoom=${z}`);
+    const names = await b.eval(`(() => {
+      const shown = (e) => { if (!e) return false; const c = getComputedStyle(e); return c.display !== 'none' && +c.opacity > 0.02 && !!e.textContent; };
+      return [...document.querySelectorAll('.ns-item')].map((c) => ({
+        id: c.dataset.id,
+        names: [...c.querySelectorAll('.nm, .nmf')].filter(shown).map((e) => e.textContent),
+        others: [...c.querySelectorAll('.cap, .ty')].filter(shown).length,
+      }));
+    })()`);
+    check(names.length >= 12, `zoom ${z}: the cards are there`);
+    for (const c of names) {
+      const lowered = z <= 0.4;
+      if (lowered && c.names.length) check(c.names.length === 1 && c.others === 0, `zoom ${z}: ${c.id} has one name and no caption or type under it: ${JSON.stringify(c)}`);
+      else check(c.names.length <= 1, `zoom ${z}: ${c.id} has at most one name: ${JSON.stringify(c)}`);
+    }
+    if (z <= 0.4) check(names.every((c) => c.names.length === 1), `zoom ${z}: every card says its name`);
+  }
+
   // ---- captions on the cards ----
   await open('mock=groups#/?motion=off&collapse=all&zoom=1');
   const group = await b.eval(`(() => [...document.querySelectorAll('.ns-item')].map((c) => ({ id: c.dataset.id, caps: [...c.querySelectorAll('.cap')].map((t) => t.textContent), ty: [...c.querySelectorAll('.ty')].map((t) => t.textContent), h: c.querySelector('.box').getAttribute('height') })))()`);

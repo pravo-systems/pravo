@@ -624,7 +624,8 @@ export class GraphView {
     if (!el) return;
     const k = this.view.k, W = r.it.w;
     const px = Math.min(13, (W * k - 8) / (MONO * 8));
-    if (px < 6.5) { el.textContent = ''; return; }
+    if (px < 6.5) { el.textContent = ''; r.g.classList.remove('fn'); return; }
+    r.g.classList.add('fn');
     const fs = px / k;
     el.style.fontSize = fs.toFixed(1) + 'px';
     el.textContent = trunc(el.getAttribute('data-name'), Math.floor((W - 12) / (fs * MONO)));
@@ -1296,7 +1297,9 @@ export class GraphView {
     // (11.5 px on the screen, as the others, and up to 16 as the picture gets small)
     const lt = q(clamp((11.5 + 4.5 * clamp((0.6 - k) / 0.35, 0, 1)) / (12.5 * k), 1, 14), 20);
     const far = k < 0.3 ? 1 : 0;
-    const key = `${lab}|${sub}|${ls}|${lt}|${far}`;
+    // below this the large name of a card takes the place of its own name, its type and its caption: one name per card, never two
+    const swap = lab < 0.5 ? 1 : 0;
+    const key = `${lab}|${sub}|${ls}|${lt}|${far}|${swap}`;
     if (key === this.lodKey && !force) return;
     this.lodKey = key;
     this.svg.style.setProperty('--lab', String(lab));
@@ -1305,7 +1308,8 @@ export class GraphView {
     for (const layer of [this.laneLayer, this.headLayer]) { layer.style.setProperty('--ls', String(ls)); layer.style.setProperty('--lt', String(lt)); }
     this.lodFar = !!far;
     this.fitHeads();
-    if (lab < 1) for (const r of this.items.values()) this.fitCardName(r);
+    if (swap) for (const r of this.items.values()) this.fitCardName(r);
+    this.svg.classList.toggle('lod-swap', !!swap);
     this.svg.classList.toggle('lod-far', !!far);
     this.svg.classList.toggle('lod-low', lab < 1);
   }

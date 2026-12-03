@@ -10,6 +10,7 @@ import (
 
 	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/schema"
+	"github.com/pravo-systems/pravo/internal/serve"
 )
 
 func tftypesFromJSON(attrs json.RawMessage, s *schema.Schema) (tftypes.Value, error) {
@@ -61,6 +62,35 @@ func refreshValueHint(cmd *cobra.Command, word string) string {
 
 // hclHint is the hint for a specification that declares no resource and no
 // provider and has fields named like blocks of HCL; "" for any other.
+// captionHint lists the notes whose first sentence ends in an ellipsis on the card of the graph that pravo serve draws. It is
+// a hint and never an error: a long first sentence is still the note, and the hover shows it whole.
+func captionHint(root *config.Root) string {
+	list := serve.CaptionHints(root)
+	if len(list) == 0 {
+		return ""
+	}
+	const show = 10
+	var b strings.Builder
+	noun := "notes begin"
+	if len(list) == 1 {
+		noun = "note begins"
+	}
+	fmt.Fprintf(&b, "hint: %d %s with a sentence that is too long for the caption of a card (%d characters on each of two lines for a resource, %d for a group), "+
+		"so the viewer cuts it with an ellipsis. Shorten the first sentence, or move the detail to the second:", len(list), noun, serve.ResourceCaptionLine, serve.GroupCaptionLine)
+	for i, h := range list {
+		if i == show {
+			fmt.Fprintf(&b, "\n  and %d more", len(list)-show)
+			break
+		}
+		kind := ""
+		if h.Group {
+			kind = " (group)"
+		}
+		fmt.Fprintf(&b, "\n  %s%s: %q", h.Name, kind, h.Summary)
+	}
+	return b.String()
+}
+
 func hclHint(root *config.Root) string {
 	names := root.HCLFieldNames()
 	if len(names) == 0 {
