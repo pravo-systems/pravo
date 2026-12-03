@@ -183,7 +183,11 @@ function groupsOf(ns) {
 // a card for a namespace or a group is taller when it has room for two rows of cells
 export const CELLS_ROW = 18;
 export const CELLS_MAX = 36;
-export const cardHeight = (n) => (n > CELLS_ROW ? G.MH2 : G.MH);
+export const cardHeight = (n, noted) => (n > CELLS_ROW ? G.MH2 : G.MH) + (noted ? G.CAP : 0);
+// the caption of a resource is the first sentence of its note, which its card shows in place of the type; an output, an
+// environment variable and a secret are drawn without a type, and keep the mark of the note
+export const captionOf = (n) => (n.note && !isOut(n) && !isEnv(n) && !isSecret(n) ? n.note : '');
+export const nodeHeight = (n) => (captionOf(n) ? G.HN : G.H);
 
 const aggOf = (nodes) => { const a = zero(); for (const n of nodes) { a.n++; if (isOut(n)) a.out++; if (n.action && n.action !== 'no-op') a.plan++; if (n.action === 'create') a.create++; else if (n.action === 'update') a.update++; else if (n.action === 'replace') a.replace++; else if (n.action === 'delete') a.delete++; else if (n.action === 'read') a.read++; if (n.drifted) a.drifted++; if (n.gone) a.gone++; if (n.sensitive > 0) a.sensitive++; if (n.locked) a.locked++; if (n.presence === 'state') a.orphan++; if (n.presence === 'spec') a.spec++; if (n.mode === 'managed') { a.managed++; if (n.presence === 'spec') a.decl++; } } return a; };
 
@@ -211,7 +215,7 @@ export function buildItems(model, collapsed, clusters) {
         const shown = Math.min(lim, grp.length);
         for (let i = 0; i < shown; i++) {
           const n = grp[i];
-          const it = put({ id: 'n:' + n.addr, kind: 'node', n, w: G.W, h: G.H, lane: ns.path, cluster: cid });
+          const it = put({ id: 'n:' + n.addr, kind: 'node', n, w: G.W, h: nodeHeight(n), lane: ns.path, cluster: cid });
           lane.items.push(it.id);
           rep.set(n.addr, it.id);
         }
@@ -221,14 +225,14 @@ export function buildItems(model, collapsed, clusters) {
         continue;
       }
       for (const n of grp) {
-        const it = put({ id: 'n:' + n.addr, kind: 'node', n, w: G.W, h: G.H, lane: ns.path });
+        const it = put({ id: 'n:' + n.addr, kind: 'node', n, w: G.W, h: nodeHeight(n), lane: ns.path });
         lane.items.push(it.id);
         rep.set(n.addr, it.id);
       }
     }
     for (const cm of ns.kids) {
       if (collapsed.has(cm.path)) {
-        const it = put({ id: 'ns:' + cm.path, kind: 'namespace', ns: cm, agg: cm.agg, w: G.CW, h: cardHeight(cm.agg.n), lane: ns.path });
+        const it = put({ id: 'ns:' + cm.path, kind: 'namespace', ns: cm, agg: cm.agg, w: G.CW, h: cardHeight(cm.agg.n, !!(cm.about && cm.about.summary)), lane: ns.path });
         lane.items.push(it.id);
         eachNode(cm, (n) => rep.set(n.addr, it.id));
       } else {

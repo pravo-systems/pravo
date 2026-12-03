@@ -9,7 +9,8 @@
 
 import { s, h, clamp, ease, schedule, actionOf, plural } from './util.js';
 import { G, FIT, fitScale, fitOverflows, padX, narrow, pathOf, badges, badgeSize, lengthOf, wiring } from './layout.js';
-import { eachNode, cellsOf, isOut, isEnv, isSecret } from './model.js';
+import { eachNode, cellsOf, isOut, isEnv, isSecret, captionOf } from './model.js';
+import { wrapCaption } from './caption.js';
 import { initials, hueOf } from './plans.js';
 import { providerOf, pvClass } from './provider.js';
 import { ENTITY_LABEL } from './query.js';
@@ -658,7 +659,9 @@ export class GraphView {
     if (n.gone) marks.push('gone');
     if (n.presence === 'state') marks.push('orphan');
     if (n.presence === 'spec' && n.mode === 'managed' && !n.draft) marks.push('decl');
-    if (n.note) marks.push('note');
+    // a note is the caption of the card, which says it; only a card with no room for a caption wears the mark
+    const caption = captionOf(n);
+    if (n.note && !caption) marks.push('note');
     const act = actionOf(n.action);
     const badge = !!(act && act.glyph);
     const pv = providerOf(n.type, n.provider);
@@ -671,7 +674,7 @@ export class GraphView {
     if (n.overlap) inn.append(s('rect', { class: 'ovl', x: -5, y: -5, width: W + 10, height: H + 10, rx: 0 }));
     inn.append(s('rect', { class: 'box', width: W, height: H, rx: 0 }));
     inn.append(s('rect', { class: 'bar', width: 4, height: H, 'clip-path': this.clip(W, H, 0) }));
-    const tile = s('g', { class: 'tile', transform: `translate(15 ${(H - 26) / 2})` });
+    const tile = s('g', { class: 'tile', transform: `translate(15 ${((caption ? G.H : H) - 26) / 2})` });
     const bare = isEnv(n) || isSecret(n); // built in: no provider to mark, and the kind in its badge instead of a type
     tile.append(s('rect', { class: 'tb', width: 26, height: 26, rx: 0 }), isEnv(n) ? glyph('env', 5, 5, 16, 'mk mk-env') : isSecret(n) ? glyph('key', 5, 5, 16, 'mk mk-key') : s('text', { class: 'tm', x: 13, y: 17.2 }, pv.mono));
     if (n.provider && !bare) facet(tile, 'instance', n.provider, `Show only the provider instance ${n.provider} (shift: hide it)`);
@@ -679,7 +682,16 @@ export class GraphView {
     const nameRoom = W - 52 - (badge ? 34 : 14);
     // an environment variable and a secret have the kind in their badge and no type to show
     inn.append(s('text', { class: 'nm', x: 53, y: bare ? H / 2 + 5 : 22.5 }, trunc(n.name, chars(nameRoom, 14))));
-    if (!bare) inn.append(s('text', { class: 'ty', x: 53, y: 40 }, trunc(n.type, chars(W - 53 - 12 - marks.length * 16, 11))));
+    if (caption) {
+      // the caption in place of the type: two lines, wrapped before it is cut. The first line leaves room for the marks at the
+      // right; when one line is enough, the type takes the second.
+      const cap = wrapCaption(caption, chars(W - 53 - 12 - marks.length * 16, 11), chars(W - 53 - 12, 11));
+      const ct = s('text', { class: 'cap', x: 53, y: 39.5 }, cap.lines[0]);
+      ct.append(s('title', null, caption));
+      inn.append(ct);
+      if (cap.lines[1]) { const c2 = s('text', { class: 'cap', x: 53, y: 52.5 }, cap.lines[1]); c2.append(s('title', null, caption)); inn.append(c2); }
+      else inn.append(s('text', { class: 'ty', x: 53, y: 52.5 }, trunc(n.type, chars(W - 53 - 12, 11))));
+    } else if (!bare) inn.append(s('text', { class: 'ty', x: 53, y: 40 }, trunc(n.type, chars(W - 53 - 12 - marks.length * 16, 11))));
     if (badge) {
       const b = s('g', { class: 'act', transform: `translate(${W - 26} 8)` });
       b.append(s('rect', { class: 'ab', width: 16, height: 16 }), s('path', { class: 'ag', d: act.glyph, transform: 'translate(2 2)' }));
@@ -806,8 +818,8 @@ export class GraphView {
     inn.append(planBadges(agg, W - 14, 14, true, bare));
     // the subtitle gives what fits, longest first
     const tplm = isNs && it.ns.template;
-    const aboutm = isNs && it.ns.about;
-    const markW = marks.reduce((w, [, c]) => w + String(c).length * 7 + 23, 0) + (tplm ? 21 : 0) + (aboutm ? 21 : 0);
+    const caption = isNs && it.ns.about ? it.ns.about.summary : '';
+    const markW = marks.reduce((w, [, c]) => w + String(c).length * 7 + 23, 0) + (tplm ? 21 : 0);
     const room = chars(W - 38 - 14 - markW, 12);
     let opts;
     if (isNs) {
@@ -819,18 +831,23 @@ export class GraphView {
       const tp = it.ns.template ? it.ns.template.title : '';
       opts = [...new Set([...(tp ? [join(res, tp), join(tp)] : []), join(res, nss, out), join(res, nss), join(res, out), res || out, String(agg.n || agg.out)])];
     } else opts = it.ns.name ? [`× ${agg.n} in ${it.ns.name}`, `× ${agg.n}`] : [`× ${agg.n}`];
-    inn.append(s('text', { class: 'ty', x: 38, y: 45 }, opts.find((o) => o.length <= room) || trunc(opts[opts.length - 1], room)));
+    const sub = opts.find((o) => o.length <= room) || trunc(opts[opts.length - 1], room);
+    if (caption) {
+      // the caption of the group in place of its count: two lines, wrapped before it is cut; when one line is enough, the
+      // count (what the cells below say as well) takes the second
+      const cap = wrapCaption(caption, room, chars(W - 38 - 14, 12));
+      const ct = s('text', { class: 'cap', x: 38, y: 45 }, cap.lines[0]);
+      ct.append(s('title', null, caption));
+      inn.append(ct);
+      if (cap.lines[1]) { const c2 = s('text', { class: 'cap', x: 38, y: 59 }, cap.lines[1]); c2.append(s('title', null, caption)); inn.append(c2); }
+      else inn.append(s('text', { class: 'ty', x: 38, y: 59 }, opts.find((o) => o.length <= chars(W - 38 - 14, 12)) || trunc(opts[opts.length - 1], chars(W - 38 - 14, 12))));
+    } else inn.append(s('text', { class: 'ty', x: 38, y: 45 }, sub));
     let mx = W - 14;
     if (tplm) {
       mx -= 13;
       const tg = s('g', { class: 'mkc mk-tpl' });
       tg.append(s('title', null, `An instance of the template ${it.ns.template.title}`), glyph('tpl', mx, 33, 13, 'mk mk-tpl'));
       inn.append(tg);
-      mx -= 8;
-    }
-    if (aboutm) {
-      mx -= 13;
-      inn.append(noteGlyph(mx, 33, it.ns.about.summary));
       mx -= 8;
     }
     for (const [m, count] of marks) {
@@ -842,7 +859,7 @@ export class GraphView {
       inn.append(mg);
       mx -= 8;
     }
-    inn.append(this.cells(it, 14, 57, W - 28));
+    inn.append(this.cells(it, 14, 57 + (caption ? G.CAP : 0), W - 28));
     // the discs of the plans that change something inside, which the resources would carry if the card were open
     const pin = plansIn(it, this.ctx);
     if (pin.overlap) inn.append(s('rect', { class: 'ovl', x: -5, y: -5, width: W + 10, height: H + 10, rx: 0 }));
@@ -1180,6 +1197,7 @@ export class GraphView {
     if (n.draft) chips.push(h('span', { class: 'gchip skip' }, n.incomplete ? `drawn · ${n.incomplete} to fill` : 'drawn, not saved'));
     else if (n.presence === 'spec') chips.push(h('span', { class: 'gchip skip' }, isO ? 'not published yet' : 'declared only'));
     if (n.overlap) chips.push(h('span', { class: 'gchip ovl' }, 'overlap'));
+    if (n.note) out.push(h('div', { class: 'gtip-note' }, n.note));
     if (chips.length) out.push(h('div', { class: 'gtip-row' }, chips));
     const authors = authorsOf(n, this.ctx);
     if (authors.length) out.push(h('div', { class: 'gtip-plans' }, authors.map((p) => h('div', null, h('span', { class: 'au au' + hueOf(p.author) }, initials(p.author)), ` ${p.author} · ${p.id}`)), h('div', { class: 'dim' }, 'Click a disc to open its plan')));
@@ -1205,6 +1223,7 @@ export class GraphView {
     if (a.sensitive) chips.push(h('span', { class: 'gchip sens' }, `${a.sensitive} sensitive`));
     if (a.drifted + a.gone) chips.push(h('span', { class: 'gchip drift' }, `${a.drifted + a.gone} drifted`));
     if (a.decl) chips.push(h('span', { class: 'gchip skip' }, declNote(a)));
+    if (ns.about && ns.about.summary) out.push(h('div', { class: 'gtip-note' }, ns.about.summary));
     if (chips.length) out.push(h('div', { class: 'gtip-row' }, chips));
     this.tipPlans(out, plansIn({ kind: 'namespace', ns }, this.ctx));
     out.push(h('div', { class: 'gtip-meta' }, open ? 'click to select, chevron to close' : 'click or press Enter to open'));
