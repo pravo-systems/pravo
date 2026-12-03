@@ -441,6 +441,12 @@ func (v *View) draw() {
 	}
 	v.last = v.now()
 	v.erase()
+	if v.run == "plan" || v.run == "discover" {
+		frame, n := v.planFrame()
+		v.print(frame)
+		v.block = n
+		return
+	}
 	var b strings.Builder
 	n := 0
 	fl := make([]*flight, 0, len(v.order))
@@ -449,18 +455,6 @@ func (v *View) draw() {
 	}
 	sort.SliceStable(fl, func(i, j int) bool { return fl[i].start.Before(fl[j].start) })
 	limit, more := maxFlies, "in flight"
-	if v.run == "plan" {
-		// A plan reads hundreds of resources that each take a moment: listing them is a
-		// flicker, not information. Only the ones that take long are named; the bar counts the rest.
-		limit, more = maxSlow, "slow"
-		slow := fl[:0:0]
-		for _, f := range fl {
-			if v.now().Sub(f.start) >= slowAfter {
-				slow = append(slow, f)
-			}
-		}
-		fl = slow
-	}
 	for i, f := range fl {
 		if i == limit {
 			fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("and %d more %s", len(fl)-limit, more)))
@@ -499,23 +493,10 @@ func (v *View) meter(f *flight) string {
 	return fmt.Sprintf("%s%s %3d%%", v.c(green, strings.Repeat("■", fill)), v.c(dim, strings.Repeat("□", 10-fill)), pct)
 }
 
-// found is what a plan has decided so far, as the symbols of the lines of the
-// summary: only the changes, a resource that stays is only counted by the bar.
-func (v *View) found() string {
-	var b strings.Builder
-	for _, k := range []string{"create", "update", "replace", "delete"} {
-		if n := v.tally[k]; n > 0 {
-			sym, color := symbol(k)
-			b.WriteString("  " + v.c(color, fmt.Sprintf("%s%d", sym, n)))
-		}
-	}
-	return b.String()
-}
-
 func (v *View) bar() string {
 	elapsed := v.c(dim, v.since(v.began))
 	if v.total <= 0 {
-		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed) + v.found()
+		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed)
 	}
 	fill := v.done * barWidth / v.total
 	if fill > barWidth {
@@ -527,15 +508,6 @@ func (v *View) bar() string {
 		s += "  " + v.c(red, fmt.Sprintf("%d failed", v.failed))
 	}
 	s += "  " + elapsed
-	if v.run == "plan" {
-		s += v.found()
-		if n := len(v.flying); n > 0 {
-			s += "  " + v.c(dim, fmt.Sprintf("%d in flight", n))
-		}
-	}
-	if v.run == "discover" {
-		s += "  " + fmt.Sprintf("%d found", v.objects)
-	}
 	return s
 }
 

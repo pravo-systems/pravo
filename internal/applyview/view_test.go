@@ -209,12 +209,12 @@ func TestPlanBlockShowsWorkAndLeavesNothing(t *testing.T) {
 	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "done", Message: "create"}) // a second walk
 	v.Handle(engine.Event{Kind: "plan", Phase: "end"})
 	out := buf.String()
-	for _, want := range []string{"planning", "refreshing", "1/3", "+1", "lb.main"} {
+	for _, want := range []string{"planning", "refreshing", "1 of 3", "+ 1 to create", "lb.main"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "2/3") {
+	if strings.Contains(out, "2 of 3") {
 		t.Errorf("a resource that was decided twice is counted twice:\n%s", out)
 	}
 	if !strings.HasSuffix(strings.TrimSuffix(out, syncOff), "\x1b[J") {
@@ -251,8 +251,8 @@ func TestPlanNamesOnlyTheSlowOnesAndWritesOneFramePerUpdate(t *testing.T) {
 	if strings.Contains(out, "planning      0") {
 		t.Errorf("a resource that took a moment is named:\n%s", out)
 	}
-	if !strings.Contains(out, "slow.one") || !strings.Contains(out, "1 in flight") {
-		t.Errorf("the slow one is not named, or the bar does not count what is in flight:\n%s", out)
+	if !strings.Contains(out, "slow.one") {
+		t.Errorf("the slow one is not named:\n%s", out)
 	}
 	// one frame is one write, between the marks
 	if n := strings.Count(out, syncOn); n != strings.Count(out, syncOff) {
@@ -280,7 +280,7 @@ func TestDiscoverBlockShowsTheListingsAndLeavesNothing(t *testing.T) {
 	v.Handle(engine.Event{Kind: "discover", Phase: "end"})
 	now = now.Add(100 * time.Millisecond)
 	out := buf.String()
-	for _, want := range []string{"listing", "buckets", "1/2", "7 found"} {
+	for _, want := range []string{"listing", "buckets", "1 of 2", "7 objects found"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}

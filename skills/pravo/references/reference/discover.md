@@ -32,7 +32,7 @@ A discovery that fails does not stop the others. Its error is printed, its last 
 
 With `--json` it prints one document, the one of `show --json` for the discoveries it ran.
 
-On a terminal, a block that is redrawn in place lists the discoveries that are being listed, with a spinner and their time. A bar counts the discoveries done against the ones chosen, and says how many objects they listed so far. The block is taken off the screen when the last one ends, and the groups below stay as the record. The conditions of [the live view](apply.md#the-live-view) decide whether it is drawn.
+On a terminal, a block that is redrawn in place has the title `Discovering` and the time, a bar that counts the discoveries done against the ones chosen, a line with how many objects they listed so far, and a row with a spinner and the time for each discovery that is being listed. The block is taken off the screen when the last one ends, and the groups below stay as the record. The conditions of [the live view](apply.md#the-live-view) decide whether it is drawn.
 
 A reader of a state with roles may run it, since it only lists. The run is shown and held in memory, as a reader's plan is, and the state keeps nothing of it, so the line `Not kept` says so. A later `show` reads the last run of a writer. `--exit-code` makes the run itself the check, with no `show` after it.
 
