@@ -51,5 +51,9 @@ for (let w = 6; w < 40; w++) {
   check(r.length <= w, `fitLine width ${w}: ${r}`);
   if (r.endsWith('…')) check(!/\s…$/.test(r) && r.length > 1, `fitLine width ${w}: ellipsis follows a word: ${r}`);
 }
+// the room of a caption on a card with no marks, which pravo validate states (ResourceCaptionLine and GroupCaptionLine in
+// internal/serve/captionfit.go): the width of the card less the margins of the text, over the advance of the face (0.6 em)
+check(Math.floor((G.W - 53 - 12) / (11 * 0.6)) === 24, 'a resource has room for 24 characters on a line');
+check(Math.floor((G.CW - 38 - 14) / (12 * 0.6)) === 23, 'a group has room for 23 characters on a line');
 if (failed) process.exit(1);
 console.log('caption: ok');
