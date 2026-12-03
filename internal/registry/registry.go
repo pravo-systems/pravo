@@ -513,11 +513,23 @@ func (c *Client) Resolve(ctx context.Context, src Source, constraint string) (st
 		return "", err
 	}
 	plat := CurrentPlatform()
+	best := newest(infos, cons, constraint, plat)
+	if best == "" {
+		return "", fmt.Errorf("no version of %s matches %q for %s with plugin protocol 5 or 6", src.Display(), constraint, plat)
+	}
+	return best, nil
+}
+
+// newest is the highest version of infos that cons allows, for the platform and a plugin
+// protocol that pravo speaks. A pre-release is chosen only when the constraint asks for one
+// by name or nothing else is left, as OpenTofu does: a provider that is not pinned does not
+// move to a beta the day it is published. It is empty when no version fits.
+func newest(infos []VersionInfo, cons version.Constraints, constraint string, plat Platform) string {
 	type cand struct {
 		v   *version.Version
 		raw string
 	}
-	var cands []cand
+	var stable, pre []cand
 	for _, vi := range infos {
 		v, err := version.NewVersion(vi.Version)
 		if err != nil {
@@ -526,19 +538,24 @@ func (c *Client) Resolve(ctx context.Context, src Source, constraint string) (st
 		if cons != nil && !cons.Check(v) {
 			continue
 		}
-		if !supportsProtocol(vi.Protocols) {
+		if !supportsProtocol(vi.Protocols) || !hasPlatform(vi.Platforms, plat) {
 			continue
 		}
-		if !hasPlatform(vi.Platforms, plat) {
+		if v.Prerelease() != "" {
+			pre = append(pre, cand{v, vi.Version})
 			continue
 		}
-		cands = append(cands, cand{v, vi.Version})
+		stable = append(stable, cand{v, vi.Version})
+	}
+	cands := stable
+	if len(cands) == 0 || strings.Contains(constraint, "-") {
+		cands = append(cands, pre...)
 	}
 	if len(cands) == 0 {
-		return "", fmt.Errorf("no version of %s matches %q for %s with plugin protocol 5 or 6", src.Display(), constraint, plat)
+		return ""
 	}
 	sort.Slice(cands, func(i, j int) bool { return cands[i].v.GreaterThan(cands[j].v) })
-	return cands[0].raw, nil
+	return cands[0].raw
 }
 
 func supportsProtocol(protocols []string) bool {
