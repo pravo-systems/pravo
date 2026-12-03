@@ -77,9 +77,12 @@ type specState struct {
 	env string
 	// notes are the notes that authors wrote, by address (resources and outputs), nsNotes those of groups, by path,
 	// and readme the README of the project: see notes.go.
-	notes      map[string]*About
-	nsNotes    map[string]*About
-	noteMu     sync.Mutex
+	notes   map[string]*About
+	nsNotes map[string]*About
+	noteMu  sync.Mutex
+	// guardDocs are the comments above an if or a for whose body declares one field, by file, and the position of that field.
+	guardDocs  map[string]map[int]string
+	guardMu    sync.Mutex
 	readme     *About
 	readmePath string
 	// glossary and tours are $glossary and $tours of the specification.

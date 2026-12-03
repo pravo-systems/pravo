@@ -9,6 +9,9 @@ import (
 	"unicode"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/parser"
+	"cuelang.org/go/cue/token"
 )
 
 // About is a note that an author wrote for a person who reads the estate in the viewer: a doc comment above a
@@ -112,7 +115,81 @@ func (ss *specState) docNote(v cue.Value) *About {
 			parts = append(parts, t)
 		}
 	}
+	if len(parts) == 0 {
+		// a field that is declared inside an if or a for has no comment of its own, and the comment above the guard is its note
+		if f, ok := v.Source().(*ast.Field); ok {
+			if t := ss.guardDoc(f.Pos()); t != "" {
+				parts = append(parts, t)
+			}
+		}
+	}
 	return newAbout(strings.Join(parts, "\n\n"))
+}
+
+// guardDoc is the comment above the if or the for that declares the field at pos, when the body of the guard declares that
+// field and no other: the guard exists for the field, and the comment says what it is. The comment is the note of the field
+// when the field has none of its own, so that "// The roles AI sessions sign in with." above "if $environment.x {" explains
+// the struct that the guard makes. A guard that declares several fields has no such field, and its comment stays where the
+// author put it. Only a file of the specification is read, and not a generated one.
+func (ss *specState) guardDoc(pos token.Pos) string {
+	file := pos.Filename()
+	if file == "" || !pos.IsValid() || ss.fileKind(file) != "file" || !ss.allowed[filepath.Clean(file)] {
+		return ""
+	}
+	ss.guardMu.Lock()
+	defer ss.guardMu.Unlock()
+	docs, ok := ss.guardDocs[file]
+	if !ok {
+		docs = guardDocsOf(file)
+		if ss.guardDocs == nil {
+			ss.guardDocs = map[string]map[int]string{}
+		}
+		ss.guardDocs[file] = docs
+	}
+	return docs[pos.Offset()]
+}
+
+// guardDocsOf reads a file and maps the offset of each field that is the only one of the body of an if or a for to the
+// comment above that guard.
+func guardDocsOf(file string) map[int]string {
+	fi, err := os.Stat(file)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxSourceFile {
+		return nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil
+	}
+	f, err := parser.ParseFile(file, data, parser.ParseComments)
+	if err != nil {
+		return nil
+	}
+	docs := map[int]string{}
+	ast.Walk(f, func(n ast.Node) bool {
+		c, ok := n.(*ast.Comprehension)
+		if !ok {
+			return true
+		}
+		body, ok := c.Value.(*ast.StructLit)
+		if !ok || len(body.Elts) != 1 {
+			return true
+		}
+		field, ok := body.Elts[0].(*ast.Field)
+		if !ok {
+			return true
+		}
+		var parts []string
+		for _, cg := range ast.Comments(c) {
+			if cg.Doc {
+				parts = append(parts, strings.TrimSpace(cg.Text()))
+			}
+		}
+		if t := strings.TrimSpace(strings.Join(parts, "\n\n")); t != "" {
+			docs[field.Pos().Offset()] = t
+		}
+		return true
+	}, nil)
+	return docs
 }
 
 // aboutField reads $about of a value: a string is the note, a struct has the fields summary, owner, runbook and warn.

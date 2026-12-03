@@ -315,3 +315,56 @@ whole: $fake.#Resource.fake_db & {
 		t.Errorf("whole about = %+v", d.About)
 	}
 }
+
+func TestCommentAboveAGuardIsTheNoteOfItsField(t *testing.T) {
+	p := noteProject(t, `
+$environment: {on: true}
+
+// The roles AI sessions sign in with.
+if $environment.on {
+	access: {
+		roles: $fake.#Resource.fake_db & {name: "roles"}
+	}
+}
+
+// Zones that only exist when asked for.
+for k, _ in {a: 1} {
+	"zone\(k)": {dns: $fake.#Resource.fake_db & {name: "dns"}}
+}
+
+// Says nothing about either of two fields.
+if $environment.on {
+	left: {l: $fake.#Resource.fake_db & {name: "l"}}
+	right: {r: $fake.#Resource.fake_db & {name: "r"}}
+}
+
+// The guard says this.
+if $environment.on {
+	// The field says this.
+	own: {o: $fake.#Resource.fake_db & {name: "o"}}
+}
+`, "access.roles", "zonea.dns", "left.l", "right.r", "own.o")
+	ns := map[string]*Namespace{}
+	g := p.graph()
+	for i := range g.Namespaces {
+		ns[g.Namespaces[i].Path] = &g.Namespaces[i]
+	}
+	about := func(path string) string {
+		if n := ns[path]; n != nil && n.About != nil {
+			return n.About.Summary
+		}
+		return ""
+	}
+	if got := about("access"); got != "The roles AI sessions sign in with." {
+		t.Errorf("access note = %q", got)
+	}
+	if got := about("zonea"); got != "Zones that only exist when asked for." {
+		t.Errorf("a for guard: zonea note = %q", got)
+	}
+	if got := about("left") + about("right"); got != "" {
+		t.Errorf("a guard that declares two fields gives neither a note: %q", got)
+	}
+	if got := about("own"); got != "The field says this." {
+		t.Errorf("the comment on the field wins: %q", got)
+	}
+}
