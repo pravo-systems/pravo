@@ -176,6 +176,9 @@ pravo validate
 
 ```text out
 Success! 2 resources, 0 data sources, 1 ephemeral, 0 function calls, 2 outputs across 2 providers.
+
+hint: 1 note begins with a sentence that is too long for the caption of a card (24 characters on each of two lines for a resource, 23 for a group), so the viewer cuts it with an ellipsis. Shorten the first sentence, or move the detail to the second:
+  token: "An ephemeral resource: opened for the run, never recorded."
 ```
 
 ```sh run exit=1
@@ -305,6 +308,9 @@ pravo validate
 
 ```text out
 Success! 3 resources, 0 data sources, 3 ephemeral, 0 function calls, 2 outputs across 2 providers.
+
+hint: 1 note begins with a sentence that is too long for the caption of a card (24 characters on each of two lines for a resource, 23 for a group), so the viewer cuts it with an ellipsis. Shorten the first sentence, or move the detail to the second:
+  token: "An ephemeral resource: opened for the run, never recorded."
 ```
 
 The provider plans a write-only attribute as null, so the plan has no line for `private_key_pem_wo`. The version attribute next to it is an ordinary attribute, and the plan shows it.
