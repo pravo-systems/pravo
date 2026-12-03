@@ -266,7 +266,6 @@ export class TimeLapseView {
 
   go(i, say = true) {
     if (!this.model) return;
-    const n = this.model.steps.length;
     const was = this.step;
     this.step = clamp(i, 0, n);
     this.show(say);
