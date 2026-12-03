@@ -57,7 +57,7 @@ pravo -C ada --actor ada --reason "Reserve a port for the web server" plan --sto
 Output:
 
 ```text
-Graph: planned 1
+Scope: planned 1
 
 Stored the plan as plan-<id>; unless it is applied it is removed after 7 days. To apply exactly these actions, run:
   pravo apply plan-<id>
@@ -130,7 +130,7 @@ pravo -C dan plan list --json | jq -r '.plans[] | select(.author == "dan") | .id
 Output:
 
 ```text
-Graph: planned 1
+Scope: planned 1
 
 Warning: plan-<id> by ada (just now) also changes 1 of these resources: port
 Stored the plan as plan-<id>; unless it is applied it is removed after 7 days. To apply exactly these actions, run:

@@ -263,7 +263,7 @@ Output:
 
 ```text
 Set prod/signing_key, version 2.
-  ~     private_key_pem_wo_version: 1 -> 2 # forces replacement
+  ~     private_key_pem_wo_version: 1 → 2 # forces replacement
 Plan: 1 to add, 0 to change, 1 to destroy.
 ```
 

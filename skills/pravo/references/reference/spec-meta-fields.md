@@ -175,7 +175,7 @@ note: $local.#Resource.local_file & {
 ```
 
 ```sh
-pravo plan 2>/dev/null | grep -E '^  #|^Plan|^Graph'
+pravo plan 2>/dev/null | grep -E '^  #|^Plan|^Scope'
 ```
 
 Output:
@@ -183,10 +183,10 @@ Output:
 ```text
   # pet (random_pet) must be replaced
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 2 · refreshed 1 · within refresh age 1
+Scope: planned 2 · refreshed 1 · within refresh age 1
 ```
 
-The plan replaces `pet` and leaves `note` alone. On the `Graph:` line, `within refresh age` counts `note`, whose `refresh` age of 15 minutes has not run out. `pet` has the default age, `always`, and is read again.
+The plan replaces `pet` and leaves `note` alone. On the `Scope:` line, `within refresh age` counts `note`, whose `refresh` age of 15 minutes has not run out. `pet` has the default age, `always`, and is read again.
 
 ### create_before_destroy
 
@@ -289,7 +289,7 @@ Output:
 
 ```text
 No changes. The specification matches the state. 1 record was not read, so a change made outside pravo would not show here; run pravo drift to compare it with the infrastructure.
-Graph: planned 1 · skipped 1 · refreshed 1 · not read 1
+Scope: planned 1 · skipped 1 · refreshed 1 · not read 1
 ```
 
 ### refresh

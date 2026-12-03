@@ -118,7 +118,7 @@ Output:
 
 ```text
 No changes. The specification matches the state. 1 record was not read, so a change made outside pravo would not show here; run pravo drift to compare it with the infrastructure.
-Graph: planned 0 · skipped 1 · not read 1
+Scope: planned 0 · skipped 1 · not read 1
 // server (provider registry.opentofu.org/hashicorp/random v3.9.1 as random, schema version 0, revision 1)
 0
 ```

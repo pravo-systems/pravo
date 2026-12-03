@@ -271,7 +271,7 @@ pravo will perform the following actions:
   # local_file.note_beta will be moved to note.beta (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 4 to move.
-Graph: planned 4 · refreshed 4 · to move 4
+Scope: planned 4 · refreshed 4 · to move 4
 ```
 
 ```sh hidden
@@ -284,7 +284,7 @@ pravo plan
 
 ```text out
 No changes. The specification matches the state. 4 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 4 · not read 4
+Scope: planned 0 · skipped 4 · not read 4
 ```
 
 ## Facts for the band

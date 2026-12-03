@@ -70,7 +70,7 @@ payments_endpoint: pravo.#Output & {value: payments.endpoint}
 
 ```sh
 pravo init > /dev/null
-pravo plan | grep -E '^(  #|Plan|Graph)'
+pravo plan | grep -E '^(  #|Plan|Scope)'
 pravo apply -auto-approve | grep '^Apply complete'
 ```
 
@@ -82,7 +82,7 @@ Output:
   # payments.codename (random_pet) will be created
   # payments.config (local_file) will be created
 Plan: 4 to add, 0 to change, 0 to destroy.
-Graph: planned 4
+Scope: planned 4
 Apply complete! Resources: 4 added, 0 changed, 0 destroyed. [txn <id>]
 ```
 
@@ -146,7 +146,7 @@ Output:
 A CUE module is CUE, which cannot run code or reach the network, so the diff shows everything that a version can do. What it does to your infrastructure is the plan.
 
 ```sh
-pravo plan | grep -E '^(  #|Plan|Graph)'
+pravo plan | grep -E '^(  #|Plan|Scope)'
 ```
 
 Output:
@@ -155,7 +155,7 @@ Output:
   # cart.config (local_file) must be replaced
   # payments.config (local_file) must be replaced
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · skipped 2 · refreshed 4
+Scope: planned 2 · skipped 2 · refreshed 4
 ```
 
 The new input has a default, so the existing uses evaluate. The two files change and nothing else does. Apply when you are satisfied. The lock file now says v0.2.0 with the hash of that version.

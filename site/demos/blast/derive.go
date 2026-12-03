@@ -484,7 +484,7 @@ type planLine struct {
 var (
 	headRe  = regexp.MustCompile(`^  # (\S+) \((\S+)\) (will be created|will be updated in-place|must be replaced|will be destroyed)$`)
 	planRe  = regexp.MustCompile(`^Plan: (\d+) to add, (\d+) to change, (\d+) to destroy\.$`)
-	graphRe = regexp.MustCompile(`^Graph: planned (\d+)(?: · skipped (\d+))?`)
+	graphRe = regexp.MustCompile(`^Scope: planned (\d+)(?: · skipped (\d+))?`)
 	lockRe  = regexp.MustCompile(`^(\S+)\s+locked by (\S+)$`)
 	edgeRe  = regexp.MustCompile(`^(\S+) -> (\S+)$`)
 	typeRe  = regexp.MustCompile(`^\s*"([^"]+)":\s*"([^"]+)"\s*$`)

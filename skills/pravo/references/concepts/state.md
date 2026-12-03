@@ -483,7 +483,7 @@ Reach and the refresh age work together. Reach decides which records a plan look
 
 A change to one resource that no other resource reads reads that resource and the resources it reads, takes one lock, writes one record and saves a plan with one change, whether the state holds twenty records or twenty thousand. A change that other resources read reaches them as well, and the work follows the number it reaches. The printed plan is as long as the change. A saved plan stays current while other commands write nodes that it neither changes nor reads.
 
-People and jobs that change different parts of one state apply at the same time. A job that needs a node that another job holds is refused with exit code 4 and is not queued. [A change reads what it reaches](plans.md#a-change-reads-what-it-reaches) shows the reads, as the `Graph:` line counts them, and [Lab 2](https://pravo.systems/learn/lab2-two-applies-at-once.html) shows applies that do not meet.
+People and jobs that change different parts of one state apply at the same time. A job that needs a node that another job holds is refused with exit code 4 and is not queued. [A change reads what it reaches](plans.md#a-change-reads-what-it-reaches) shows the reads, as the `Scope:` line counts them, and [Lab 2](https://pravo.systems/learn/lab2-two-applies-at-once.html) shows applies that do not meet.
 
 An estate therefore does not need cutting into several states to keep the reads, the locks and the writes of a change small. A split also has a price: the edges stop at the boundary of a state. A change in one root does not reach a root that reads its outputs with `pravo.#RemoteOutputs`, so the roots are planned and applied one after the other, in an order that someone keeps.
 
@@ -493,7 +493,7 @@ The evaluation grows a little faster than the estate. CUE finds a field of a str
 
 A few records are read whether or not the change reaches them. A data source is read once its record is older than its refresh age, so with the default age an estate with many data sources reads all of them on every plan, and a refresh age set with `$settings: refresh` keeps a plan from reading them again within that age. A resource that sets `$lifecycle: refresh` is read once its record is older than that age. [Refresh age](plans.md#refresh-age) lists every case.
 
-A plan does not promise more than it read. A record that a plan did not read is trusted. For a record that the plan looked at, the refresh age says for how long. For one that it did not look at, the trust lasts until something reads it. The `Graph:` line counts the records that were not read. `pravo drift` compares them with the infrastructure, and a job that runs `pravo drift --due --limit N` reads the estate in turns. [Plans](plans.md#choosing-a-refresh-age) says how to choose the age.
+A plan does not promise more than it read. A record that a plan did not read is trusted. For a record that the plan looked at, the refresh age says for how long. For one that it did not look at, the trust lasts until something reads it. The `Scope:` line counts the records that were not read. `pravo drift` compares them with the infrastructure, and a job that runs `pravo drift --due --limit N` reads the estate in turns. [Plans](plans.md#choosing-a-refresh-age) says how to choose the age.
 
 ### When to split
 

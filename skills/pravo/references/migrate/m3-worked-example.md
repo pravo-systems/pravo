@@ -573,7 +573,7 @@ pravo will perform the following actions:
     }
 
 Plan: 7 to add, 0 to change, 7 to destroy.
-Graph: planned 7 · removed 7 · refreshed 7
+Scope: planned 7 · removed 7 · refreshed 7
 
 Outputs:
   admin_password: (sensitive)
@@ -669,7 +669,7 @@ pravo will perform the following actions:
   # local_file.service_worker_config will be moved to services.worker.config (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 7 to move.
-Graph: planned 7 · refreshed 7 · to move 7
+Scope: planned 7 · refreshed 7 · to move 7
 
 Outputs: 2 outputs unchanged.
 ```
@@ -692,7 +692,7 @@ Output:
 ```text
 ...
 Plan: 0 to add, 0 to change, 0 to destroy, 7 to move.
-Graph: planned 7 · refreshed 7 · to move 7
+Scope: planned 7 · refreshed 7 · to move 7
 ...
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <txn>]
 
@@ -746,7 +746,7 @@ Output:
   # local_file.upstreams will be moved to upstreams (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to move.
-Graph: planned 1 · refreshed 1 · to move 1
+Scope: planned 1 · refreshed 1 · to move 1
 ...
 local_file.upstreams: moved to upstreams
 
@@ -768,12 +768,12 @@ Output:
 
 ```text
 No changes. The specification matches the state. 7 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 7 · not read 7
+Scope: planned 0 · skipped 7 · not read 7
 
 Outputs: 2 outputs unchanged.
 
 No changes. The specification matches the state. 1 record was not read, so a change made outside pravo would not show here; run pravo drift to compare it with the infrastructure.
-Graph: planned 0 · skipped 1 · not read 1
+Scope: planned 0 · skipped 1 · not read 1
 admin
 services.api.config
 services.api.host

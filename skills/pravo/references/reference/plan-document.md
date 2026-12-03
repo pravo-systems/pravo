@@ -140,10 +140,10 @@ Output:
 | `total` | The resources and data sources in the specification. Environment variables, remote outputs, ephemeral resources and function calls are tasks of the graph that are not planned against a record, and are not counted; `opened` and `called` count the last two. |
 | `reached` | Resources planned with the provider. A data source is read, not planned, and counts in `refreshed`. |
 | `skipped` | Declarations reused from the state without planning. |
-| `removed` | Records of resources that the specification does not declare and that the plan deletes. The field is absent when there are none. The `Graph:` line calls them `removed from the specification`. `refreshed`, `fresh` and `not_read` count them, and `total` does not. |
+| `removed` | Records of resources that the specification does not declare and that the plan deletes. The field is absent when there are none. The `Scope:` line calls them `removed from the specification`. `refreshed`, `fresh` and `not_read` count them, and `total` does not. |
 | `refreshed` | Records read from the provider during the plan. |
-| `fresh` | Records that were not read because they were within their [refresh age](glossary.md#refresh-age). The `Graph:` line calls them `within refresh age`. |
-| `not_read` | Records that were not read and were older than their refresh age, because the plan did not reach them. The `Graph:` line calls them `not read`. |
+| `fresh` | Records that were not read because they were within their [refresh age](glossary.md#refresh-age). The `Scope:` line calls them `within refresh age`. |
+| `not_read` | Records that were not read and were older than their refresh age, because the plan did not reach them. The `Scope:` line calls them `not read`. |
 | `drifted` | Refreshed records that had changed. |
 | `opened` | Ephemeral resources opened. |
 | `called` | Function calls made. |

@@ -85,7 +85,7 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ```
 
 Every value is checked against every constraint written for it before any provider starts. Set the port of `web` to `80` and the plan stops with exit status 6, naming the bound and both places in the file:

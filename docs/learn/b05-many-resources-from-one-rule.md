@@ -217,12 +217,12 @@ services: {
 ```
 
 ```sh run
-pravo plan | grep -E '^(No changes|Plan|Graph)'
+pravo plan | grep -E '^(No changes|Plan|Scope)'
 ```
 
 ```text out
 No changes. The specification matches the state. 6 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 6 · not read 6
+Scope: planned 0 · skipped 6 · not read 6
 ```
 
 The plan reports `No changes.` and reaches no resource. Sort the services, group them or add a comment between them. The infrastructure does not move.
@@ -273,7 +273,7 @@ names: ["worker", "api", "web"]
 ```
 
 ```sh run
-pravo -C list plan | grep -E '^(  #|Plan|Graph|No changes)'
+pravo -C list plan | grep -E '^(  #|Plan|Scope|No changes)'
 ```
 
 ```text out
@@ -281,7 +281,7 @@ pravo -C list plan | grep -E '^(  #|Plan|Graph|No changes)'
   # conf[1] (local_file) must be replaced
   # conf[2] (local_file) must be replaced
 Plan: 3 to add, 0 to change, 3 to destroy.
-Graph: planned 3 · refreshed 3
+Scope: planned 3 · refreshed 3
 ```
 
 Each address now holds a different service. The file names differ, so every file is replaced. The services did not change, and the plan replaces three files.
@@ -304,7 +304,7 @@ pravo plan --detailed-exitcode >/dev/null && pravo state list | grep -qx conf.ca
 A new key adds two resources, one port and one file. A removed key destroys two.
 
 ::hint
-Read `Graph:` in the plan. It reaches the two new resources and skips the four that did not change. [A10](a10-comprehensions.md) explains why the keys stay stable.
+Read `Scope:` in the plan. It reaches the two new resources and skips the four that did not change. [A10](a10-comprehensions.md) explains why the keys stay stable.
 
 ::solution
 ```cue file=services.cue
@@ -318,7 +318,7 @@ services: {
 ```
 
 ```sh run
-pravo plan | grep -E '^(  #|Plan|Graph)'
+pravo plan | grep -E '^(  #|Plan|Scope)'
 ```
 
 ```text out
@@ -327,7 +327,7 @@ pravo plan | grep -E '^(  #|Plan|Graph)'
   # conf.worker (local_file) will be destroyed
   # port.worker (random_integer) will be destroyed
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · skipped 4 · removed 2 · refreshed 2 · not read 4
+Scope: planned 2 · skipped 4 · removed 2 · refreshed 2 · not read 4
 ```
 
 ```sh run check

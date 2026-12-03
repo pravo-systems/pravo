@@ -389,7 +389,7 @@ func (p *Printer) renderStats(plan *engine.Plan) {
 	if st.Moved > 0 {
 		parts = append(parts, fmt.Sprintf("to move %d", st.Moved))
 	}
-	p.Println(p.C(Dim, "Graph: "+strings.Join(parts, " · ")))
+	p.Println(p.C(Dim, "Scope: "+strings.Join(parts, " · ")))
 	// An apply that stopped halfway left records that no configuration was seen through.
 	var unfinished []string
 	for _, c := range plan.Changes {
@@ -598,7 +598,7 @@ func (p *Printer) value(v tftypes.Value, indent string, sens func([]string) bool
 
 func (p *Printer) renderValue(b *strings.Builder, sym, color string, v tftypes.Value, indent string, sens func([]string) bool, path []string, _ map[string]bool) {
 	if !v.IsKnown() || v.IsNull() || (!v.Type().Is(tftypes.Object{}) && !v.Type().Is(tftypes.Map{})) {
-		b.WriteString(p.value(v, indent, sens, path))
+		b.WriteString(p.fit(b, p.value(v, indent, sens, path)))
 		return
 	}
 	var m map[string]tftypes.Value
@@ -630,7 +630,7 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 	}
 	if !structural(before) || !structural(after) {
 		if before.Equal(after) {
-			b.WriteString(p.value(after, indent, sens, path))
+			b.WriteString(p.fit(b, p.value(after, indent, sens, path)))
 			return
 		}
 		bs, as := p.value(before, indent, sens, path), p.value(after, indent, sens, path)
@@ -640,8 +640,9 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 			b.WriteString(p.C(Dim, "(sensitive, changed)"))
 			return
 		}
+		bs, as = p.fitPair(b, bs, as)
 		b.WriteString(bs)
-		b.WriteString(p.C(Yellow, " -> "))
+		b.WriteString(p.C(Yellow, " → "))
 		b.WriteString(as)
 		return
 	}
@@ -694,7 +695,7 @@ func (p *Printer) renderDiff(b *strings.Builder, before, after tftypes.Value, in
 			continue
 		case bv.Equal(av):
 			p.line(b, " ", "", inner, label)
-			b.WriteString(p.value(av, inner, sens, sub))
+			b.WriteString(p.fit(b, p.value(av, inner, sens, sub)))
 		default:
 			p.line(b, "~", Yellow, inner, label)
 			p.renderDiff(b, bv, av, inner, sens, sub, nil)

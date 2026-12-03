@@ -750,14 +750,14 @@ pravo will perform the following actions:
   # local_file.notes_note_beta will be moved to notes.files.beta (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 9 to move.
-Graph: planned 8 · refreshed 9 · to move 9
+Scope: planned 8 · refreshed 9 · to move 9
 
 Outputs: 3 outputs unchanged.
 ```
 
 Read the plan. Each line says that a record will be renamed and that the object does not change. The summary adds nothing and destroys nothing. The plan deletes and replaces nothing, so the stop rule holds.
 
-The `Graph:` line says `planned 8`. Imported records carry no configuration hash yet, so this plan asks the provider about every one of them, once.
+The `Scope:` line says `planned 8`. Imported records carry no configuration hash yet, so this plan asks the provider about every one of them, once.
 
 The plan writes nothing. It holds the renamed records in memory, so that it compares each one with the specification, and the pravo state keeps the OpenTofu addresses until the first apply renames them:
 
@@ -805,7 +805,7 @@ Read the first non-empty plan from the top. The line that differs from the objec
 | `# server (random_pet) must be replaced` with `~ length: 2 -> 3 # forces replacement` | The translated value differs from the object. | Set the specification to the value that `pravo state show server` prints. |
 | A change on a resource that you did not touch, such as a new default. | The provider is newer than the one OpenTofu applied with. | Pin `$version` to the version in `.terraform.lock.hcl`, run `pravo init`, and plan again. |
 | A progress line says that `hello` does not exist and will be created again, and the plan has `# hello (local_file) will be created`. | The provider cannot find the object. The file is missing, the working directory is another one, or the provider reads another region, account or endpoint. | Run from the directory OpenTofu used. Give the provider the same configuration and credentials. |
-| `Graph: planned 9` and no change | Imported records have no hash yet. | None. The first apply writes it. |
+| `Scope: planned 9` and no change | Imported records have no hash yet. | None. The first apply writes it. |
 
 Do not apply a plan that matches any row except the last. Apply only after the fix in the table has produced an empty plan. The deep dive below runs five of them.
 
@@ -871,9 +871,9 @@ pravo -C t3 plan 2>&1 | grep -E '(must be replaced|forces replacement)'
 
 ```text out
   # server (random_pet) must be replaced
-  ~     length:    2 -> 3 # forces replacement
+  ~     length:    2 → 3 # forces replacement
   # hello (local_file) must be replaced
-  ~     content:              "estate\nHello, acme-dev-charmed-buzzard!\n" -> (known after apply) # forces replacement
+  ~     content:              "estate\nHello, acme-dev-charmed-buzzard!\n" → (known after apply) # forces replacement
 ```
 
 An object that the provider cannot find:
@@ -945,7 +945,7 @@ echo "exit=$?"
 
 ```text out
 No changes. The specification matches the state. 8 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 8 · refreshed 1 · not read 8
+Scope: planned 0 · skipped 8 · refreshed 1 · not read 8
 
 Outputs: 3 outputs unchanged.
 exit=0
@@ -980,7 +980,7 @@ pravo will perform the following actions:
     }
 
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 8 · refreshed 1 · not read 8
+Scope: planned 1 · skipped 8 · refreshed 1 · not read 8
 
 Outputs: 3 outputs unchanged.
 
@@ -1023,7 +1023,7 @@ pravo plan
 
 ```text out
 No changes. The specification matches the state. 9 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 9 · refreshed 1 · not read 9
+Scope: planned 0 · skipped 9 · refreshed 1 · not read 9
 
 Outputs: 3 outputs unchanged.
 ```

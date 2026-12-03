@@ -46,7 +46,7 @@ Not to keep plans and applies short. The state keeps one record for each resourc
 
 ## What do "skipped", "not read" and "within refresh age" mean?
 
-A plan walks the part of the graph a change reaches. A resource whose configuration hash matches the state, and whose provider and schema versions match, is not validated or planned. Its record is not read from the provider either, unless the plan reaches a resource that reads it, the resource sets a refresh age of its own that has run out, or the record has a mark. The `Graph:` line counts what was planned, skipped, refreshed, within its refresh age and not read. `--full` plans every resource, `-refresh=expired` reads every record that is past its refresh age and `-refresh=all` reads every record. See [Plans](../concepts/plans.md#scoped-plans) and [The plan document](plan-document.md#summary-and-stats).
+A plan walks the part of the graph a change reaches. A resource whose configuration hash matches the state, and whose provider and schema versions match, is not validated or planned. Its record is not read from the provider either, unless the plan reaches a resource that reads it, the resource sets a refresh age of its own that has run out, or the record has a mark. The `Scope:` line counts what was planned, skipped, refreshed, within its refresh age and not read. `--full` plans every resource, `-refresh=expired` reads every record that is past its refresh age and `-refresh=all` reads every record. See [Plans](../concepts/plans.md#scoped-plans) and [The plan document](plan-document.md#summary-and-stats).
 
 ## Does a plan find drift in every resource?
 

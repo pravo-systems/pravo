@@ -112,7 +112,7 @@ Output:
 
 ```text
 No changes. The specification matches the state. 1 record was not read, so a change made outside pravo would not show here; run pravo drift to compare it with the infrastructure.
-Graph: planned 0 · skipped 1 · not read 1
+Scope: planned 0 · skipped 1 · not read 1
 port
 ```
 
@@ -183,14 +183,14 @@ Each line of the form `create pet r0 -> r1` is a record and its revision: `pet` 
 Ada's plan, made from a specification that does not have `pet`, wants to remove it. The state is right and her checkout is behind:
 
 ```sh
-pravo -C ada plan 2>&1 | grep -E '^(Plan|Graph):'
+pravo -C ada plan 2>&1 | grep -E '^(Plan|Scope):'
 ```
 
 Output:
 
 ```text
 Plan: 0 to add, 0 to change, 1 to destroy.
-Graph: planned 0 · skipped 1 · removed 1 · refreshed 1 · not read 1
+Scope: planned 0 · skipped 1 · removed 1 · refreshed 1 · not read 1
 ```
 
 Pull before you plan, as you commit before you apply. A plan that destroys something you did not touch is the first sign that the checkout is behind the state.
@@ -204,7 +204,7 @@ Output:
 
 ```text
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 ## Break it: a prefix of its own
@@ -239,14 +239,14 @@ pet:  $random.#Resource.random_pet & {length: 2}
 ```
 
 ```sh
-pravo -C dan plan | grep -E '^(Plan|Graph):'
+pravo -C dan plan | grep -E '^(Plan|Scope):'
 ```
 
 Output:
 
 ```text
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ```
 
 Nothing is wrong, as far as pravo can tell. The prefix `prd` holds no records, so the two resources do not exist there, and the plan creates them. An apply would create a second port and a second pet in the cloud, under a second estate that nobody meant to have. The store is named in the specification, so the mistake is in a file, and a review catches it. Keep the settings in a file of their own, change it rarely, and when a plan wants to create everything you already have, check the prefix before anything else.
@@ -259,7 +259,7 @@ pravo -C dan plan | tail -n 1
 Output:
 
 ```text
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 ## Exercise

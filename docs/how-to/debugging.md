@@ -282,12 +282,12 @@ The reasons name what changed in the specification, what the provider cannot cha
 ```sh run
 sed 's/length: 3/length: 2/' main.cue > main.tmp
 mv main.tmp main.cue
-pravo plan | grep -E '^(No changes|Graph)'
+pravo plan | grep -E '^(No changes|Scope)'
 ```
 
 ```text out
 No changes. Your infrastructure matches the configuration.
-Graph: planned 0 · skipped 2 · within refresh age 2
+Scope: planned 0 · skipped 2 · within refresh age 2
 ```
 
 ## 4. Check whether the real world agrees
@@ -296,15 +296,15 @@ Change the file behind pravo's back.
 
 ```sh run
 echo changed > note.txt
-pravo plan | grep -E '^(No changes|Graph)'
+pravo plan | grep -E '^(No changes|Scope)'
 ```
 
 ```text out
 No changes. Your infrastructure matches the configuration.
-Graph: planned 0 · skipped 2 · within refresh age 2
+Scope: planned 0 · skipped 2 · within refresh age 2
 ```
 
-The plan found nothing, because the record is within its refresh age and pravo did not read the file. `pravo drift` ignores refresh ages, reads every resource and exits 2 when something differs. `-refresh=all` does the same for a plan. A plan that finds nothing among a large estate may also not have looked: the `Graph:` line says how many records it did not read, and `-refresh=expired` reads every record that is past its refresh age.
+The plan found nothing, because the record is within its refresh age and pravo did not read the file. `pravo drift` ignores refresh ages, reads every resource and exits 2 when something differs. `-refresh=all` does the same for a plan. A plan that finds nothing among a large estate may also not have looked: the `Scope:` line says how many records it did not read, and `-refresh=expired` reads every record that is past its refresh age.
 
 ```sh run exit=2
 pravo drift
@@ -319,17 +319,17 @@ Run pravo plan to see what puts them back, or pravo apply to do it.
 ```
 
 ```sh run
-pravo plan -refresh=all | grep -E '^(note|Plan|Graph)'
+pravo plan -refresh=all | grep -E '^(note|Plan|Scope)'
 ```
 
 ```text out
 note: Refreshing state... [id=<id>]
 note: the provider no longer finds it (deleted, or changed into another object): note.txt exists, so it was changed, not deleted; it will be written again from the specification
 Plan: 1 to add (1 after drift), 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 1 · refreshed 2 · drifted 1
+Scope: planned 1 · skipped 1 · refreshed 2 · drifted 1
 ```
 
-`-refresh` takes `age`, the default, `expired`, `false` and `all`. The `Graph:` line counts what a plan read: `refreshed` and `drifted`, and what it did not: `within refresh age` and `not read`.
+`-refresh` takes `age`, the default, `expired`, `false` and `all`. The `Scope:` line counts what a plan read: `refreshed` and `drifted`, and what it did not: `within refresh age` and `not read`.
 
 ## 5. Follow a run in a trace
 

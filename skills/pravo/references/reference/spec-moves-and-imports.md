@@ -114,7 +114,7 @@ pravo will perform the following actions:
   # hello will be moved to greeting (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to move.
-Graph: planned 0 · skipped 2 · not read 2 · to move 1
+Scope: planned 0 · skipped 2 · not read 2 · to move 1
 hello
 pet
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <id>]
@@ -357,7 +357,7 @@ pravo will perform the following actions:
   # n will be imported from id "5,1,10" and matches the specification
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to import.
-Graph: planned 1 · to import 1
+Scope: planned 1 · to import 1
 ```
 
 At the plan, the provider reads the object by id. The plan compares what it read with the configuration and shows the import with any update the specification implies. When the configuration differs, the header ends `and must be replaced` or `and will be updated`, followed by the changes. The plan writes no record: the state is as it was, and a second plan says the same. The apply writes the record of `n`, and carries out the update, if there is one. After the apply the record exists, so the field is not used again, and the same specification works from an empty state. Leave `$import` or remove it in a later change.

@@ -101,7 +101,7 @@ pravo has been initialised. Run "pravo plan" to see what it would do.
     }
 
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1
+Scope: planned 1
 ```
 
 `key` never set a mode. The plan shows `file_permission: "0600"` all the same.
@@ -229,13 +229,13 @@ Add one with: pravo protect rewrap --recovery 3/5
 The first apply creates both files and writes the policy to the state. The plan that adds a policy is not judged by it.
 
 ```sh run
-pravo apply --auto-approve | sed -n '/^Policies/,/^Graph/p;/^Apply complete/p'
+pravo apply --auto-approve | sed -n '/^Policies/,/^Scope/p;/^Apply complete/p'
 ```
 
 ```text out
 Policies: +1 new, ~0 changed, -0 removed.
   + no_delete (sha256:d0fce23004ba)
-Graph: planned 2
+Scope: planned 2
 Policies: +1 new, ~0 changed, -0 removed.
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <txn>]
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <txn>]
@@ -276,7 +276,7 @@ pravo plan --out add.plan | sed -n '/^Plan:/,$p'
 
 ```text out
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 2 · not read 2
+Scope: planned 1 · skipped 2 · not read 2
 Policies: 1 satisfied.
 
 Saved the plan to add.plan. To apply exactly these actions, run:
@@ -344,7 +344,7 @@ pravo plan --out delete.plan 2>&1 | sed -n '/^Plan:/,$p'
 
 ```text out
 Plan: 0 to add, 0 to change, 1 to destroy.
-Graph: planned 0 · skipped 2 · removed 1 · refreshed 1 · not read 2
+Scope: planned 0 · skipped 2 · removed 1 · refreshed 1 · not read 2
 
 Error: the plan violates the policy no_delete@1 (sha256:d0fce23004ba):
 changes.0: note: delete is not allowed:
@@ -415,14 +415,14 @@ log: $files.#Resource.local_file & {
 
 ```sh run
 rm policy.cue
-pravo apply --auto-approve | sed -n '/^Policies/,/^Graph/p;/^Apply/p'
+pravo apply --auto-approve | sed -n '/^Policies/,/^Scope/p;/^Apply/p'
 ls pravo.state/policy
 ```
 
 ```text out
 Policies: +0 new, ~0 changed, -1 removed.
   - no_delete (version 1)
-Graph: planned 0 · skipped 3 · not read 3
+Scope: planned 0 · skipped 3 · not read 3
 Policies: +0 new, ~0 changed, -1 removed.
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <txn>]
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <txn>]
@@ -571,14 +571,14 @@ no_delete: pravo.#Policy & {
 Apply the new text of the policy, then change the content of `key` so that the plan replaces it.
 
 ```sh run
-pravo apply --auto-approve | sed -n '/^Policies/,/^Graph/p'
+pravo apply --auto-approve | sed -n '/^Policies/,/^Scope/p'
 sed -i 's/secret/new secret/' main.cue
 ```
 
 ```text out
 Policies: +0 new, ~1 changed, -0 removed.
   ~ no_delete (version 2, replaced by version 3, sha256:5530c1a63699)
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 Policies: +0 new, ~1 changed, -0 removed.
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <txn>]
 ```

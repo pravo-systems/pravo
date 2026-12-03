@@ -13,8 +13,8 @@ normalize:
     replace: ''
   - pattern: '\[id=[a-z]+-[a-z]+\]'
     replace: '[id=<pet>]'
-  - pattern: '"[a-z]+-[a-z]+" -> '
-    replace: '"<pet>" -> '
+  - pattern: '"[a-z]+-[a-z]+" → '
+    replace: '"<pet>" → '
   - pattern: 'name: "[a-z]+-[a-z]+" → '
     replace: 'name: "<pet>" → '
   - pattern: '\[txn [0-9TZ]+-[0-9a-f]{6}\]'
@@ -118,7 +118,7 @@ pravo -C infra plan | sed -n '/^Plan:/,$p'
 Plan: 1 to add, 0 to change, 0 to destroy.
 Policies: +1 new, ~0 changed, -0 removed.
   + no_destroy (sha256:5530c1a63699)
-Graph: planned 1
+Scope: planned 1
 
 Outputs:
   name: (known after apply)
@@ -150,16 +150,16 @@ pravo will perform the following actions:
 
   # pet (random_pet) must be replaced
   ± pet: {
-  ~     id:        "<pet>" -> (known after apply)
+  ~     id:        "<pet>" → (known after apply)
         keepers:   {
         owner: "platform"
     }
-  ~     length:    2 -> 3 # forces replacement
+  ~     length:    2 → 3 # forces replacement
         separator: "-"
     }
 
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · refreshed 1
+Scope: planned 1 · refreshed 1
 
 Outputs:
   name: "<pet>" → (known after apply)

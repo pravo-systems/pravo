@@ -158,7 +158,7 @@ measure() {
 	if [ -n "$PLANFILE" ] && [ -f "$PLANFILE" ]; then
 		m_plan=$(wc -c <"$PLANFILE" | tr -d ' ')
 	fi
-	m_sum=$(grep -E '^(Plan:|Graph:|No changes|Apply complete|Destroy complete|OpenTofu will|Resources:)' "$m_log" | tr '\n' '|' | sed 's/|$//')
+	m_sum=$(grep -E '^(Plan:|Scope:|Scope:|No changes|Apply complete|Destroy complete|OpenTofu will|Resources:)' "$m_log" | tr '\n' '|' | sed 's/|$//')
 	printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$m_tool" "$m_n" "$m_sc" "$m_rep" "$m_wall" "$m_user" "$m_sys" "$m_rss" "$m_exit" "$m_reads" "$m_locks" "$m_plan" "$m_sum" >>"$RESULTS"
 	printf '%-6s N=%-5s %-28s rep %s  wall %8ss  user %8ss  sys %7ss  rss %6sMB  exit %s  reads %s  locks %s  plan file %s\n' "$m_tool" "$m_n" "$m_sc" "$m_rep" "$m_wall" "$m_user" "$m_sys" "$m_rss" "$m_exit" "$m_reads" "$m_locks" "$m_plan"
 	if [ "$m_exit" != 0 ]; then

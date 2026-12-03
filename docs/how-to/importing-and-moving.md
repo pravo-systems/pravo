@@ -120,7 +120,7 @@ pravo will perform the following actions:
   # server will be moved to primary (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to move.
-Graph: planned 0 · skipped 2 · not read 2 · to move 1
+Scope: planned 0 · skipped 2 · not read 2 · to move 1
 ```
 
 The plan lists the move and writes nothing. The nodes that it plans see the record at `primary`, so `note` is compared with the right record. The state still holds `server` until the apply, which renames the record and does not touch the object:

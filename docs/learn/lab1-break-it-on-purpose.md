@@ -238,7 +238,7 @@ pravo plan --out change.plan
     }
 
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 2 · refreshed 1 · not read 1
+Scope: planned 1 · skipped 2 · refreshed 1 · not read 1
 
 Saved the plan to change.plan. To apply exactly these actions, run:
   pravo apply change.plan
@@ -268,7 +268,7 @@ pravo apply --auto-approve
 ```text out
 ...
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 2 · refreshed 1 · not read 1
+Scope: planned 1 · skipped 2 · refreshed 1 · not read 1
 ...
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed. [txn <txn>]
 ```
@@ -345,7 +345,7 @@ pravo will perform the following actions:
     }
 
 Plan: 0 to add, 0 to change, 1 to destroy.
-Graph: planned 0 · skipped 2 · removed 1 · refreshed 1 · not read 2
+Scope: planned 0 · skipped 2 · removed 1 · refreshed 1 · not read 2
 
 Error: the plan violates the policy no_delete@1 (sha256:a1757b6a34e5):
 changes.0: extra: delete is not allowed:
@@ -387,7 +387,7 @@ pravo plan --reserve 15m
   +     content:              "late\n"
 ...
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 3 · not read 3
+Scope: planned 1 · skipped 3 · not read 3
 Reserved 1 node until <time>.
 Policies: 1 satisfied.
 ```

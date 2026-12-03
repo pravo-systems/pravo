@@ -119,10 +119,10 @@ pravo plan
 
 ```text out
 No changes. Your infrastructure matches the configuration.
-Graph: planned 0 · skipped 2 · within refresh age 2
+Scope: planned 0 · skipped 2 · within refresh age 2
 ```
 
-The `Graph:` line says `2 within refresh age`. Neither record was read.
+The `Scope:` line says `2 within refresh age`. Neither record was read.
 :::
 
 `--refresh=all` reads every resource, whatever its age. The other values are `age`, the default, `expired` and `false`. `expired` reads every record that is past its age, and `false` reads nothing.
@@ -142,10 +142,10 @@ motd: the provider no longer finds it (deleted, or changed into another object);
     }
 
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 1 · refreshed 2 · drifted 1
+Scope: planned 1 · skipped 1 · refreshed 2 · drifted 1
 ```
 
-The plan creates `motd`, and the `Graph:` line counts one drifted resource. `pravo drift` always reads everything and answers with an exit code.
+The plan creates `motd`, and the `Scope:` line counts one drifted resource. `pravo drift` always reads everything and answers with an exit code.
 
 ```sh run exit=2
 pravo drift
@@ -207,13 +207,13 @@ The viewer reads the same mark. `pravo serve` draws `motd` with the outline of a
 The specification is right and the world is wrong. `pravo drift` left a mark on `motd`: the record says that the file is gone, and the plan acts on that without reading the file again.
 
 ```sh run
-pravo plan | grep -E '^(Plan|Graph)'
+pravo plan | grep -E '^(Plan|Scope)'
 pravo apply --auto-approve | tail -n 1
 ```
 
 ```text out
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 1 · within refresh age 2
+Scope: planned 1 · skipped 1 · within refresh age 2
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed. [txn <txn>]
 ```
 

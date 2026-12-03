@@ -133,6 +133,6 @@ pravo will perform the following actions:
   +     filename:             "out/checkout.env"
 ...
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2 · skipped 4 · not read 4
+Scope: planned 2 · skipped 4 · not read 4
 Policies: 1 satisfied.
 ```

@@ -211,7 +211,7 @@ policy tests pass
 The apply writes the policy to the state. The plan that adds it is not judged by it. From then on a plan that replaces `server` is refused:
 
 ```sh run
-pravo -C root plan | sed -n '/^Policies/,/^Graph/p'
+pravo -C root plan | sed -n '/^Policies/,/^Scope/p'
 pravo -C root apply -auto-approve | grep '^Apply complete'
 sed -i 's/length: 2/length: 3/' root/main.cue
 pravo -C root plan 2>&1 | sed -n '/^Error/,$p'
@@ -221,7 +221,7 @@ sed -i 's/length: 3/length: 2/' root/main.cue
 ```text out
 Policies: +1 new, ~0 changed, -0 removed.
   + guard (sha256:<digest>)
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <id>]
 Error: the plan violates the policy guard@1 (sha256:<digest>):
 changes.0: server: replace is not allowed:
@@ -496,7 +496,7 @@ No flag lifts a policy. A rule that has to go is removed from the root. The appl
 
 ```sh run
 rm root/policy.cue
-pravo -C root plan | sed -n '/^Policies/,/^Graph/p'
+pravo -C root plan | sed -n '/^Policies/,/^Scope/p'
 pravo -C root apply --auto-approve | grep '^Apply complete'
 ls root/pravo.state/policy
 ```
@@ -504,7 +504,7 @@ ls root/pravo.state/policy
 ```text out
 Policies: +0 new, ~0 changed, -1 removed.
   - guard (version 3)
-Graph: planned 0 · skipped 3 · not read 3
+Scope: planned 0 · skipped 3 · not read 3
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <id>]
 guard@00000001.json
 guard@00000002.json

@@ -505,7 +505,7 @@ Taught in [B7](../learn/b07-changing-live-infrastructure.md). See [The plan docu
 
 ### scoped plan
 
-A plan that plans only what a change [reaches](#reach), and reads only the records of those resources and of their [inputs](#input). A resource whose configuration hash and provider versions are unchanged is reused from the state without being validated, planned or read. The `Graph:` line counts them.
+A plan that plans only what a change [reaches](#reach), and reads only the records of those resources and of their [inputs](#input). A resource whose configuration hash and provider versions are unchanged is reused from the state without being validated, planned or read. The `Scope:` line counts them.
 
 See [Plans](../concepts/plans.md).
 
