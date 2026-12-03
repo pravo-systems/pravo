@@ -149,6 +149,8 @@ On a terminal, `apply` and `destroy` do not print the `Creating...` and `Creatio
 
 The view is for a person at a terminal. Pipes, files, CI, `TERM=dumb`, `-v`, `--json` and `--markdown` get the lines above, and so does a Windows console that does not read escape sequences. `--progress=live` or `--progress=plain`, or `PRAVO_PROGRESS`, chooses instead of `auto`.
 
+[`pravo discover`](discover.md#pravo-discover) and [`pravo init`](init.md#the-live-view) draw the same kind of block while they work, and leave the same kind of lines behind.
+
 ### Change the specification
 
 Narrow `base` and add `solo`. The plan replaces `base` and `port`, and creates `solo`.

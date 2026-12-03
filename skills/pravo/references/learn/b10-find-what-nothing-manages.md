@@ -94,9 +94,9 @@ servers  demo_server via demo
   3 unmanaged · 0 adopting · 0 acknowledged · 1 managed
 
   UNMANAGED
-    srv-batch-1                   batch-1  pravo discover adopt servers srv-batch-1
-    srv-batch-2                   batch-2  pravo discover adopt servers srv-batch-2
-    srv-web-old                   web-old  pravo discover adopt servers srv-web-old
+    srv-batch-1  batch-1  pravo discover adopt servers srv-batch-1
+    srv-batch-2  batch-2  pravo discover adopt servers srv-batch-2
+    srv-web-old  web-old  pravo discover adopt servers srv-web-old
 ```
 
 Each object the provider listed is set against the state and gets a status:
@@ -172,11 +172,11 @@ servers  demo_server via demo
   1 unmanaged · 0 adopting · 2 acknowledged · 1 managed
 
   UNMANAGED
-    srv-web-old                   web-old  pravo discover adopt servers srv-web-old
+    srv-web-old  web-old  pravo discover adopt servers srv-web-old
 
   ACKNOWLEDGED
-    srv-batch-1                   batch-1  $ack[0] “started and removed by the nightly job”
-    srv-batch-2                   batch-2  $ack[0] “started and removed by the nightly job”
+    srv-batch-1  batch-1  $ack[0] “started and removed by the nightly job”
+    srv-batch-2  batch-2  $ack[0] “started and removed by the nightly job”
 ```
 
 The viewer shows the same run. Run `pravo serve` in this directory and press `d` for the Discovery section: the discovery is a card with its scope, when it ran, and the count of objects by status. The object that nothing accounts for comes first, with a button that opens the resource to adopt it and one that opens the `$ack` entry to copy. The acknowledged objects follow in grey with their reasons, and the managed one is a number.
@@ -221,11 +221,11 @@ servers  demo_server via demo
   0 unmanaged · 1 adopting · 2 acknowledged · 1 managed
 
   ADOPTING
-    srv-web-old                   web-old  by web_old
+    srv-web-old  web-old  by web_old
 
   ACKNOWLEDGED
-    srv-batch-1                   batch-1  $ack[0] “started and removed by the nightly job”
-    srv-batch-2                   batch-2  $ack[0] “started and removed by the nightly job”
+    srv-batch-1  batch-1  $ack[0] “started and removed by the nightly job”
+    srv-batch-2  batch-2  $ack[0] “started and removed by the nightly job”
 ```
 
 Plan, as for any `$import`. The plan reads the object and sets it against the resource:
@@ -315,8 +315,8 @@ servers  demo_server via demo
   0 unmanaged · 0 adopting · 2 acknowledged · 2 managed
 
   ACKNOWLEDGED
-    srv-batch-1                   batch-1  $ack[0] “started and removed by the nightly job”
-    srv-batch-2                   batch-2  $ack[0] “started and removed by the nightly job”
+    srv-batch-1  batch-1  $ack[0] “started and removed by the nightly job”
+    srv-batch-2  batch-2  $ack[0] “started and removed by the nightly job”
 ```
 
 ## Check it from a pipeline

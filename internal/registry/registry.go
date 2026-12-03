@@ -1004,7 +1004,11 @@ func (c *Client) archive(ctx context.Context, src Source, ver string, plat Platf
 	if resp.StatusCode != http.StatusOK {
 		return "", "", "", fmt.Errorf("downloading %s: %s", clean(dl.DownloadURL), clean(resp.Status))
 	}
-	sum, path, err = spool(dir, resp.Body)
+	var body io.Reader = resp.Body
+	if fn, ok := ctx.Value(downloadKey{}).(func(got, size int64)); ok {
+		body = &countingReader{r: resp.Body, size: resp.ContentLength, fn: fn}
+	}
+	sum, path, err = spool(dir, body)
 	if err != nil {
 		return "", "", "", fmt.Errorf("downloading %s: %w", clean(dl.DownloadURL), err)
 	}
@@ -1133,4 +1137,31 @@ func kindOf(m os.FileMode) string {
 		return "socket"
 	}
 	return "special file"
+}
+
+type downloadKey struct{}
+
+// WithDownloadProgress returns a context under which an archive that is downloaded reports
+// how many bytes have come and how many there will be (-1 when the server does not say).
+func WithDownloadProgress(ctx context.Context, fn func(got, size int64)) context.Context {
+	return context.WithValue(ctx, downloadKey{}, fn)
+}
+
+// countingReader reports the bytes that pass, at most ten times a second.
+type countingReader struct {
+	r    io.Reader
+	size int64
+	got  int64
+	last time.Time
+	fn   func(got, size int64)
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.got += int64(n)
+	if now := time.Now(); now.Sub(c.last) >= 100*time.Millisecond {
+		c.last = now
+		c.fn(c.got, c.size)
+	}
+	return n, err
 }

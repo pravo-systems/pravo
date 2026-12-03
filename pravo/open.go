@@ -94,6 +94,9 @@ type Config struct {
 	Identity func(readers []ReaderPublic) (*Identity, error)
 	// Log receives the lines about installing providers. Nil drops them.
 	Log func(msg string)
+	// Event receives the steps of readying the providers (Kind "init"), for a view of them.
+	// Nil drops them.
+	Event func(Event)
 	// Progress receives the progress of a plan or an apply, as a printf format. Nil
 	// drops it.
 	Progress func(format string, args ...any)
@@ -196,6 +199,10 @@ func (w *Workspace) open(ctx context.Context) error {
 	}
 	w.providers = engine.NewProviders(root, w.reg)
 	w.providers.Env = cfg.Env
+	w.providers.Event = cfg.Event
+	if cfg.Event != nil && cfg.Install {
+		cfg.Event(Event{Kind: "init", Phase: "start", Total: len(root.Providers), View: true})
+	}
 	w.providers.Log = func(msg string) {
 		if cfg.Log != nil {
 			cfg.Log(msg)

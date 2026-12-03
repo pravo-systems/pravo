@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -64,10 +65,13 @@ discover adopt" to write the resource that adopts an object.`,
 				rt.out.Println("The specification has no discoveries.")
 				return nil
 			}
+			events, stop := rt.startLive()
+			defer stop()
 			res, err := s.ws.Discover(cmd.Context(), pravo.DiscoverOptions{
-				Names: args, All: all,
-				Error: func(_ string, err error) { rt.out.Printf("%s %s\n", rt.out.C(ui.Red+ui.Bold, "Error:"), err) },
+				Names: args, All: all, Event: events,
+				Error: func(_ string, err error) { rt.say("%s %s", rt.out.C(ui.Red+ui.Bold, "Error:"), err) },
 			})
+			stop()
 			if err != nil {
 				return err
 			}
@@ -284,12 +288,13 @@ func printView(rt *runContext, v *engine.DiscoveryView, showManaged bool) {
 		if group.status == engine.Managed || showManaged {
 			limit = len(items)
 		}
+		lw := leadWidth(items[:min(limit, len(items))])
 		for i, it := range items {
 			if i == limit {
 				rt.out.Printf("    ... and %d more: pravo discover show %s --json\n", len(items)-limit, engine.ShellWord(v.Name))
 				break
 			}
-			rt.out.Printf("    %s\n", itemLine(rt, v, it))
+			rt.out.Printf("    %s\n", itemLine(rt, v, it, lw))
 		}
 	}
 }
@@ -330,14 +335,31 @@ func countsText(rt *runContext, v *engine.DiscoveryView) string {
 	return strings.Join(parts, " · ")
 }
 
-func itemLine(rt *runContext, v *engine.DiscoveryView, it engine.DiscoveredItem) string {
-	// An object that only its whole identity names is called by its display name, and
-	// the identity is in the command that adopts it.
-	lead, name := it.ID, it.Name
+// itemLead is what a row of the listing calls an object by, and the name that goes after it.
+// An object that only its whole identity names is called by its display name, and the
+// identity is in the command that adopts it.
+func itemLead(it engine.DiscoveredItem) (lead, name string) {
+	lead, name = it.ID, it.Name
 	if it.ID == it.Key && name != "" {
 		lead, name = name, ""
 	}
-	line := fmt.Sprintf("%-28s", engine.PlainText(lead))
+	return lead, name
+}
+
+// leadWidth is the column of the first words of the rows of a group, as wide as the
+// longest, so that what follows lines up as the columns of a plan do.
+func leadWidth(items []engine.DiscoveredItem) int {
+	w := 8
+	for _, it := range items {
+		lead, _ := itemLead(it)
+		w = max(w, utf8.RuneCountInString(engine.PlainText(lead)))
+	}
+	return min(w, 44)
+}
+
+func itemLine(rt *runContext, v *engine.DiscoveryView, it engine.DiscoveredItem, lw int) string {
+	lead, name := itemLead(it)
+	line := fmt.Sprintf("%-*s", lw, engine.PlainText(lead))
 	if name != "" {
 		line += "  " + engine.PlainText(name)
 	}

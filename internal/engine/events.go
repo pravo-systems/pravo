@@ -19,9 +19,12 @@ type Event struct {
 	Total   int       `json:"total,omitempty"` // on the start of an apply: how many resources it changes
 	// View marks an event that is for a view of the apply on a terminal: the start and the
 	// end of an apply, and the start of a replacement. The JSON stream does not carry it.
-	View    bool   `json:"-"`
-	Txn     string `json:"txn,omitempty"`
-	TraceID string `json:"trace_id,omitempty"`
+	View bool `json:"-"`
+	// Bytes and Size are how much of a download has come and how much there will be, for
+	// the view of an init. The JSON stream does not carry them.
+	Bytes, Size int64  `json:"-"`
+	Txn         string `json:"txn,omitempty"`
+	TraceID     string `json:"trace_id,omitempty"`
 }
 
 // emit sends an event to the configured sink, if any.

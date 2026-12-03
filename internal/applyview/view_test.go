@@ -262,3 +262,47 @@ func TestPlanNamesOnlyTheSlowOnesAndWritesOneFramePerUpdate(t *testing.T) {
 		t.Errorf("%d frames for 50 resources in half a second, want at most one every 50 ms", n)
 	}
 }
+
+func TestDiscoverBlockShowsTheListingsAndLeavesNothing(t *testing.T) {
+	var buf lockedBuf
+	v := newView(&buf)
+	now := time.Unix(0, 0)
+	v.now = func() time.Time { return now }
+	v.Handle(engine.Event{Kind: "discover", Phase: "start", Total: 2})
+	v.Handle(engine.Event{Kind: "discover", Addr: "vms", Phase: "start"})
+	now = now.Add(time.Second)
+	v.Handle(engine.Event{Kind: "discover", Addr: "buckets", Phase: "start"})
+	v.Handle(engine.Event{Kind: "discover", Addr: "vms", Phase: "done", Total: 7})
+	v.Handle(engine.Event{Kind: "discover", Phase: "end"})
+	out := buf.String()
+	for _, want := range []string{"listing", "buckets", "1/2", "7 found"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the output lacks %q:\n%s", want, out)
+		}
+	}
+	if !strings.HasSuffix(out, "\x1b[J") {
+		t.Errorf("the block is not taken off the screen when the discoveries end: %q", out)
+	}
+}
+
+func TestInitKeepsALineForEachProviderThatIsReady(t *testing.T) {
+	var buf lockedBuf
+	v := newView(&buf)
+	now := time.Unix(0, 0)
+	v.now = func() time.Time { return now }
+	v.Handle(engine.Event{Kind: "init", Phase: "start", Total: 2})
+	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "start", Message: "checking"})
+	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "stage", Message: "fetching"})
+	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "progress", Bytes: 50, Size: 100})
+	now = now.Add(time.Second)
+	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "stage", Message: "generating"})
+	v.Handle(engine.Event{Kind: "init", Addr: "aws", Phase: "done", Message: "hashicorp/aws v5.0.0 · 1 resource type"})
+	v.Handle(engine.Event{Kind: "init", Addr: "kube", Phase: "start", Message: "checking"})
+	v.Close()
+	out := buf.String()
+	for _, want := range []string{"fetching", "50%", "generating", "✓", "ready", "hashicorp/aws v5.0.0", "stopped", "1/2"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the output lacks %q:\n%s", want, out)
+		}
+	}
+}
