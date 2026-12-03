@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/state"
 )
 
@@ -366,5 +368,68 @@ if $environment.on {
 	}
 	if got := about("own"); got != "The field says this." {
 		t.Errorf("the comment on the field wins: %q", got)
+	}
+}
+
+// A plan that pravo serve was started with, from a file, tells the warnings of the resources it changes in the same way
+// that a stored plan does: the graph names them for the plan strip, and the detail of the node carries its warning.
+func TestWarnShowsForAPlanFile(t *testing.T) {
+	dir := t.TempDir()
+	writeSpec(t, dir, notesCUE)
+	st, err := state.Open(filepath.Join(dir, "pravo.state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	tx := st.Begin("apply", "pravo apply")
+	for _, a := range []string{"services.billing", "services.orders"} {
+		r := record(a, "fake_db", `{"name":"`+a+`"}`)
+		if err := st.Set(r, tx.ID()); err != nil {
+			t.Fatal(err)
+		}
+		tx.Record(a, "create", 0, r.Revision)
+	}
+	if err := tx.Finish("applied", "2 created", true); err != nil {
+		t.Fatal(err)
+	}
+	root, err := config.Load(dir, config.LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp, err := root.Fingerprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dbType := fakeSchemas().Type("managed", "fake_db").Block.Type()
+	change := func(addr string) testChange {
+		r := st.Get(addr)
+		return testChange{Addr: addr, Mode: "managed", Type: "fake_db", Name: addr[strings.LastIndex(addr, ".")+1:], Action: "update", ProviderKey: "fake",
+			Prior: pack(t, dbType, map[string]any{"name": addr}), Planned: pack(t, dbType, map[string]any{"name": addr + "-2"}), Config: pack(t, dbType, map[string]any{"name": addr + "-2"}),
+			Reasons: []string{"the specification changed since the last apply"}, PriorRevision: r.Revision, PriorGeneration: r.Generation}
+	}
+	pf := map[string]any{
+		"format": 1, "created": time.Now().UTC(), "command": "pravo plan --out plan.pravo", "lineage": st.Lineage(),
+		"config_fingerprint": fp, "providers": map[string]string{"fake": "1.0.0"}, "actor": "ci@example", "stats": map[string]any{"total": 2},
+		"changes": []testChange{change("services.orders"), change("services.billing")},
+	}
+	data, err := json.Marshal(pf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "plan.pravo")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := start(t, dir, st, Options{PlanFile: path})
+	g := p.graph()
+	if g.Plan == nil || g.Plan.ID != "" {
+		t.Fatalf("the plan of the graph is a file's: %+v", g.Plan)
+	}
+	if len(g.Plan.Notes) != 1 || g.Plan.Notes[0].Addr != "services.orders" || g.Plan.Notes[0].Warn != "Replacing it drops open sessions." {
+		t.Errorf("the warnings of a plan from a file = %+v", g.Plan.Notes)
+	}
+	d := p.detail("services.orders")
+	if d.About == nil || d.About.Warn != "Replacing it drops open sessions." {
+		t.Errorf("the detail carries the warning: %+v", d.About)
 	}
 }

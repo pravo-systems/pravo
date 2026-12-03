@@ -136,3 +136,18 @@ export function aboutSection(a, ctx, title = 'About') {
     a.text ? noteBody(a.text, ctx) : null,
     meta.length ? h('div', { class: 'ameta' }, meta) : null);
 }
+
+// warnOf is the warning of the author of a node ($about.warn) while a plan changes it, "" otherwise. A plan that only reads the node,
+// or finds nothing to change, has nothing to warn about.
+export function warnOf(about, node) {
+  if (!about || !about.warn || !node || !node.action) return '';
+  return node.action === 'no-op' || node.action === 'read' ? '' : about.warn;
+}
+
+// stripNotes are the warnings that the plan strip lists: those of the nodes that the plan changes. The plan is either one of the
+// stored plans (stored, which the graph carries as graphPlan when it is laid over it) or a plan that the server was started with,
+// from a file (fromFile, which the graph carries as its plan and which has no id).
+export function stripNotes(stored, fromFile, graphPlan) {
+  if (stored) return graphPlan && graphPlan.id === stored.id ? graphPlan.notes || null : null;
+  return fromFile && fromFile.notes || null;
+}
