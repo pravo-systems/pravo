@@ -47,7 +47,7 @@ import (
 
 $random: rnd.#Provider
 $local:  loc.#Provider
-$k8s:    k8s.#Provider
+$k8s:    k8s.#Provider & {$version: "3.6.0"}
 
 pet: $random.#Resource.random_pet & {
 	length: 2

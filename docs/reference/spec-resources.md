@@ -151,7 +151,7 @@ import (
 	k8s "pravo.dev/providers/hashicorp/kubernetes"
 )
 
-$k8s: k8s.#Provider
+$k8s: k8s.#Provider & {$version: "3.6.0"}
 
 _manifest: """
 	apiVersion: v1
