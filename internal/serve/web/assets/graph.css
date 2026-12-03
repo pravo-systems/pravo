@@ -99,8 +99,10 @@
 .lod-low .ec { opacity: 0; }
 .lod-far .ge { marker-end: none; marker-start: none; }
 /* the name of a card that is too small for its own: in its place, as large as the card allows (fitCardName) */
-.nmf { display: none; font: 600 13px var(--font-mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; opacity: calc(1 - var(--lab, 1)); pointer-events: none; }
-.lod-low .nmf { display: inline; }
+.nmf { display: none; font: 600 13px var(--font-mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.lod-swap .nmf { display: inline; }
+/* a card that shows its large name shows no other: the name, the type and the caption of the card are hidden (the same name twice, and the caption under it, is a smudge) */
+.lod-swap .fn :is(.nm, .ty, .cap) { display: none; }
 /* far out the text is gone (opacity 0 already): taking it out of the tree makes a heavy picture cheap to zoom */
 .lod-far .node :is(.nm, .ty, .cap, .tile, .mk, .act, .kb), .lod-far .ns-item :is(.nm, .ty, .cap, .cells, .mkc, .pb, .cico, .kb), .lod-far .cluster-item :is(.nm, .ty, .cells, .mkc, .pb, .cico, .kb), .lod-far .ec { display: none; }
 .lod-far .node .ring { animation: none; }
