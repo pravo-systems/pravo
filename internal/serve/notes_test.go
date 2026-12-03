@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/state"
 )
 
@@ -139,7 +141,7 @@ func TestNoteSummary(t *testing.T) {
 		"Version 1.2 is out. Yes.":     "Version 1.2 is out.",
 		"# Title\n\nBody text.":        "Title",
 		"A line\nthat wraps. More.":    "A line that wraps.",
-		strings.Repeat("word ", 60):    strings.TrimSpace(strings.Repeat("word ", 60))[:139] + "…",
+		strings.Repeat("word ", 60):    strings.TrimSpace(strings.Repeat("word ", 48)) + "…",
 		"":                             "",
 		"first paragraph\n\nsecond paragraph is ignored.": "first paragraph",
 	} {
@@ -206,5 +208,228 @@ func TestGlossaryToursAndPolicyExplanationsReachTheViewer(t *testing.T) {
 		if n.Path == "services" && (n.About == nil || n.About.Owner != "payments") {
 			t.Errorf("group about = %+v", n.About)
 		}
+	}
+}
+
+func TestNoteSummaryIsCutAtAWord(t *testing.T) {
+	long := strings.Repeat("The shop edge takes every request from the content network and ", 8) + "ends."
+	got := noteSummaryOf(long)
+	if !strings.HasSuffix(got, "…") || len([]rune(got)) > maxSummary {
+		t.Fatalf("a long first sentence is cut with an ellipsis within %d runes: %d runes, %q", maxSummary, len([]rune(got)), got)
+	}
+	// the text before the ellipsis is whole words of the sentence
+	words := map[string]bool{}
+	for _, w := range strings.Fields(long) {
+		words[w] = true
+	}
+	for _, w := range strings.Fields(strings.TrimSuffix(got, "…")) {
+		if !words[w] {
+			t.Errorf("%q is not a whole word of the sentence: %q", w, got)
+		}
+	}
+	// a sentence that fits is kept whole, with its full stop, and a note with more sentences gives the first
+	if got := noteSummaryOf("The order ledger. It holds every order."); got != "The order ledger." {
+		t.Errorf("first sentence = %q", got)
+	}
+	// a word with no space in it is longer than the limit: it is cut, since nothing else can be
+	if got := noteSummaryOf(strings.Repeat("x", maxSummary+50)); !strings.HasSuffix(got, "…") || len([]rune(got)) > maxSummary {
+		t.Errorf("one long word: %d runes", len([]rune(got)))
+	}
+	// the marks of Markdown are not in a caption
+	if got := noteSummaryOf("A pet that names the **primary** `thing`, see [the runbook](https://x.test/r)."); got != "A pet that names the primary thing, see the runbook." {
+		t.Errorf("marks = %q", got)
+	}
+}
+
+// noteProject serves a specification made of a fake provider and body, whose state holds one record for each address.
+func noteProject(t *testing.T, body string, addrs ...string) *project {
+	t.Helper()
+	dir := t.TempDir()
+	writeSpec(t, dir, notesCUE[:strings.Index(notesCUE, "// The services")]+body)
+	st, err := state.Open(filepath.Join(dir, "pravo.state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	tx := st.Begin("apply", "pravo apply")
+	for _, a := range addrs {
+		r := record(a, "fake_db", `{"name":"`+a+`"}`)
+		if err := st.Set(r, tx.ID()); err != nil {
+			t.Fatal(err)
+		}
+		tx.Record(a, "create", 0, r.Revision)
+	}
+	if err := tx.Finish("applied", "created", true); err != nil {
+		t.Fatal(err)
+	}
+	return start(t, dir, st, Options{})
+}
+
+func TestAboutSummaryIsTheCaptionAndNotTheText(t *testing.T) {
+	p := noteProject(t, `
+// Takes card payments.
+//
+// Every order passes through it. Change it with payments.
+billing: $fake.#Resource.fake_db & {
+	name: "billing"
+	$about: {summary: "Card payments.", owner: "payments"}
+}
+
+// Only a comment.
+orders: $fake.#Resource.fake_db & {name: "orders"}
+
+ledger: $fake.#Resource.fake_db & {
+	name: "ledger"
+	$about: {summary: "The ledger. It has two sentences.", owner: "finance"}
+}
+
+whole: $fake.#Resource.fake_db & {
+	name: "whole"
+	$about: "The note itself."
+}
+`, "billing", "orders", "ledger", "whole")
+	notes := map[string]string{}
+	for _, n := range p.graph().Nodes {
+		notes[n.Addr] = n.Note
+	}
+	if notes["billing"] != "Card payments." {
+		t.Errorf("the summary of $about is the caption: %q", notes["billing"])
+	}
+	if notes["orders"] != "Only a comment." {
+		t.Errorf("a comment alone gives its first sentence: %q", notes["orders"])
+	}
+	d := p.detail("billing")
+	if d.About == nil || !strings.Contains(d.About.Text, "Every order passes through it.") || !strings.Contains(d.About.Text, "Takes card payments.") {
+		t.Fatalf("the doc comment is the text of the note: %+v", d.About)
+	}
+	if strings.Contains(d.About.Text, "Card payments.") {
+		t.Errorf("the summary is the caption and not part of the text: %q", d.About.Text)
+	}
+	if d.About.Summary != "Card payments." || d.About.Owner != "payments" {
+		t.Errorf("billing about = %+v", d.About)
+	}
+	// with no comment the summary is the whole note, as before
+	if d := p.detail("ledger"); d.About == nil || d.About.Text != "The ledger. It has two sentences." || d.About.Summary != "The ledger." || d.About.Owner != "finance" {
+		t.Errorf("ledger about = %+v", d.About)
+	}
+	// a string $about is the note itself
+	if d := p.detail("whole"); d.About == nil || d.About.Text != "The note itself." {
+		t.Errorf("whole about = %+v", d.About)
+	}
+}
+
+func TestCommentAboveAGuardIsTheNoteOfItsField(t *testing.T) {
+	p := noteProject(t, `
+$environment: {on: true}
+
+// The roles AI sessions sign in with.
+if $environment.on {
+	access: {
+		roles: $fake.#Resource.fake_db & {name: "roles"}
+	}
+}
+
+// Zones that only exist when asked for.
+for k, _ in {a: 1} {
+	"zone\(k)": {dns: $fake.#Resource.fake_db & {name: "dns"}}
+}
+
+// Says nothing about either of two fields.
+if $environment.on {
+	left: {l: $fake.#Resource.fake_db & {name: "l"}}
+	right: {r: $fake.#Resource.fake_db & {name: "r"}}
+}
+
+// The guard says this.
+if $environment.on {
+	// The field says this.
+	own: {o: $fake.#Resource.fake_db & {name: "o"}}
+}
+`, "access.roles", "zonea.dns", "left.l", "right.r", "own.o")
+	ns := map[string]*Namespace{}
+	g := p.graph()
+	for i := range g.Namespaces {
+		ns[g.Namespaces[i].Path] = &g.Namespaces[i]
+	}
+	about := func(path string) string {
+		if n := ns[path]; n != nil && n.About != nil {
+			return n.About.Summary
+		}
+		return ""
+	}
+	if got := about("access"); got != "The roles AI sessions sign in with." {
+		t.Errorf("access note = %q", got)
+	}
+	if got := about("zonea"); got != "Zones that only exist when asked for." {
+		t.Errorf("a for guard: zonea note = %q", got)
+	}
+	if got := about("left") + about("right"); got != "" {
+		t.Errorf("a guard that declares two fields gives neither a note: %q", got)
+	}
+	if got := about("own"); got != "The field says this." {
+		t.Errorf("the comment on the field wins: %q", got)
+	}
+}
+
+// A plan that pravo serve was started with, from a file, tells the warnings of the resources it changes in the same way
+// that a stored plan does: the graph names them for the plan strip, and the detail of the node carries its warning.
+func TestWarnShowsForAPlanFile(t *testing.T) {
+	dir := t.TempDir()
+	writeSpec(t, dir, notesCUE)
+	st, err := state.Open(filepath.Join(dir, "pravo.state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	tx := st.Begin("apply", "pravo apply")
+	for _, a := range []string{"services.billing", "services.orders"} {
+		r := record(a, "fake_db", `{"name":"`+a+`"}`)
+		if err := st.Set(r, tx.ID()); err != nil {
+			t.Fatal(err)
+		}
+		tx.Record(a, "create", 0, r.Revision)
+	}
+	if err := tx.Finish("applied", "2 created", true); err != nil {
+		t.Fatal(err)
+	}
+	root, err := config.Load(dir, config.LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp, err := root.Fingerprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dbType := fakeSchemas().Type("managed", "fake_db").Block.Type()
+	change := func(addr string) testChange {
+		r := st.Get(addr)
+		return testChange{Addr: addr, Mode: "managed", Type: "fake_db", Name: addr[strings.LastIndex(addr, ".")+1:], Action: "update", ProviderKey: "fake",
+			Prior: pack(t, dbType, map[string]any{"name": addr}), Planned: pack(t, dbType, map[string]any{"name": addr + "-2"}), Config: pack(t, dbType, map[string]any{"name": addr + "-2"}),
+			Reasons: []string{"the specification changed since the last apply"}, PriorRevision: r.Revision, PriorGeneration: r.Generation}
+	}
+	pf := map[string]any{
+		"format": 1, "created": time.Now().UTC(), "command": "pravo plan --out plan.pravo", "lineage": st.Lineage(),
+		"config_fingerprint": fp, "providers": map[string]string{"fake": "1.0.0"}, "actor": "ci@example", "stats": map[string]any{"total": 2},
+		"changes": []testChange{change("services.orders"), change("services.billing")},
+	}
+	data, err := json.Marshal(pf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "plan.pravo")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := start(t, dir, st, Options{PlanFile: path})
+	g := p.graph()
+	if g.Plan == nil || g.Plan.ID != "" {
+		t.Fatalf("the plan of the graph is a file's: %+v", g.Plan)
+	}
+	if len(g.Plan.Notes) != 1 || g.Plan.Notes[0].Addr != "services.orders" || g.Plan.Notes[0].Warn != "Replacing it drops open sessions." {
+		t.Errorf("the warnings of a plan from a file = %+v", g.Plan.Notes)
+	}
+	d := p.detail("services.orders")
+	if d.About == nil || d.About.Warn != "Replacing it drops open sessions." {
+		t.Errorf("the detail carries the warning: %+v", d.About)
 	}
 }

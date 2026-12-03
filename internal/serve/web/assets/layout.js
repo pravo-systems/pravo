@@ -8,7 +8,7 @@
 import { flow } from './flow.js';
 
 export const G = {
-  W: 224, H: 52, CW: 224, MH: 80, MH2: 94, CTL: 36,
+  W: 224, H: 52, HN: 66, CAP: 14, CW: 224, MH: 80, MH2: 94, CTL: 36,
   GAPX: 50, GAPY: 12,
   PAD: 14, HEAD: 38, LANEGAP: 20,
   TB: 1.5, TL: 1.55,

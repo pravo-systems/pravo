@@ -99,7 +99,7 @@ vault: $local.#Resource.local_file & {
 
 ## About
 
-`$about` is a note for the person who reads the estate in `pravo serve`. A string is the note. A struct has `summary`, `owner`, `runbook` and `warn`, all strings. The viewer shows `warn` on the node while a plan changes it. A comment above the declaration is a note too; see [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md). No provider receives it and no plan changes by it. A package generated before `$about` existed needs `pravo init` to learn it.
+`$about` is a note for the person who reads the estate in `pravo serve`. A string is the note. A struct has `summary`, `owner`, `runbook` and `warn`, all strings. The viewer shows `warn` on the node while a plan changes it. A comment above the declaration is a note too: when both are there the comment is the text, the other fields add to it, and a `summary` is the caption and only the caption; a string `$about` replaces the comment. See [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md). No provider receives it and no plan changes by it. A package generated before `$about` existed needs `pravo init` to learn it.
 
 ```cue
 vault: $local.#Resource.local_file & {
@@ -108,6 +108,30 @@ vault: $local.#Resource.local_file & {
 	$about: {summary: "The vault file.", owner: "platform"}
 }
 ```
+
+`$about` is a regular field of its struct, as `$lifecycle` and `$labels` are. A `for` that iterates a struct sees it as a key, so a group that something iterates cannot carry it:
+
+```cue
+zones: {
+	$about: {summary: "Our zones."} // the loop below makes a "$about" element of this
+	console: {...}
+	apps:    {...}
+}
+caa: {for k, v in zones {"\(k)": v.ttl}}
+```
+
+Put a doc comment on the group instead, since a comment is not a field and no loop sees it, or make the loop skip the keys that start with `$`:
+
+```cue
+// Our zones. Each one gets a CAA record.
+zones: {
+	console: {...}
+	apps:    {...}
+}
+caa: {for k, v in zones if k !~ "^\\$" {"\(k)": v.ttl}}
+```
+
+The comment keeps the summary, and the `owner`, `runbook` and `warn` fields of `$about` need the filter: a doc comment is text alone.
 
 ## Lifecycle
 

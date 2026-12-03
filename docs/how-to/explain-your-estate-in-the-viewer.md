@@ -11,7 +11,7 @@ capture: false
 keywords: "viewer notes documentation comment about readme glossary tour onboarding runbook owner warning"
 ---
 
-`pravo serve` shows what the specification says and what the state holds. It can also show what the people who wrote the specification want a reader to know. Every note on this page is text that an author wrote into the specification, a policy, a README or a command. The viewer never computes a note from a value of the state, so a note holds no secret that its author did not type. It draws a note as plain text with a small Markdown subset: paragraphs, lists, headings, code fences, inline code and links. It sends no markup. [Explore an estate in a browser](explore-your-estate.md) shows the rest of the viewer.
+`pravo serve` shows what the specification says and what the state holds. It can also show what the people who wrote the specification want a reader to know. Every note on this page is text that an author wrote into the specification, a policy, a README or a command. The viewer never computes a note from a value of the state, so a note holds no secret that its author did not type. It draws a note as plain text with a small Markdown subset: paragraphs, bulleted and numbered lists, simple pipe tables, headings, quotes, code fences, **bold**, *italic*, inline code and links. It sends no markup. [Explore an estate in a browser](explore-your-estate.md) shows the rest of the viewer.
 
 `capture: false` is set on this page because a viewer is a browser. Every field below is checked by `pravo validate` like any other part of the specification.
 
@@ -28,7 +28,22 @@ edge: $aws.#Resource.aws_lb & {
 }
 ```
 
-The first sentence is the summary, which the graph shows when you hover over the resource and a card shows as its caption. A resource with a note carries a small mark on its card. The inspector shows the whole note under About. A comment on a group, a definition or a template works the same way. The comments of a generated provider package describe its schema and are not notes.
+The first sentence is the summary, which a card shows as its caption and the graph shows whole when you hover over the resource. Keep it short: a card has room for about two lines, wrapped at a word and ended with an ellipsis when it is longer, and a first sentence of more than 240 characters is cut at a word before it is sent. The marks of Markdown in the summary (`**bold**`, `code`, a link) are left out of the caption. The inspector shows the whole note under About. A comment on a group, a definition or a template works the same way. The comments of a generated provider package describe its schema and are not notes.
+
+On the graph a resource or a group with a note has the summary under its name, in place of the type or the count, which stay in the hover; when the summary is one line, the type or the count takes the second line. A card with a note is a little taller than one without. The caption shows and hides with the name when you zoom. When the picture is so small that a card cannot hold its own name, a group at the top level keeps a large title, with its summary after it as far as it fits, and a closed group says its name on its card.
+
+A field that a guard declares can take the comment above the guard. When the body of an `if` or a `for` declares exactly one field, a comment above the guard is the note of that field, unless the field has a comment of its own:
+
+```cue
+// The roles AI sessions sign in with.
+if $environment.access.aiRoles {
+	access: {
+		// ...
+	}
+}
+```
+
+A guard whose body declares several fields explains none of them. Write the comment on each field.
 
 Write `[[api.services.billing]]` in a note to link to a resource or a group. A click goes there.
 
@@ -48,13 +63,25 @@ edge: $aws.#Resource.aws_lb & {
 }
 ```
 
-`owner` and `runbook` are shown under the note. `warn` is shown on the resource while a plan changes it, and the plan strip lists the warnings of every resource that the plan changes, so that they are read before the apply. A resource that no plan changes does not show its warning. When a doc comment and `$about` are both there, the comment is the text and the fields of `$about` add to it. A `summary` in `$about` is the caption.
+`owner` and `runbook` are shown under the note. `warn` is shown on the resource while a plan changes it, and the plan strip lists the warnings of every resource that the plan changes, so that they are read before the apply. This holds for a plan stored in the state and for a plan file that you opened with `pravo serve --plan plan.pravo`. On the resource the warning stands at the head of both the State tab and the Change tab, which is the tab that opens with a plan. A resource that no plan changes does not show its warning. When a doc comment and `$about` are both there, the comment is the text and the fields of `$about` add to it. A `summary` in `$about` is the caption and only the caption: the About panel shows the comment, and the summary is not repeated in it. A `$about` that is a string is the note itself, and it takes the place of the comment.
+
+`$about` is a regular field of its struct. A `for` over a group sees it as a key, so do not put `$about` on a struct that something iterates: write a doc comment on the group instead (section 1), or skip the key in the loop with `if k !~ "^\\$"`. [Meta fields](../reference/spec-meta-fields.md#about) shows both.
 
 A generated package that was made before this field existed does not know `$about`. Run `pravo init` again to regenerate it.
 
 ## 3. Put a README on the front page
 
 When no resource or group is selected, the viewer shows the project. If the root holds a `README.md`, its text is shown there. The viewer reads a regular file in the root directory and follows no link out of it. It reads at most 64 KiB, and a note of more than 6000 bytes is cut at a line and says so.
+
+The README is drawn with the same subset as every other note. A table is a row of cells between pipes, a row of dashes under it and a row for each line:
+
+```md
+| Group | Owner |
+|-------|-------|
+| net   | platform team |
+```
+
+HTML in a note is shown as text, and an image is not loaded: a link is a link only when it starts with `https://`.
 
 ## 4. Define terms and tours
 
@@ -73,7 +100,7 @@ $tours: "first day": [
 ]
 ```
 
-A term of the glossary is underlined wherever a note says it. A hover shows its sentence. A tour is a list of steps. `at` names a resource or a group, `view` names a section, and `say` is the text. A tour needs `say` in every step: a step without it is left out. The project panel lists the tours, and a click starts one. A strip under the header shows each step and moves the viewer to its place. Escape ends the tour.
+A term of the glossary is underlined wherever a note says it. A hover shows its sentence. A tour is a list of steps. `at` names a resource or a group, `view` names a section, and `say` is the text. A step that names `at` and no `view` goes to the inventory and selects its target, also when the step before it showed another section. A step that names `view` goes to that section. A tour needs `say` in every step: a step without it is left out. The project panel lists the tours, and a click starts one. A strip under the header shows each step and moves the viewer to its place. Escape ends the tour.
 
 The viewer keeps at most 200 terms, 12 tours and 40 steps in a tour.
 

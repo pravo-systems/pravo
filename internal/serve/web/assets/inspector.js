@@ -10,7 +10,7 @@ import { codeWindow, kindLabel } from './ui.js';
 import { StateView, withheld, unknownEl, timeRow } from './values.js';
 import { projectPanel, namespacePanel } from './panels.js';
 import { avatar, statusChip, conflictAt } from './plans.js';
-import { aboutSection, inline, linkify, makeCtx } from './notes.js';
+import { aboutSection, inline, linkify, makeCtx, warnOf } from './notes.js';
 
 const TABS = [
   { key: 'state', label: 'State' },
@@ -538,15 +538,24 @@ export class Inspector {
     return wrap;
   }
 
+  // planWarn is the warning that the author of a node wrote ($about.warn), shown at the head of the State and of the Change tab while
+  // a plan changes the node, whether the plan is stored in the state or was opened from a file: the Change tab is the one that
+  // opens with a plan, so a warning that only the State tab held was never read
+  planWarn(d, node, ctx = makeCtx(this.model)) {
+    const warn = warnOf(d.about, node);
+    if (!warn) return null;
+    return h('section', { class: 'sec warnnote' }, h('h3', { class: 'h' }, 'Read before applying'), h('p', null, inline(warn, ctx)));
+  }
+
   statePane(d, node) {
     if (isOut(node)) return this.outputPane(d);
     if (d.as_of) return this.asOfStatePane(d);
     const wrap = h('div', { class: 'pane state-pane' });
     const ctx = makeCtx(this.model);
-    const planned = node.action && node.action !== 'no-op' && node.action !== 'read';
     // what the author wrote for the node, and what the viewer can say about why it is there; a warning that the author wrote
     // shows first while a plan changes the node, because that is when it matters
-    if (d.about && d.about.warn && planned) wrap.append(h('section', { class: 'sec warnnote' }, h('h3', { class: 'h' }, 'Read before applying'), h('p', null, inline(d.about.warn, ctx))));
+    const warn = this.planWarn(d, node, ctx);
+    if (warn) wrap.append(warn);
     const about = aboutSection(d.about, ctx);
     if (about) wrap.append(about);
     if ((d.why || []).length) wrap.append(h('section', { class: 'sec why' }, h('h3', { class: 'h' }, 'Why it is here'), h('p', null, inline(d.why.join(' '), ctx))));
@@ -766,10 +775,14 @@ export class Inspector {
       const pane = h('div', { class: 'pane' }, h('div', { class: 'blank' }, icon('info'), h('p', null, node.action === 'no-op' ? 'The plan ran this resource and found nothing to change.' : node.action ? 'The plan has no attribute changes for this resource.' : 'The loaded plan did not run this resource. It was not read.')));
       const open = this.openPlans(node);
       if (open) pane.append(open);
+      const w = this.planWarn(d, node);
+      if (w) pane.prepend(w);
       return pane;
     }
     const a = actionOf(c.action);
     const wrap = h('div', { class: 'pane' });
+    const warn = this.planWarn(d, node);
+    if (warn) wrap.append(warn);
     wrap.append(h('section', { class: 'sec' },
       h('div', { class: 'chg-head' }, h('span', { class: 'b ' + actClass(c.action) }, h('span', { class: 'sq ' + (a ? a.cls : '') }), a ? a.label : c.action),
         c.action === 'replace' ? h('span', { class: 'dim' }, 'destroyed and created again') : null,

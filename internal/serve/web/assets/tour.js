@@ -5,6 +5,16 @@
 import { h, clear } from './util.js';
 import { makeCtx, inline } from './notes.js';
 
+// tourView is the view that a step of a tour shows, given the view that is on screen; '' when the step leaves it as it is. A step
+// that names a view goes to it. A step that names a place and no view goes to the inventory, since a resource and a group are
+// there, and stays in the list when that is the inventory the reader has open: a step after one that showed another section
+// does not stay in that section. A step with neither stays where it is.
+export function tourView(st, current) {
+  if (st.view) return st.view === current ? '' : st.view;
+  if (!st.at || current === 'graph' || current === 'list') return '';
+  return 'graph';
+}
+
 export class TourStrip {
   constructor(el, cb) {
     this.el = el;

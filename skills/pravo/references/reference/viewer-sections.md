@@ -40,7 +40,7 @@ The Inventory draws the estate. Every node is one of the specification and of th
 
 ### The graph
 
-A group is drawn as a lane while it is open, with its resources and the groups inside it, and as a card while it is closed. A card says how many resources and groups it holds, shows one small square for each resource in the colour of its state, and carries a lock with the number of resources that hold withheld values. A click on a card opens the group and moves the view to it; the Zoom out button then returns to the view the click left.
+A group is drawn as a lane while it is open, with its resources and the groups inside it, and as a card while it is closed. A card says how many resources and groups it holds, shows one small square for each resource in the colour of its state, and carries a lock with the number of resources that hold withheld values. A click on a card opens the group and moves the view to it; the Zoom out button then returns to the view the click left. When the picture is too small for the name of a card, the card says its name in a size that the screen can read, as far as the card is wide, and a lane at the top level keeps a large title, followed by the caption of its group when there is room.
 
 *Figure: A group open among closed ones. network and edge are cards; api is open, with billing open inside its services lane and orders and search closed.*
 
@@ -109,7 +109,7 @@ The History tab lists the transactions that wrote the node, applies and imports 
 
 ### Notes
 
-A resource or group with a note carries a mark on its card, and the inspector shows the note under About, with the owner and the runbook of `$about`. The graph shows the summary on hover. While a plan changes a resource, its `$about.warn` is shown on top of the inspector, and the plan strip names the first warning and counts the rest. The section Why it is here lists where the specification writes the resource, who created it with what reason, the last change, the labels and how many resources depend on it. With nothing selected the project panel shows the `README.md` of the root and the tours of `$tours`; a tour moves the viewer from place to place. Terms of `$glossary` are underlined in notes. See [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md).
+A resource or group with a note shows the first sentence of it as the caption of its card, under the name, in place of the type or the count, and the hover shows the whole sentence. The inspector shows the note under About, with the owner and the runbook of `$about`. While a plan changes a resource, its `$about.warn` is shown on top of the State and the Change tab of the inspector, and the plan strip names the first warning and counts the rest; a plan from a file (`pravo serve --plan plan.pravo`) shows them as a stored plan does. The section Why it is here lists where the specification writes the resource, who created it with what reason, the last change, the labels and how many resources depend on it. With nothing selected the project panel shows the `README.md` of the root and the tours of `$tours`; a tour moves the viewer from place to place. Terms of `$glossary` are underlined in notes. See [Explain your estate in the viewer](../how-to/explain-your-estate-in-the-viewer.md).
 
 ### A plan over the graph
 

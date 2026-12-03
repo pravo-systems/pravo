@@ -60,6 +60,10 @@
 .lane .band { fill: hsl(var(--th) var(--tn-s) var(--tn-l) / var(--tn-a)); stroke: hsl(var(--th) var(--tn-s) var(--tn-l) / .3); stroke-width: 1; vector-effect: non-scaling-stroke; transition: stroke var(--t-fast), fill var(--t-fast); }
 .lane-head .hit { fill: transparent; cursor: pointer; }
 .lane-head .hs { transform: scale(min(var(--ls, 1), var(--cap, 1))); transform-origin: 0 0; }
+/* a group at the top level keeps its title larger when the picture is small */
+.lane-head:not(.deep) .hs { transform: scale(min(var(--lt, 1), var(--cap, 1))); }
+.bandcap { font: 400 11px var(--font-mono); fill: var(--text-2); }
+.bandcap { paint-order: stroke; stroke: color-mix(in srgb, hsl(var(--th) var(--tn-s) var(--tn-l)) 11%, var(--bg)); stroke-width: 3px; stroke-linejoin: round; }
 .bandl { font: 600 13px var(--font-mono); letter-spacing: .01em; fill: hsl(var(--th) var(--tn-s) var(--tn-text)); transition: fill var(--t-fast); }
 .bandc { font: 500 11.5px var(--font-mono); fill: var(--text-3); }
 .bandl, .bandc { paint-order: stroke; stroke: color-mix(in srgb, hsl(var(--th) var(--tn-s) var(--tn-l)) 11%, var(--bg)); stroke-width: 3px; stroke-linejoin: round; }
@@ -94,8 +98,11 @@
 .has-sel .ec:not(.up, .down) { opacity: .2; }
 .lod-low .ec { opacity: 0; }
 .lod-far .ge { marker-end: none; marker-start: none; }
+/* the name of a card that is too small for its own: in its place, as large as the card allows (fitCardName) */
+.nmf { display: none; font: 600 13px var(--font-mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; opacity: calc(1 - var(--lab, 1)); pointer-events: none; }
+.lod-low .nmf { display: inline; }
 /* far out the text is gone (opacity 0 already): taking it out of the tree makes a heavy picture cheap to zoom */
-.lod-far .node :is(.nm, .ty, .tile, .mk, .act, .kb), .lod-far .ns-item :is(.nm, .ty, .cells, .mkc, .pb, .cico, .kb), .lod-far .cluster-item :is(.nm, .ty, .cells, .mkc, .pb, .cico, .kb), .lod-far .ec { display: none; }
+.lod-far .node :is(.nm, .ty, .cap, .tile, .mk, .act, .kb), .lod-far .ns-item :is(.nm, .ty, .cap, .cells, .mkc, .pb, .cico, .kb), .lod-far .cluster-item :is(.nm, .ty, .cells, .mkc, .pb, .cico, .kb), .lod-far .ec { display: none; }
 .lod-far .node .ring { animation: none; }
 
 /* ---- items ---- */
@@ -106,6 +113,8 @@
 .node .box, .ns-item .box, .cluster-item .box, .ctl-item .box { stroke: var(--g-edge); stroke-width: 1; vector-effect: non-scaling-stroke; transition: stroke var(--t-fast), fill var(--t-fast); }
 .node .nm { font: 500 14px var(--font-mono); fill: var(--text); opacity: var(--lab); transition: opacity .2s; }
 .node .ty { font: 400 11px var(--font-mono); fill: var(--text-3); opacity: var(--sub); transition: opacity .2s; }
+/* the caption of a card is the first sentence of its note: it shows and hides with the name */
+.node .cap { font: 400 11px var(--font-mono); fill: var(--text-2); opacity: var(--lab); transition: opacity .2s; }
 .node .halo, .ns-item .halo, .cluster-item .halo { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity .25s; }
 .node .ring { fill: none; stroke: var(--change); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; animation-delay: calc(var(--i, 0) * -230ms); }
 .node.a-create .ring { stroke: var(--accent); } .node.a-delete .ring, .node.gone .ring { stroke: var(--conflict); }
@@ -192,6 +201,7 @@
 .ns-item .stack { stroke: hsl(var(--th) var(--tn-s) var(--tn-l) / .3); }
 .ns-item .nm, .cluster-item .nm { font: 600 16px var(--font-mono); fill: var(--text); opacity: var(--lab); transition: opacity .2s; }
 .ns-item .ty, .cluster-item .ty { font: 400 12px var(--font-mono); fill: var(--text-3); opacity: var(--sub); transition: opacity .2s; }
+.ns-item .cap { font: 400 12px var(--font-mono); fill: var(--text-2); opacity: var(--lab); transition: opacity .2s; }
 .ns-item .cico { color: hsl(var(--th) var(--tn-s) var(--tn-text)); } .cluster-item .cico { color: var(--text-2); }
 .ns-item .cico .gs { stroke-width: 2; }
 .ns-item:hover .box, .cluster-item:hover .box, .ns-item.hov .box, .cluster-item.hov .box { stroke: var(--g-edge-hi); }
@@ -251,6 +261,7 @@
 .gtip.in { opacity: 1; }
 .gtip-addr { font: 600 var(--fs-3)/1.3 var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .gtip-type { margin-top: .12rem; font: 400 var(--fs-2)/1.3 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
+.gtip-note { margin-top: .35rem; font: 400 var(--fs-2)/1.4 var(--font-sans, inherit); color: var(--text-2); max-width: 28ch; }
 .gtip-row { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .5rem; }
 .gtip .gchip { font: 600 var(--fs-1)/1 var(--font-mono); padding: .22rem .42rem; border-radius: 0; border: 1px solid var(--line-strong); color: var(--text-2); background: var(--surface-2); }
 .gtip .gchip.a-create { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-wash); }

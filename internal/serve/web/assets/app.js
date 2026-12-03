@@ -8,7 +8,8 @@ import { GraphView, Minimap } from './graph.js';
 import { Pills } from './pills.js';
 import { ListView } from './list.js';
 import { Inspector } from './inspector.js';
-import { TourStrip } from './tour.js';
+import { TourStrip, tourView } from './tour.js';
+import { stripNotes } from './notes.js';
 import { Plans, planStrip, avatar, statusLabel } from './plans.js';
 import { AccessView } from './access.js';
 import { DiscoveryView } from './discovery.js';
@@ -425,7 +426,8 @@ function renderPlans() {
     onList: p ? () => openPlan(p.id) : null,
     signatures: p && S.graph && S.graph.plan && S.graph.plan.id === p.id ? S.graph.plan.signatures : null,
     approvals: p && S.graph && S.graph.plan && S.graph.plan.id === p.id ? S.graph.plan.approvals : null,
-    notes: p && S.graph && S.graph.plan && S.graph.plan.id === p.id ? S.graph.plan.notes : null,
+    // the warnings of the nodes that the plan changes: of a stored plan that is laid over the graph, and of a plan from a file
+    notes: stripNotes(p, gp, S.graph && S.graph.plan),
     onClear: p ? () => selectPlan(null) : null,
   });
 }
@@ -752,7 +754,8 @@ function startTour(name) {
 }
 
 function goTour(st) {
-  if (st.view && st.view !== S.view) setView(st.view);
+  const view = tourView(st, S.view);
+  if (view) setView(view);
   if (!st.at || !S.model) return;
   if (S.model.nodes.has(st.at)) selectNode(st.at, { center: true });
   else if (S.model.namespaces.has(st.at)) selectNamespace(st.at, { center: true });

@@ -3,11 +3,15 @@ package serve
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/parser"
+	"cuelang.org/go/cue/token"
 )
 
 // About is a note that an author wrote for a person who reads the estate in the viewer: a doc comment above a
@@ -25,6 +29,9 @@ type About struct {
 	Runbook string `json:"runbook,omitempty"`
 	// Warn is shown while a plan changes the node, and in the summary of a plan that changes it.
 	Warn string `json:"warn,omitempty"`
+
+	// whole says that the note is all that $about holds, a string, which a doc comment does not add to.
+	whole bool
 }
 
 // readmeNames are the file names that the viewer takes for the README of the project, in order.
@@ -33,18 +40,20 @@ var readmeNames = []string{"README.md", "readme.md", "Readme.md"}
 const (
 	// maxNoteText bounds one note, in bytes. A longer one is cut at a line and says so.
 	maxNoteText = 6000
-	// maxSummary bounds the summary, in runes.
-	maxSummary = 140
+	// maxSummary bounds the summary, in runes. A longer first sentence is cut at the last word that fits, with an ellipsis.
+	maxSummary = 240
 	// maxReadme bounds the README that is read, in bytes.
 	maxReadme = 64 << 10
 )
 
 // noteSummaryOf is the first sentence of a note: up to the first full stop that ends a word or the first blank line,
-// at most maxSummary runes, white space collapsed.
+// white space collapsed and the marks of Markdown that a caption cannot draw (emphasis, code, a link) taken out. A
+// sentence of more than maxSummary runes is cut at a word, never inside one.
 func noteSummaryOf(text string) string {
 	para, _, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
 	para = strings.Join(strings.Fields(para), " ")
 	para = strings.TrimLeft(para, "#> ")
+	para = summaryMarks.ReplaceAllString(para, "$1$2$3")
 	runes := []rune(para)
 	for i, r := range runes {
 		if (r == '.' || r == '!' || r == '?') && (i+1 == len(runes) || unicode.IsSpace(runes[i+1])) {
@@ -52,11 +61,23 @@ func noteSummaryOf(text string) string {
 			break
 		}
 	}
-	if len(runes) > maxSummary {
-		runes = append(runes[:maxSummary-1], '…')
+	if len(runes) <= maxSummary {
+		return string(runes)
 	}
-	return string(runes)
+	// the ellipsis takes a rune: keep the words that end within the first maxSummary-1
+	head, next := runes[:maxSummary-1], runes[maxSummary-1]
+	if unicode.IsSpace(next) {
+		return strings.TrimRight(string(head), " ,;:-") + "…"
+	}
+	// the cut falls inside a word: back to the end of the one before it
+	if cut := strings.LastIndexFunc(string(head), unicode.IsSpace); cut > 0 {
+		return strings.TrimRight(string(head)[:cut], " ,;:-") + "…"
+	}
+	return string(head) + "…"
 }
+
+// summaryMarks are the marks of Markdown that the summary drops, keeping their text: **bold**, *italic*, `code` and [text](link).
+var summaryMarks = regexp.MustCompile("\\*\\*([^*\\n]+)\\*\\*|`([^`\\n]+)`|\\[([^\\]\\n]+)\\]\\([^)\\s]*\\)")
 
 // clipNote cuts a note that is too long at a line break.
 func clipNote(text string) string {
@@ -94,7 +115,81 @@ func (ss *specState) docNote(v cue.Value) *About {
 			parts = append(parts, t)
 		}
 	}
+	if len(parts) == 0 {
+		// a field that is declared inside an if or a for has no comment of its own, and the comment above the guard is its note
+		if f, ok := v.Source().(*ast.Field); ok {
+			if t := ss.guardDoc(f.Pos()); t != "" {
+				parts = append(parts, t)
+			}
+		}
+	}
 	return newAbout(strings.Join(parts, "\n\n"))
+}
+
+// guardDoc is the comment above the if or the for that declares the field at pos, when the body of the guard declares that
+// field and no other: the guard exists for the field, and the comment says what it is. The comment is the note of the field
+// when the field has none of its own, so that "// The roles AI sessions sign in with." above "if $environment.x {" explains
+// the struct that the guard makes. A guard that declares several fields has no such field, and its comment stays where the
+// author put it. Only a file of the specification is read, and not a generated one.
+func (ss *specState) guardDoc(pos token.Pos) string {
+	file := pos.Filename()
+	if file == "" || !pos.IsValid() || ss.fileKind(file) != "file" || !ss.allowed[filepath.Clean(file)] {
+		return ""
+	}
+	ss.guardMu.Lock()
+	defer ss.guardMu.Unlock()
+	docs, ok := ss.guardDocs[file]
+	if !ok {
+		docs = guardDocsOf(file)
+		if ss.guardDocs == nil {
+			ss.guardDocs = map[string]map[int]string{}
+		}
+		ss.guardDocs[file] = docs
+	}
+	return docs[pos.Offset()]
+}
+
+// guardDocsOf reads a file and maps the offset of each field that is the only one of the body of an if or a for to the
+// comment above that guard.
+func guardDocsOf(file string) map[int]string {
+	fi, err := os.Stat(file)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxSourceFile {
+		return nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil
+	}
+	f, err := parser.ParseFile(file, data, parser.ParseComments)
+	if err != nil {
+		return nil
+	}
+	docs := map[int]string{}
+	ast.Walk(f, func(n ast.Node) bool {
+		c, ok := n.(*ast.Comprehension)
+		if !ok {
+			return true
+		}
+		body, ok := c.Value.(*ast.StructLit)
+		if !ok || len(body.Elts) != 1 {
+			return true
+		}
+		field, ok := body.Elts[0].(*ast.Field)
+		if !ok {
+			return true
+		}
+		var parts []string
+		for _, cg := range ast.Comments(c) {
+			if cg.Doc {
+				parts = append(parts, strings.TrimSpace(cg.Text()))
+			}
+		}
+		if t := strings.TrimSpace(strings.Join(parts, "\n\n")); t != "" {
+			docs[field.Pos().Offset()] = t
+		}
+		return true
+	}, nil)
+	return docs
 }
 
 // aboutField reads $about of a value: a string is the note, a struct has the fields summary, owner, runbook and warn.
@@ -105,7 +200,11 @@ func (ss *specState) aboutField(v cue.Value) *About {
 		return nil
 	}
 	if s, err := f.String(); err == nil {
-		return newAbout(s)
+		a := newAbout(s)
+		if a != nil {
+			a.whole = true
+		}
+		return a
 	}
 	str := func(name string) string {
 		x := f.LookupPath(cue.MakePath(cue.Str(name)))
@@ -134,20 +233,23 @@ func clipLine(s string) string {
 	return s
 }
 
-// noteOf is the note of the declaration at v: $about when the author wrote one, joined with the doc comment. When
-// both exist the doc comment is the text and the fields of $about add to it; a summary in $about wins as the caption.
+// noteOf is the note of the declaration at v: the doc comment and $about together. When both exist the doc comment is the
+// text, the fields of $about (owner, runbook, warn) add to it, and a summary in $about is the caption and only the caption.
+// A $about that is a string is the note itself and takes the place of the comment.
 func (ss *specState) noteOf(v cue.Value) *About {
 	doc, field := ss.docNote(v), ss.aboutField(v)
 	switch {
 	case field == nil:
 		return doc
-	case doc == nil:
+	case doc == nil || field.whole:
 		return field
 	}
-	if field.Text == "" {
-		field.Text, field.Summary = doc.Text, doc.Summary
+	out := *field
+	out.Text = doc.Text
+	if field.Summary == "" {
+		out.Summary = doc.Summary
 	}
-	return field
+	return &out
 }
 
 // noteAt is noteOf for the value at a path of the specification; the caller holds no lock on the evaluation.
