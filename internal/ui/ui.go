@@ -3,7 +3,6 @@ package ui
 
 import (
 	"fmt"
-	"golang.org/x/term"
 	"io"
 	"maps"
 	"os"
@@ -19,6 +18,7 @@ import (
 	cuejson "cuelang.org/go/encoding/json"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/mattn/go-isatty"
+	"golang.org/x/term"
 
 	"github.com/pravo-systems/pravo/internal/convert"
 	"github.com/pravo-systems/pravo/internal/engine"

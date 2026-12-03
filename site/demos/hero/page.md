@@ -40,6 +40,9 @@ pravo plan
 ```text out
 pravo will perform the following actions:
 
+  +  api.file  local_file  create
+  +  web.file  local_file  create
+
   # api.file (local_file) will be created
   + api: file: {
 ...
