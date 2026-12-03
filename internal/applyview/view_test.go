@@ -209,12 +209,12 @@ func TestPlanBlockShowsWorkAndLeavesNothing(t *testing.T) {
 	v.Handle(engine.Event{Kind: "plan", Addr: "net.vpc", Phase: "done", Message: "create"}) // a second walk
 	v.Handle(engine.Event{Kind: "plan", Phase: "end"})
 	out := buf.String()
-	for _, want := range []string{"planning", "refreshing", "1/3", "+1", "lb.main"} {
+	for _, want := range []string{"planning", "refreshing", "1 of 3", "+ 1 to create", "lb.main"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "2/3") {
+	if strings.Contains(out, "2 of 3") {
 		t.Errorf("a resource that was decided twice is counted twice:\n%s", out)
 	}
 	if !strings.HasSuffix(strings.TrimSuffix(out, syncOff), "\x1b[J") {

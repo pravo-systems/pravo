@@ -403,6 +403,12 @@ func (v *View) draw() {
 	}
 	v.last = v.now()
 	v.erase()
+	if v.plan {
+		frame, n := v.planFrame()
+		v.print(frame)
+		v.block = n
+		return
+	}
 	var b strings.Builder
 	n := 0
 	fl := make([]*flight, 0, len(v.order))
@@ -411,18 +417,6 @@ func (v *View) draw() {
 	}
 	sort.SliceStable(fl, func(i, j int) bool { return fl[i].start.Before(fl[j].start) })
 	limit, more := maxFlies, "in flight"
-	if v.plan {
-		// A plan reads hundreds of resources that each take a moment: listing them is a
-		// flicker, not information. Only the ones that take long are named; the bar counts the rest.
-		limit, more = maxSlow, "slow"
-		slow := fl[:0:0]
-		for _, f := range fl {
-			if v.now().Sub(f.start) >= slowAfter {
-				slow = append(slow, f)
-			}
-		}
-		fl = slow
-	}
 	for i, f := range fl {
 		if i == limit {
 			fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("and %d more %s", len(fl)-limit, more)))
@@ -431,11 +425,6 @@ func (v *View) draw() {
 		}
 		spin := frames[(v.frame+i)%len(frames)]
 		b.WriteString(v.row(spin, cyan, f.addr, ing(f.kind), v.since(f.start), "") + "\n")
-		n++
-	}
-	if v.plan && n == 0 && len(v.flying) > 0 {
-		// nothing is slow yet: say what the bar is counting instead of leaving a gap
-		fmt.Fprintf(&b, "    %s\n", v.c(dim, fmt.Sprintf("reading %d resources at once", len(v.flying))))
 		n++
 	}
 	// the rows that are not in flight any more are blank, so that the bar stays where it was
@@ -449,23 +438,10 @@ func (v *View) draw() {
 	v.block = n
 }
 
-// found is what a plan has decided so far, as the symbols of the lines of the
-// summary: only the changes, a resource that stays is only counted by the bar.
-func (v *View) found() string {
-	var b strings.Builder
-	for _, k := range []string{"create", "update", "replace", "delete"} {
-		if n := v.tally[k]; n > 0 {
-			sym, color := symbol(k)
-			b.WriteString("  " + v.c(color, fmt.Sprintf("%s%d", sym, n)))
-		}
-	}
-	return b.String()
-}
-
 func (v *View) bar() string {
 	elapsed := v.c(dim, v.since(v.began))
 	if v.total <= 0 {
-		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed) + v.found()
+		return fmt.Sprintf("  %s %d done  %s", v.c(dim, "■"), v.done, elapsed)
 	}
 	fill := v.done * barWidth / v.total
 	if fill > barWidth {
@@ -477,9 +453,6 @@ func (v *View) bar() string {
 		s += "  " + v.c(red, fmt.Sprintf("%d failed", v.failed))
 	}
 	s += "  " + elapsed
-	if v.plan {
-		s += v.found()
-	}
 	return s
 }
 
