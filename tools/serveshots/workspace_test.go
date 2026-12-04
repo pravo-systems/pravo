@@ -79,10 +79,10 @@ func fakePravo(args []string) int {
 		return 0
 	case "drift":
 		fmt.Println("Drift. 2 of 47 resources changed outside pravo:")
-		fmt.Println("  api.cache.config: create")
+		fmt.Println("  +  api.cache.config  local_file  create    gone")
 		fmt.Println("    - refresh found the real state differs from the state (drift)")
 		if os.Getenv("SERVESHOTS_FAKE_DRIFT_MISSING") == "" {
-			fmt.Println("  network.dns.records: create")
+			fmt.Println("  +  network.dns.records  local_file  create    gone")
 			fmt.Println("    - refresh found the real state differs from the state (drift)")
 		}
 		return 2
@@ -325,9 +325,9 @@ func TestMustRunReportsTheOutput(t *testing.T) {
 
 func TestDriftAddrs(t *testing.T) {
 	out := `Drift. 2 of 47 resources changed outside pravo:
-  api.cache.config: create
+  +  api.cache.config  local_file  create    gone
     - refresh found the real state differs from the state (drift)
-  network.dns.records: create
+  +  network.dns.records  local_file  create    gone
     - refresh found the real state differs from the state (drift)
 `
 	got := driftAddrs(out)
