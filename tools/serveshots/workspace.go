@@ -680,10 +680,11 @@ func storedID(out string) string {
 	return ""
 }
 
-var driftLineRe = regexp.MustCompile(`(?m)^  ([^\s:]+): \S+$`)
+var driftLineRe = regexp.MustCompile(`(?m)^  \S  (\S+)  +\S+  +\S+`)
 
 // driftAddrs reads the addresses that pravo drift lists: lines of the form
-// "  api.cache.config: create".
+// "  +  api.cache.config  local_file  create    gone": the mark of what the
+// plan does, the address, the kind of resource, the action and what was found.
 func driftAddrs(out string) map[string]bool {
 	m := map[string]bool{}
 	for _, sub := range driftLineRe.FindAllStringSubmatch(out, -1) {
