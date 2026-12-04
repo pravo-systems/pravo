@@ -63,7 +63,7 @@ Providers:
 pravo has been initialised. Run "pravo plan" to see what it would do.
 ...
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ...
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <txn>]
 ```
@@ -109,21 +109,21 @@ pravo will perform the following actions:
 
   # release (random_integer) must be replaced
   ± release: {
-  ~     id:      "15" -> (known after apply)
+  ~     id:      "15" → (known after apply)
         max:     99
         min:     1
-  ~     result:  15 -> (known after apply)
-  ~     seed:    "v1" -> "v2" # forces replacement
+  ~     result:  15 → (known after apply)
+  ~     seed:    "v1" → "v2" # forces replacement
     }
 
   # manifest (local_file) must be replaced
   ± manifest: {
-  ~     content:              "release 15\n" -> (known after apply) # forces replacement
+  ~     content:              "release 15\n" → (known after apply) # forces replacement
 ...
     }
 
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 
 Saved the plan to change.plan. To apply exactly these actions, run:
   pravo apply change.plan
@@ -147,15 +147,15 @@ pravo will perform the following actions:
 
   # release (random_integer) must be replaced
   ± release: {
-  ~     id:      "15" -> (known after apply)
+  ~     id:      "15" → (known after apply)
         max:     99
         min:     1
-  ~     result:  15 -> (known after apply)
-  ~     seed:    "v1" -> "v2" # forces replacement
+  ~     result:  15 → (known after apply)
+  ~     seed:    "v1" → "v2" # forces replacement
     }
 ...
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 ```
 
 The plan carries the tags it was made with, so a tag cannot change at apply time.
@@ -231,7 +231,7 @@ pravo will perform the following actions:
   # manifest (local_file) must be replaced
 ...
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 ```
 
 Check the new release. The manifest still holds the old number.

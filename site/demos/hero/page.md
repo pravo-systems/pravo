@@ -50,5 +50,5 @@ pravo will perform the following actions:
   +     filename:             "api.env"
 ...
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ```

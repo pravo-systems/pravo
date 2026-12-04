@@ -132,7 +132,7 @@ The first run is an apply into an empty state.
 ```sh
 pravo -v apply -auto-approve 2>&1 \
   | sed -E 's/^\+[0-9.]+s debug //; s/ (dir|path|location|took)=[^ ]+//g; s/ why=.*//' \
-  | grep -E '^(loaded|state opened|plan |graph built|provider started|task |apply |Plan:|Graph:|Policies|Apply complete)'
+  | grep -E '^(loaded|state opened|plan |graph built|provider started|task |apply |Plan:|Scope:|Policies|Apply complete)'
 ```
 
 Output:
@@ -147,7 +147,7 @@ task addr=port phase=plan outcome=ok action=create
 provider started provider=local version=<v>
 task addr=web phase=plan outcome=ok action=create
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 apply changes=2 destroy=false
 task addr=port phase=apply outcome=ok action=create
 task addr=web phase=apply outcome=ok action=create
@@ -171,7 +171,7 @@ The second run is a plan. Nothing changed, so every resource is skipped.
 ```sh
 pravo -v plan 2>&1 \
   | sed -E 's/^\+[0-9.]+s debug //; s/ (dir|path|location|took)=[^ ]+//g; s/ why=.*//' \
-  | grep -E '^(loaded|state opened|plan |graph built|provider started|task |apply |Plan:|Graph:|No changes|Policies|Apply complete)'
+  | grep -E '^(loaded|state opened|plan |graph built|provider started|task |apply |Plan:|Scope:|No changes|Policies|Apply complete)'
 ```
 
 Output:
@@ -184,7 +184,7 @@ graph built tasks=2 evaluator=true loops by element=0 loops unconfirmed=0
 task addr=port phase=plan outcome=ok action=no-op skipped=true unread=true
 task addr=web phase=plan outcome=ok action=no-op skipped=true unread=true
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 No policy is in force, so stage 5 prints nothing. With one, `plan` prints one `Policies` line after the plan and before any file is saved.

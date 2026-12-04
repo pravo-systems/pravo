@@ -140,7 +140,7 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 
 Outputs:
   web_file: "web.conf"
@@ -311,7 +311,7 @@ port: $random.#Resource.random_integer & {
 Plan the refactor. The default equals the literal, so the plan has nothing to do:
 
 ```sh
-pravo plan | grep -E '^(No changes|Plan|Graph)'
+pravo plan | grep -E '^(No changes|Plan|Scope)'
 pravo plan --detailed-exitcode >/dev/null
 echo "exit status $?"
 ```
@@ -320,7 +320,7 @@ Output:
 
 ```text
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 exit status 0
 ```
 
@@ -339,7 +339,7 @@ limit: *29990 | int
 ```
 
 ```sh
-pravo plan | grep -E '^(  #|Plan|Hint|Graph|No changes)|forces replacement'
+pravo plan | grep -E '^(  #|Plan|Hint|Scope|No changes)|forces replacement'
 pravo plan --detailed-exitcode >/dev/null
 echo "exit status $?"
 ```
@@ -348,11 +348,11 @@ Output:
 
 ```text
   # port (random_integer) must be replaced
-  ~     max:     29999 -> 29990 # forces replacement
+  ~     max:     29999 → 29990 # forces replacement
   # web (local_file) must be replaced
-  ~     content:              "port = 26720\n" -> (known after apply) # forces replacement
+  ~     content:              "port = 26720\n" → (known after apply) # forces replacement
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 exit status 2
 ```
 
@@ -372,14 +372,14 @@ limit: *29999 | int
 ```
 
 ```sh
-pravo plan | grep -E '^(No changes|Plan|Graph)'
+pravo plan | grep -E '^(No changes|Plan|Scope)'
 ```
 
 Output:
 
 ```text
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 ## Exercise
@@ -397,7 +397,7 @@ Output:
 
 ```text
 Plan: 0 to add, 0 to change, 2 to destroy.
-Graph: 2 resources in state · refreshed 2
+Scope: 2 resources in state · refreshed 2
 web: Destroying... [id=d79ddeb22063b83d015e9cd3e32402a02f16849e]
 web: Destruction complete after 0s
 port: Destroying... [id=26720]

@@ -134,7 +134,7 @@ Output:
 
 ```text
 Plan: 3 to add, 0 to change, 3 to destroy.
-Graph: planned 3 · refreshed 3
+Scope: planned 3 · refreshed 3
 
 Outputs:
   name: "<pet>" → (known after apply)

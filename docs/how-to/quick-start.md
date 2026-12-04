@@ -217,14 +217,14 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ```
 
 The plan changes nothing. Four things to read in it:
 
 - `+` marks a resource to create. Each block is headed by its address and its type.
 - `(known after apply)` marks a value that only the provider can supply. `content` is unknown because it uses `pet.id`.
-- `Plan:` counts the actions. `Graph:` says how many resources the plan covers: here `planned 2`.
+- `Plan:` counts the actions. `Scope:` says how many resources the plan covers: here `planned 2`.
 - `file_permission: "0777"` is the default of the provider. It lets every user read, write and run the file, less what your umask removes. Step 7 pins a stricter mode.
 
 ## 6. Apply
@@ -237,7 +237,7 @@ pravo apply -auto-approve
 pravo will perform the following actions:
 ...
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 pet: Creating... 
 pet: Creation complete after 0s [id=unique-coral]
 config: Creating... 
@@ -305,13 +305,13 @@ pravo will perform the following actions:
         content:              "NAME=unique-coral\nPORT=8080\n"
 ...
         directory_permission: "0777"
-  ~     file_permission:      "0777" -> "0600" # forces replacement
+  ~     file_permission:      "0777" → "0600" # forces replacement
         filename:             "server.env"
 ...
     }
 
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · skipped 1 · refreshed 2
+Scope: planned 1 · skipped 1 · refreshed 2
 ```
 
 Only `config`. `~` marks an attribute that changes. `# forces replacement` marks one that the provider can change only by creating the resource again. `±` marks that replacement. `pet` has nothing to do with the rule, so pravo skips it: `planned 1`. The `Refreshing state` lines show pravo reading `config`, which the plan reaches, and `pet`, which `config` reads, from their providers first.
@@ -326,7 +326,7 @@ pravo apply -auto-approve
 ```text out
 ...
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · skipped 1 · refreshed 2
+Scope: planned 1 · skipped 1 · refreshed 2
 ...
 config: Destroying... [id=261ce15616ccd7d5df87e363a6975949dbddb862]
 config: Creating replacement...
@@ -451,7 +451,7 @@ pravo will perform the following actions:
     }
 
 Plan: 0 to add, 0 to change, 2 to destroy.
-Graph: 2 resources in state · refreshed 2
+Scope: 2 resources in state · refreshed 2
 config: Destroying... [id=261ce15616ccd7d5df87e363a6975949dbddb862]
 config: Destruction complete after 0s
 pet: Destroying... [id=unique-coral]

@@ -82,7 +82,7 @@ Plan: 2 to add, 1 to change, 1 to destroy.
   ~ aws_s3_bucket_versioning.state
   -/+ aws_s3_bucket_policy.state  # forces replacement
   - aws_s3_bucket_acl.state
-Graph: planned 4 of 340, 336 skipped. A line long enough to need horizontal scrolling on a phone.
+Scope: planned 4 of 340, 336 skipped. A line long enough to need horizontal scrolling on a phone.
 ```
 
 ## Tables

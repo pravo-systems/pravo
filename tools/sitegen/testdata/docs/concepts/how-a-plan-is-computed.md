@@ -26,4 +26,4 @@ evaluate  ->  compare  ->  walk
 
 ### Scoped plans
 
-A scoped plan walks only the resources whose inputs changed. The `Graph:` line reports the count.
+A scoped plan walks only the resources whose inputs changed. The `Scope:` line reports the count.

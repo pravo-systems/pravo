@@ -281,7 +281,7 @@ pravo will perform the following actions:
 
 Plan: 1 to add, 0 to change, 1 to destroy.
 Hint: listen looks like port under a new address; to keep the existing object, add $from: "port" to listen
-Graph: planned 1 · skipped 7 · removed 1 · within refresh age 8
+Scope: planned 1 · skipped 7 · removed 1 · within refresh age 8
 ```
 
 The plan destroys the object at the old address and creates one at the new address. It also prints a hint, because the two have the same type and the same configuration. After the apply, the object at `listen` is a new object.
@@ -309,7 +309,7 @@ pravo will perform the following actions:
   # port will be moved to listen (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to move.
-Graph: planned 0 · skipped 8 · within refresh age 8 · to move 1
+Scope: planned 0 · skipped 8 · within refresh age 8 · to move 1
 ```
 
 The plan lists the rename and changes nothing else, and it writes nothing: the state holds `port` until the apply makes the move.
@@ -370,7 +370,7 @@ pravo will perform the following actions:
   # api.secret will be moved to backend.secret (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 2 to move.
-Graph: planned 0 · skipped 8 · within refresh age 8 · to move 2
+Scope: planned 0 · skipped 8 · within refresh age 8 · to move 2
 ```
 
 The apply makes both moves:

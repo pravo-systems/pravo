@@ -181,7 +181,7 @@ owner: pravo.#Policy & {
 The plan prints the policy as a change of its own. The apply writes it to the state:
 
 ```sh run
-pravo plan | sed -n '/^Policies/,/^Graph/p'
+pravo plan | sed -n '/^Policies/,/^Scope/p'
 pravo apply -auto-approve | grep '^Apply complete'
 ls pravo.state/policy
 ```
@@ -189,7 +189,7 @@ ls pravo.state/policy
 ```text out
 Policies: +1 new, ~0 changed, -0 removed.
   + owner (sha256:ae3364a27026)
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <id>]
 owner@00000001.json
 ```

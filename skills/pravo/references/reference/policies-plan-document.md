@@ -151,7 +151,7 @@ Output:
 ```text
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <id>]
 7:  ~     bcrypt_hash:      (sensitive, changed)
-9:  ~     length:           8 -> 9 # forces replacement
+9:  ~     length:           8 → 9 # forces replacement
 10:  ~     result:           (sensitive, changed)
 ```
 

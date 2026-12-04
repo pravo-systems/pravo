@@ -245,14 +245,14 @@ Think about each address. Does the data at that address change?
 The two at `byIndex.subnet0` and `byIndex.subnet1`. Their data changed. The four others are skipped.
 
 ```sh run
-pravo -C plan plan | grep -E '^  #|^Plan:|^Graph:'
+pravo -C plan plan | grep -E '^  #|^Plan:|^Scope:'
 ```
 
 ```text out
   # byIndex.subnet0 (local_file) must be replaced
   # byIndex.subnet1 (local_file) must be replaced
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · skipped 4 · refreshed 2 · not read 4
+Scope: planned 2 · skipped 4 · refreshed 2 · not read 4
 ```
 
 :::

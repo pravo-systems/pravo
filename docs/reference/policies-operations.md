@@ -31,8 +31,8 @@ normalize:
     replace: 'plan-<id>'
   - pattern: 'sha256:[0-9a-f]{64}'
     replace: 'sha256:<digest>'
-  - pattern: '"[a-z]+-[a-z]+" -> '
-    replace: '"<pet>" -> '
+  - pattern: '"[a-z]+-[a-z]+" → '
+    replace: '"<pet>" → '
 ---
 
 Every command that applies is judged by the same versions: the policies in force in the state. There is no flag to name a policy or to leave one out.
@@ -124,7 +124,7 @@ A plan that adds a policy is not judged by it. The plan prints the policy beside
 
 ```sh run
 ./set-rule.sh no_destroy policy/no-destroy.cue
-pravo -C infra plan --out first.plan 2>&1 | sed -n '/^Plan:/,/^Graph/p'
+pravo -C infra plan --out first.plan 2>&1 | sed -n '/^Plan:/,/^Scope/p'
 pravo -C infra apply first.plan | grep '^Apply complete'
 ls infra/pravo.state/policy
 ```
@@ -133,7 +133,7 @@ ls infra/pravo.state/policy
 Plan: 3 to add, 0 to change, 0 to destroy.
 Policies: +1 new, ~0 changed, -0 removed.
   + no_destroy (sha256:0c23a31e78bd)
-Graph: planned 3
+Scope: planned 3
 Apply complete! Resources: 3 added, 0 changed, 0 destroyed. [txn <id>]
 no_destroy@00000001.json
 ```
@@ -142,14 +142,14 @@ A plan with a policy entry and no resource change is not judged, so a second pol
 
 ```sh run
 ./set-rule.sh owner policy/owner.cue
-pravo -C infra plan --out second.plan 2>&1 | sed -n '/^Policies/,/^Graph/p'
+pravo -C infra plan --out second.plan 2>&1 | sed -n '/^Policies/,/^Scope/p'
 pravo -C infra apply second.plan | grep '^Apply complete'
 ```
 
 ```text out
 Policies: +1 new, ~0 changed, -0 removed.
   + owner (sha256:396a91be1092)
-Graph: planned 0 · skipped 3 · not read 3
+Scope: planned 0 · skipped 3 · not read 3
 Apply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn <id>]
 ```
 
@@ -257,7 +257,7 @@ Remove the file of the policy. The plan prints the removal, the apply passes, an
 ```sh run
 rm infra/policy-freeze.cue
 cp base.cue infra/main.cue
-pravo -C infra plan 2>&1 | sed -n '/^Policies/,/^Graph/p'
+pravo -C infra plan 2>&1 | sed -n '/^Policies/,/^Scope/p'
 pravo -C infra apply --auto-approve | grep '^Apply complete'
 ls infra/pravo.state/policy
 ```
@@ -279,7 +279,7 @@ pravo -C infra destroy --auto-approve 2>&1 | sed -n '/^Plan:/,$p'
 
 ```text out
 Plan: 0 to add, 0 to change, 4 to destroy.
-Graph: 4 resources in state · refreshed 4
+Scope: 4 resources in state · refreshed 4
 
 Error: the plan violates the policy no_destroy@1 (sha256:0c23a31e78bd):
 changes.0: extra: delete is not allowed:

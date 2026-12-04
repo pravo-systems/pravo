@@ -62,12 +62,12 @@ tofu -chdir=tf apply -auto-approve -no-color | tail -n 1
 Change the version to 2 in both and plan.
 
 ```sh run id=pravo
-pravo plan -t version=2 | grep -E '^(Plan|Graph)'
+pravo plan -t version=2 | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · skipped 2000 · refreshed 1 · not read 2000
+Scope: planned 1 · skipped 2000 · refreshed 1 · not read 2000
 ```
 
 ```sh run id=tofu
@@ -101,22 +101,22 @@ tofu -chdir=tf plan -no-color -var version_tag=2 | grep -c 'Refreshing state'
 A plan that changes nothing reads nothing, and says how many records it did not read.
 
 ```sh run id=pravo-nochange
-pravo plan -t version=1 | grep -E '^(No changes|Graph)'
+pravo plan -t version=1 | grep -E '^(No changes|Scope)'
 ```
 
 ```text out
 No changes. The specification matches the state. 2001 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2001 · not read 2001
+Scope: planned 0 · skipped 2001 · not read 2001
 ```
 
 The apply of the change uses what the plan read. It locks the one resource it writes.
 
 ```sh run id=pravo-apply
-pravo apply --auto-approve -v -t version=2 2>&1 | grep -E '^(Graph|Apply)|locked [0-9]+ resources' | sed 's/^+[0-9.]*s debug //'
+pravo apply --auto-approve -v -t version=2 2>&1 | grep -E '^(Scope|Apply)|locked [0-9]+ resources' | sed 's/^+[0-9.]*s debug //'
 ```
 
 ```text out
-Graph: planned 1 · skipped 2000 · refreshed 1 · not read 2000
+Scope: planned 1 · skipped 2000 · refreshed 1 · not read 2000
 locked 1 resources
 Apply complete! Resources: 1 added, 0 changed, 1 destroyed. [txn <id>]
 ```

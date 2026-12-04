@@ -10,7 +10,7 @@ done_when: "You can name the resources a plan skipped."
 level: intermediate
 ---
 
-A scoped plan walks only what changed. The `Graph:` line says how much.
+A scoped plan walks only what changed. The `Scope:` line says how much.
 
 ```sh run
 pravo plan --no-color
@@ -26,7 +26,7 @@ pravo will perform the following actions:
     }
 
 Plan: 0 to add, 1 to change, 0 to destroy.
-Graph: planned 1 of 340, 339 skipped.
+Scope: planned 1 of 340, 339 skipped.
 ...
 pet changes because length changed.
 ```

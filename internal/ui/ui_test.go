@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
@@ -51,7 +52,7 @@ func TestRenderPlanKeepsMarkupCharacters(t *testing.T) {
 	for _, want := range []string{
 		`content: "<h1>Tom & Jerry</h1>"`,
 		`"<b>"`,
-		`"<p>old & grey</p>" -> "<p>new & bright</p>"`,
+		`"<p>old & grey</p>" → "<p>new & bright</p>"`,
 		`content: "<hr>"`,
 		`"a&b"`,
 	} {
@@ -145,44 +146,44 @@ func TestGraphLineAndClosingSentenceSayWhatWasNotRead(t *testing.T) {
 	}{
 		{"everything read or young",
 			engine.Plan{Stats: engine.Stats{Total: 4, Skipped: 4, Refreshed: 1, Fresh: 3}},
-			"Graph: planned 0 · skipped 4 · refreshed 1 · within refresh age 3",
+			"Scope: planned 0 · skipped 4 · refreshed 1 · within refresh age 3",
 			"No changes. Your infrastructure matches the configuration.", "not read"},
 		{"one record not read",
 			engine.Plan{Stats: engine.Stats{Total: 4, Skipped: 4, Refreshed: 1, Fresh: 2, NotRead: 1}},
-			"Graph: planned 0 · skipped 4 · refreshed 1 · within refresh age 2 · not read 1",
+			"Scope: planned 0 · skipped 4 · refreshed 1 · within refresh age 2 · not read 1",
 			"No changes. The specification matches the state. 1 record was not read, so a change made outside pravo would not show here; run pravo drift to compare it with the infrastructure.", "Your infrastructure"},
 		{"many records not read",
 			engine.Plan{Stats: engine.Stats{Total: 2001, Skipped: 2001, NotRead: 2001}},
-			"Graph: planned 0 · skipped 2001 · not read 2001",
+			"Scope: planned 0 · skipped 2001 · not read 2001",
 			"No changes. The specification matches the state. 2001 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.", "Your infrastructure"},
 		{"nothing read at all",
 			engine.Plan{NoRefresh: true, Stats: engine.Stats{Total: 4, Skipped: 4}},
-			"Graph: planned 0 · skipped 4",
+			"Scope: planned 0 · skipped 4",
 			"No changes. The specification matches the state. Nothing was read from the infrastructure.", "Your infrastructure"},
 		{"records of removed resources",
 			engine.Plan{Changes: []*engine.Change{{Addr: "gone", Type: "local_file", Action: engine.ActionDelete, Schema: pageBlock(), Prior: page("x", "y")}},
 				Stats: engine.Stats{Total: 5, Skipped: 5, Removed: 2, Fresh: 7}},
-			"Graph: planned 0 · skipped 5 · removed 2 · within refresh age 7",
+			"Scope: planned 0 · skipped 5 · removed 2 · within refresh age 7",
 			"Plan: 0 to add", "No changes"},
 		{"no resource, one function called",
 			engine.Plan{Stats: engine.Stats{Called: 1}},
-			"Graph: called 1",
+			"Scope: called 1",
 			"No changes. Your infrastructure matches the configuration.", "planned"},
 		{"no resource, one ephemeral opened",
 			engine.Plan{Stats: engine.Stats{Opened: 1}},
-			"Graph: opened 1",
+			"Scope: opened 1",
 			"No changes. Your infrastructure matches the configuration.", "planned"},
 		{"drift and several parts",
 			engine.Plan{Changes: []*engine.Change{{Addr: "home", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("x", "y"), Drifted: true, Refreshed: true}},
 				Stats: engine.Stats{Total: 2001, Reached: 2, Skipped: 1999, Refreshed: 3, NotRead: 1998}},
-			"Graph: planned 2 · skipped 1999 · refreshed 3 · drifted 1 · not read 1998 (drift is counted only in the 3 read)",
+			"Scope: planned 2 · skipped 1999 · refreshed 3 · drifted 1 · not read 1998 (drift is counted only in the 3 read)",
 			"Plan: 1 to add", "No changes"},
 		{"a read that found only values the specification does not set is not drift",
 			engine.Plan{Changes: []*engine.Change{
 				{Addr: "home", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page("x", "y")},
 				{Addr: "role", Type: "aws_iam_role", Action: engine.ActionNoop, Schema: pageBlock(), Prior: page("x", "y"), Planned: page("x", "y"), Drifted: true, Refreshed: true}},
 				Stats: engine.Stats{Total: 2, Reached: 2, Refreshed: 1}},
-			"Graph: planned 2 · refreshed 1 · refreshed with differences in unset values 1",
+			"Scope: planned 2 · refreshed 1 · refreshed with differences in unset values 1",
 			"Plan: 1 to add", "drifted"},
 	}
 	for _, c := range cases {
@@ -202,7 +203,7 @@ func TestGraphLineAndClosingSentenceSayWhatWasNotRead(t *testing.T) {
 // A root with nothing to plan against a record, only variables of the
 // environment, say, has no graph line to show.
 func TestNoGraphLineWithoutResources(t *testing.T) {
-	if got := render(&engine.Plan{}); strings.Contains(got, "Graph:") {
+	if got := render(&engine.Plan{}); strings.Contains(got, "Scope:") {
 		t.Errorf("a root without resources has a graph line:\n%s", got)
 	}
 }
@@ -308,5 +309,35 @@ func TestRenderPlanFoldsUnchangedAttributesOfALargeResource(t *testing.T) {
 	}
 	if strings.Contains(out, `"same"`) || strings.Contains(out, "-/+") {
 		t.Errorf("the plan prints an unchanged value or the old mark:\n%s", out)
+	}
+}
+
+func TestRenderPlanClipsLongValuesToTheTerminal(t *testing.T) {
+	long := strings.Repeat("abcdefghij", 20)
+	plan := &engine.Plan{Changes: []*engine.Change{
+		{Addr: "about", Type: "local_file", Action: engine.ActionUpdate, Schema: pageBlock(),
+			Prior: page(long, "x"), Planned: page("short", "x")},
+		{Addr: "home", Type: "local_file", Action: engine.ActionCreate, Schema: pageBlock(), Planned: page(long, "y")},
+	}}
+	var buf bytes.Buffer
+	p := NewPrinter(&buf, true)
+	p.Width = 60
+	p.RenderPlan(plan)
+	for _, l := range strings.Split(buf.String(), "\n") {
+		if n := utf8.RuneCountInString(l); n > 59 && strings.Contains(l, "content:") {
+			t.Errorf("a line of %d columns in a terminal of 60: %q", n, l)
+		}
+	}
+	for _, want := range []string{`→ "short"`, "…"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("the plan lacks %q:\n%s", want, buf.String())
+		}
+	}
+	// a pipe has no width: the value stays whole
+	buf.Reset()
+	p.Width = 0
+	p.RenderPlan(plan)
+	if !strings.Contains(buf.String(), long) {
+		t.Errorf("a value is clipped where the width is not known:\n%s", buf.String())
 	}
 }

@@ -223,7 +223,7 @@ c: $random.#Resource.random_pet & {length: 1}
 ```
 
 ```sh
-pravo -C target plan --out part.plan 2>&1 | grep -E '^(  # |Plan:|Graph:)'
+pravo -C target plan --out part.plan 2>&1 | grep -E '^(  # |Plan:|Scope:)'
 pravo -C target apply part.plan --only a 2>&1 | grep -E '^(Apply complete|1 change)'
 pravo -C target plan 2>&1 | grep -E '^(  # |Plan:)'
 ```
@@ -234,7 +234,7 @@ Output:
   # a (random_pet) must be replaced
   # b (random_pet) must be replaced
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · skipped 1 · refreshed 2 · not read 1
+Scope: planned 2 · skipped 1 · refreshed 2 · not read 1
 Apply complete! Resources: 1 added, 0 changed, 1 destroyed. [txn <txn>]
 1 change remains in part.plan; apply with "pravo apply part.plan".
   # b (random_pet) must be replaced

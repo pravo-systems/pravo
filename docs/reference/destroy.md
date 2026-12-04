@@ -115,10 +115,10 @@ pravo will perform the following actions:
     }
 
 Plan: 0 to add, 0 to change, 2 to destroy.
-Graph: 2 resources in state · refreshed 2
+Scope: 2 resources in state · refreshed 2
 ```
 
-The `Graph:` line counts the nodes in the state. `port` comes first, because it depends on `base`.
+The `Scope:` line counts the nodes in the state. `port` comes first, because it depends on `base`.
 
 ### Refuse deletions with a policy
 
@@ -135,7 +135,7 @@ base: Refreshing state... [id=9]
 port: Refreshing state... [id=20093]
 ...
 Plan: 0 to add, 0 to change, 2 to destroy.
-Graph: 2 resources in state · refreshed 2
+Scope: 2 resources in state · refreshed 2
 port: Destroying... [id=20093]
 port: Destruction complete after 0s
 base: Destroying... [id=9]

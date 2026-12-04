@@ -143,7 +143,7 @@ pravo will perform the following actions:
   # server will be moved to primary (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to move.
-Graph: planned 0 · skipped 2 · not read 2 · to move 1
+Scope: planned 0 · skipped 2 · not read 2 · to move 1
 ```
 
 The plan lists the rename. It changes nothing in the world: `0 to add, 0 to change, 0 to destroy`, and it writes nothing to the state, which still holds the old address. The apply renames the record.
@@ -177,7 +177,7 @@ note
 primary
 ...
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 A second plan finds nothing to do. The `$from` can stay in the file or go. Once the old address is gone from the state, the field does nothing.
@@ -256,7 +256,7 @@ Output:
 ```text
 ...
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2 · skipped 2 · not read 2
+Scope: planned 2 · skipped 2 · not read 2
 ...
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <txn>]
 names.first
@@ -314,7 +314,7 @@ pravo will perform the following actions:
   # names.second will be moved to ids.second (record renamed; no change to the object)
 
 Plan: 0 to add, 0 to change, 0 to destroy, 2 to move.
-Graph: planned 0 · skipped 4 · not read 4 · to move 2
+Scope: planned 0 · skipped 4 · not read 4 · to move 2
 ```
 
 Both records move when the plan is applied. This is how you rename an instance of a definition, or move resources into one.
@@ -420,7 +420,7 @@ pravo will perform the following actions:
   # dice will be imported from id "5,1,10" and matches the specification
 
 Plan: 0 to add, 0 to change, 0 to destroy, 1 to import.
-Graph: planned 1 · skipped 4 · not read 4 · to import 1
+Scope: planned 1 · skipped 4 · not read 4 · to import 1
 ```
 
 The provider read the object, and the plan compared it with the specification. They match, so there is nothing to change. With `max: 20` the plan reports the import and a replacement, because a new `max` forces one.

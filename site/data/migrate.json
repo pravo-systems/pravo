@@ -34,7 +34,7 @@
       "expect_exit": 0,
       "line": 253,
       "ok": true,
-      "output": "pravo will perform the following actions:\n\n  # random_pet.server will be moved to server (record renamed; no change to the object)\n\n  # local_file.motd will be moved to motd (record renamed; no change to the object)\n\n  # local_file.note_alpha will be moved to note.alpha (record renamed; no change to the object)\n\n  # local_file.note_beta will be moved to note.beta (record renamed; no change to the object)\n\nPlan: 0 to add, 0 to change, 0 to destroy, 4 to move.\nGraph: planned 4 · refreshed 4 · to move 4",
+      "output": "pravo will perform the following actions:\n\n  # random_pet.server will be moved to server (record renamed; no change to the object)\n\n  # local_file.motd will be moved to motd (record renamed; no change to the object)\n\n  # local_file.note_alpha will be moved to note.alpha (record renamed; no change to the object)\n\n  # local_file.note_beta will be moved to note.beta (record renamed; no change to the object)\n\nPlan: 0 to add, 0 to change, 0 to destroy, 4 to move.\nScope: planned 4 · refreshed 4 · to move 4",
       "stage": "main"
     },
     {
@@ -45,7 +45,7 @@
       "hidden": true,
       "line": 272,
       "ok": true,
-      "output": "pravo will perform the following actions:\n\n  # random_pet.server will be moved to server (record renamed; no change to the object)\n\n  # local_file.motd will be moved to motd (record renamed; no change to the object)\n\n  # local_file.note_alpha will be moved to note.alpha (record renamed; no change to the object)\n\n  # local_file.note_beta will be moved to note.beta (record renamed; no change to the object)\n\nPlan: 0 to add, 0 to change, 0 to destroy, 4 to move.\nGraph: planned 4 · refreshed 4 · to move 4\nrandom_pet.server: moved to server\nlocal_file.motd: moved to motd\nlocal_file.note_alpha: moved to note.alpha\nlocal_file.note_beta: moved to note.beta\n\nApply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn 20260101T000000Z-0000000000000000]",
+      "output": "pravo will perform the following actions:\n\n  # random_pet.server will be moved to server (record renamed; no change to the object)\n\n  # local_file.motd will be moved to motd (record renamed; no change to the object)\n\n  # local_file.note_alpha will be moved to note.alpha (record renamed; no change to the object)\n\n  # local_file.note_beta will be moved to note.beta (record renamed; no change to the object)\n\nPlan: 0 to add, 0 to change, 0 to destroy, 4 to move.\nScope: planned 4 · refreshed 4 · to move 4\nrandom_pet.server: moved to server\nlocal_file.motd: moved to motd\nlocal_file.note_alpha: moved to note.alpha\nlocal_file.note_beta: moved to note.beta\n\nApply complete! Resources: 0 added, 0 changed, 0 destroyed. [txn 20260101T000000Z-0000000000000000]",
       "stage": "main"
     },
     {
@@ -55,7 +55,7 @@
       "expect_exit": 0,
       "line": 278,
       "ok": true,
-      "output": "No changes. The specification matches the state. 4 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.\nGraph: planned 0 · skipped 4 · not read 4",
+      "output": "No changes. The specification matches the state. 4 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.\nScope: planned 0 · skipped 4 · not read 4",
       "stage": "main"
     },
     {
@@ -233,7 +233,7 @@
           },
           {
             "cls": "out-dim",
-            "t": "Graph: planned 4 · refreshed 4 · to move 4"
+            "t": "Scope: planned 4 · refreshed 4 · to move 4"
           }
         ]
       },
@@ -247,7 +247,7 @@
           },
           {
             "cls": "out-dim",
-            "t": "Graph: planned 0 · skipped 4 · not read 4"
+            "t": "Scope: planned 0 · skipped 4 · not read 4"
           }
         ]
       }

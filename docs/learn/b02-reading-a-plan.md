@@ -133,7 +133,7 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ```
 
 The `...` stands for the hash and permission lines of `web`, which are cut here. Read the plan from the top.
@@ -143,7 +143,7 @@ The `...` stands for the hash and permission lines of `web`, which are cut here.
 - `min: 20000` is a value pravo knows now.
 - `id: (known after apply)` is a value that only the provider can produce. Attributes with a null value are left out.
 - `content` of `web` is unknown too. It reads `port.result`, and an unknown value makes everything computed from it unknown.
-- `Plan:` counts the actions. `Graph:` says how much of the specification the plan reached.
+- `Plan:` counts the actions. `Scope:` says how much of the specification the plan reached.
 
 The glyph opens each change, and the header above it says the same in words:
 
@@ -169,16 +169,16 @@ pravo apply --auto-approve | tail -n 1
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <id>]
 ```
 
-Plan again, and then again with `--refresh=false`, which reads no record at all. Keep the `Graph:` line:
+Plan again, and then again with `--refresh=false`, which reads no record at all. Keep the `Scope:` line:
 
 ```sh run
-pravo plan | grep '^Graph'
-pravo plan --refresh=false | grep '^Graph'
+pravo plan | grep '^Scope'
+pravo plan --refresh=false | grep '^Scope'
 ```
 
 ```text out
-Graph: planned 0 · skipped 2 · not read 2
-Graph: planned 0 · skipped 2
+Scope: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2
 ```
 
 | Part of the line | Meaning |
@@ -218,25 +218,25 @@ pravo will perform the following actions:
 
   # port (random_integer) must be replaced
   ± port: {
-  ~     id:      "26720" -> (known after apply)
-  ~     max:     29999 -> 20999 # forces replacement
+  ~     id:      "26720" → (known after apply)
+  ~     max:     29999 → 20999 # forces replacement
         min:     20000
-  ~     result:  26720 -> (known after apply)
+  ~     result:  26720 → (known after apply)
         seed:    "web"
     }
 
   # web (local_file) must be replaced
   ± web: {
-  ~     content:              "port = 26720\n" -> (known after apply) # forces replacement
+  ~     content:              "port = 26720\n" → (known after apply) # forces replacement
 ...
         directory_permission: "0777"
         file_permission:      "0777"
         filename:             "web.conf"
-  ~     id:                   "d79ddeb22063b83d015e9cd3e32402a02f16849e" -> (known after apply)
+  ~     id:                   "d79ddeb22063b83d015e9cd3e32402a02f16849e" → (known after apply)
     }
 
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 ```
 
 This answers the opening question: both. Follow the cause.
@@ -338,7 +338,7 @@ pravo will perform the following actions:
 
 Plan: 1 to add, 0 to change, 1 to destroy.
 Hint: site looks like web under a new address; to keep the existing object, add $from: "web" to site
-Graph: planned 1 · skipped 1 · removed 1 · refreshed 2
+Scope: planned 1 · skipped 1 · removed 1 · refreshed 2
 ```
 
 The plan creates one resource and destroys another. The address is the identity of a resource. `site` is a new address, so pravo creates it. `web` has left the file, so pravo destroys it. `-` marks the destroyed one, and every attribute of it is printed with `-`.
@@ -361,7 +361,7 @@ Each edit starts from the files as they stand now. Before you open an answer, de
 This filter keeps the lines that matter: the headers, the attribute that forces a replacement, and the summary.
 
 ```sh title="digest"
-pravo plan | grep -E '^(  #|Plan|Hint|Graph|No changes)|forces replacement'
+pravo plan | grep -E '^(  #|Plan|Hint|Scope|No changes)|forces replacement'
 ```
 
 :::predict Edit A: you change filename in web.cue to "site.conf". Which resources does the plan replace?
@@ -378,14 +378,14 @@ web: $local.#Resource.local_file & {
 ```
 
 ```sh run
-pravo plan | grep -E '^(  #|Plan|Hint|Graph|No changes)|forces replacement'
+pravo plan | grep -E '^(  #|Plan|Hint|Scope|No changes)|forces replacement'
 ```
 
 ```text out
   # web (local_file) must be replaced
-  ~     filename:             "web.conf" -> "site.conf" # forces replacement
+  ~     filename:             "web.conf" → "site.conf" # forces replacement
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · skipped 1 · refreshed 2
+Scope: planned 1 · skipped 1 · refreshed 2
 ```
 
 Only `web`. The provider cannot change `filename` in place. Nothing that `port` reads has changed, so `port` is not reached: `planned 1`.
@@ -417,12 +417,12 @@ port: $random.#Resource.random_integer & {
 ```
 
 ```sh run
-pravo plan | grep -E '^(  #|Plan|Hint|Graph|No changes)|forces replacement'
+pravo plan | grep -E '^(  #|Plan|Hint|Scope|No changes)|forces replacement'
 ```
 
 ```text out
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 The plan compares evaluated values, not text. An expression that evaluates to the same value is not a change.
@@ -446,16 +446,16 @@ port: $random.#Resource.random_integer & {
 ::reveal
 ```sh run
 rm web.cue
-pravo plan | grep -E '^(  #|Plan|Hint|Graph|No changes)|forces replacement'
+pravo plan | grep -E '^(  #|Plan|Hint|Scope|No changes)|forces replacement'
 ```
 
 ```text out
   # web (local_file) will be destroyed
 Plan: 0 to add, 0 to change, 1 to destroy.
-Graph: planned 0 · skipped 1 · removed 1 · refreshed 1 · not read 1
+Scope: planned 0 · skipped 1 · removed 1 · refreshed 1 · not read 1
 ```
 
-A resource that leaves the specification is destroyed. Nothing else is touched. The `Graph:` line counts one resource in the specification now, `port`, and it was skipped and not read. The state still holds the record of `web`. The plan read it to plan the destroy, so the line counts it as `removed 1` and as `refreshed`.
+A resource that leaves the specification is destroyed. Nothing else is touched. The `Scope:` line counts one resource in the specification now, `port`, and it was skipped and not read. The state still holds the record of `web`. The plan read it to plan the destroy, so the line counts it as `removed 1` and as `refreshed`.
 
 Write the file back.
 
@@ -554,7 +554,7 @@ pravo has been initialised. Run "pravo plan" to see what it would do.
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed. [txn <id>]
   # cert (tls_self_signed_cert) will be updated in-place
   ~ cert: {
-  ~     early_renewal_hours:        1 -> 2
+  ~     early_renewal_hours:        1 → 2
 Plan: 0 to add, 1 to change, 0 to destroy.
 ```
 
@@ -594,7 +594,7 @@ The file name of `lookup` reads `slot.result`, which does not exist yet. The pla
 
 - A plan has one change per resource: a glyph, an address and an attribute as the reason.
 - `(known after apply)` spreads along references, so one replacement can replace the resources that read it.
-- `Graph:` counts what the plan reached, skipped, read and did not read, and `pravo why` states the reasons in words.
+- `Scope:` counts what the plan reached, skipped, read and did not read, and `pravo why` states the reasons in words.
 
 :::check
 What does `# forces replacement` mark?

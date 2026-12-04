@@ -165,7 +165,7 @@ sites: {
 ```sh run
 pravo -C spot init > /dev/null
 pravo -C spot validate
-pravo -C spot plan 2>&1 | grep -E '^(  # |Plan:|Graph:)'
+pravo -C spot plan 2>&1 | grep -E '^(  # |Plan:|Scope:)'
 ```
 
 ```text out
@@ -175,7 +175,7 @@ Success! 4 resources, 0 data sources, 1 ephemeral, 0 function calls, 0 outputs a
   # sites.a.file (local_file) will be created
   # sites.b.file (local_file) will be created
 Plan: 3 to add, 0 to change, 0 to destroy, 1 to import.
-Graph: planned 4 · opened 1 · to import 1
+Scope: planned 4 · opened 1 · to import 1
 ```
 
 The plan creates the pet and the two files, reads `port` for the import that the apply makes, and opens the ephemeral resource without recording it.

@@ -200,15 +200,15 @@ The addresses are the same in both, `port` and `web`. They are paths in the spec
 pravo keeps no current environment. Each command evaluates the specification again with the tags it receives. A command without `-t` gets the default.
 
 ```sh run
-pravo plan | grep -E '^(No changes|Graph)'
-pravo plan --env prod | grep -E '^(No changes|Graph)'
+pravo plan | grep -E '^(No changes|Scope)'
+pravo plan --env prod | grep -E '^(No changes|Scope)'
 ```
 
 ```text out
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 ```
 
 Each environment finds its own state and reports no changes. Pass the same tags to `plan`, `apply` and `destroy`. Otherwise they evaluate different specifications.
@@ -274,16 +274,16 @@ $settings: pravo.#Settings & {state: path: "state/\($environment.$name)"}
 ```
 
 ```sh run
-pravo plan | grep -E '^(No changes|Graph)'
-pravo plan --env prod --out prod.plan | grep -E '^(  #|Plan|Graph|Saved|  pravo)'
+pravo plan | grep -E '^(No changes|Scope)'
+pravo plan --env prod --out prod.plan | grep -E '^(  #|Plan|Scope|Saved|  pravo)'
 ```
 
 ```text out
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
   # web (local_file) must be replaced
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · skipped 1 · refreshed 2
+Scope: planned 1 · skipped 1 · refreshed 2
 Saved the plan to prod.plan. To apply exactly these actions, run:
   pravo apply prod.plan
 ```

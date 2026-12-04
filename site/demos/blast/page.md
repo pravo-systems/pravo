@@ -400,7 +400,7 @@ import (
 ```
 
 ```sh run scene=replace
-pravo plan | grep -E '^(  #|Plan|Graph)'
+pravo plan | grep -E '^(  #|Plan|Scope)'
 ```
 
 ```text out
@@ -426,7 +426,7 @@ pravo plan | grep -E '^(  #|Plan|Graph)'
   # service.c.web.cert (tls_locally_signed_cert) must be replaced
   # service.c.web.file (local_file) must be replaced
 Plan: 21 to add, 0 to change, 21 to destroy.
-Graph: planned 21 · skipped 18 · refreshed 33 · not read 6
+Scope: planned 21 · skipped 18 · refreshed 33 · not read 6
 ```
 
 The curve goes back to P256 before the next scene.
@@ -519,13 +519,13 @@ service: {
 ```
 
 ```sh run scene=setting
-pravo plan | grep -E '^(  #|Plan|Graph)'
+pravo plan | grep -E '^(  #|Plan|Scope)'
 ```
 
 ```text out
   # service.b.web.cert (tls_locally_signed_cert) will be updated in-place
 Plan: 0 to add, 1 to change, 0 to destroy.
-Graph: planned 1 · skipped 38 · refreshed 4 · not read 35
+Scope: planned 1 · skipped 38 · refreshed 4 · not read 35
 ```
 
 The window goes back to its default before the next scene.
@@ -588,15 +588,15 @@ service: {
 Ana rotates the key of zone a. Bob rotates the key of zone b. Each saves a plan.
 
 ```sh run scene=lanes
-pravo plan --replace zone.a.key --out a.plan --actor ana | grep -E '^(Plan|Graph)'
-pravo plan --replace zone.b.key --out b.plan --actor bob | grep -E '^(Plan|Graph)'
+pravo plan --replace zone.a.key --out a.plan --actor ana | grep -E '^(Plan|Scope)'
+pravo plan --replace zone.b.key --out b.plan --actor bob | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 8 to add, 0 to change, 8 to destroy.
-Graph: planned 8 · skipped 31 · refreshed 12 · not read 27
+Scope: planned 8 · skipped 31 · refreshed 12 · not read 27
 Plan: 8 to add, 0 to change, 8 to destroy.
-Graph: planned 8 · skipped 31 · refreshed 12 · not read 27
+Scope: planned 8 · skipped 31 · refreshed 12 · not read 27
 ```
 
 The script waits until a resource is locked, which makes the run repeatable.
@@ -708,7 +708,7 @@ service: {
 ```
 
 ```sh run scene=zone
-pravo plan | grep -E '^(  #|Plan|Graph)'
+pravo plan | grep -E '^(  #|Plan|Scope)'
 ```
 
 ```text out
@@ -717,7 +717,7 @@ pravo plan | grep -E '^(  #|Plan|Graph)'
   # zone.d.cert (tls_locally_signed_cert) will be created
   # zone.d.file (local_file) will be created
 Plan: 4 to add, 0 to change, 0 to destroy.
-Graph: planned 4 · skipped 39 · refreshed 2 · not read 37
+Scope: planned 4 · skipped 39 · refreshed 2 · not read 37
 ```
 
 The apply adds the four resources. The state records their edges and what depends on them.

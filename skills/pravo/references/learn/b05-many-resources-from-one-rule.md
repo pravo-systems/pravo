@@ -193,14 +193,14 @@ services: {
 ```
 
 ```sh
-pravo plan | grep -E '^(No changes|Plan|Graph)'
+pravo plan | grep -E '^(No changes|Plan|Scope)'
 ```
 
 Output:
 
 ```text
 No changes. The specification matches the state. 6 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 6 · not read 6
+Scope: planned 0 · skipped 6 · not read 6
 ```
 
 The plan reports `No changes.` and reaches no resource. Sort the services, group them or add a comment between them. The infrastructure does not move.
@@ -259,7 +259,7 @@ names: ["worker", "api", "web"]
 ```
 
 ```sh
-pravo -C list plan | grep -E '^(  #|Plan|Graph|No changes)'
+pravo -C list plan | grep -E '^(  #|Plan|Scope|No changes)'
 ```
 
 Output:
@@ -269,7 +269,7 @@ Output:
   # conf[1] (local_file) must be replaced
   # conf[2] (local_file) must be replaced
 Plan: 3 to add, 0 to change, 3 to destroy.
-Graph: planned 3 · refreshed 3
+Scope: planned 3 · refreshed 3
 ```
 
 Each address now holds a different service. The file names differ, so every file is replaced. The services did not change, and the plan replaces three files.

@@ -33,7 +33,7 @@ Hiding a value is a matter of display. `(sensitive)` keeps a value out of a term
 
 An **ephemeral resource** is a provider object that exists for the length of one run. It is built through a provider like any other resource, from its `#Ephemeral.TYPE` definition. pravo opens it when the first resource that needs it runs. It renews it on the schedule that the provider asks for. It closes every open one when the run ends, whether the run succeeded or failed.
 
-Plan and apply are separate runs. An ephemeral resource that a plan opened is closed at the end of the plan, and the apply opens it again. Nothing about it is written to the state or to a saved plan. The result lives in the running process. The `Graph:` line counts how many were opened.
+Plan and apply are separate runs. An ephemeral resource that a plan opened is closed at the end of the plan, and the apply opens it again. Nothing about it is written to the state or to a saved plan. The result lives in the running process. The `Scope:` line counts how many were opened.
 
 Work in an empty directory. The specification below runs a command and uses its output as the password of a provider.
 
@@ -78,12 +78,12 @@ pravo has been initialised. Run "pravo plan" to see what it would do.
 ```
 
 ```sh run
-pravo plan -out p.plan | grep -E '^(Plan|Graph)'
+pravo plan -out p.plan | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · opened 1
+Scope: planned 1 · opened 1
 ```
 
 The plan opened `token`. The apply of the saved plan opens it again.

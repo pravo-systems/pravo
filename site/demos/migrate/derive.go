@@ -248,7 +248,7 @@ var (
 
 func classify(l string) string {
 	switch {
-	case strings.HasPrefix(l, "  # "), strings.HasPrefix(l, "Graph:"), strings.HasPrefix(l, "Renamed instances"), strings.HasPrefix(l, "pravo will perform"):
+	case strings.HasPrefix(l, "  # "), strings.HasPrefix(l, "Scope:"), strings.HasPrefix(l, "Renamed instances"), strings.HasPrefix(l, "pravo will perform"):
 		return "out-dim"
 	case strings.HasPrefix(l, "No changes."):
 		return "out-add"

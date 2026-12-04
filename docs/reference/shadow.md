@@ -227,7 +227,7 @@ pravo plan
 
 ```out
 No changes. The specification matches the state. 3 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 3 · not read 3
+Scope: planned 0 · skipped 3 · not read 3
 ```
 
 Change the server and apply. OpenTofu still owns the objects, so the apply is refused.
@@ -244,11 +244,11 @@ pravo will perform the following actions:
   ~ web: {
         id:     "srv-web"
         name:   "web"
-  ~     size:   "b-1234" -> "large"
+  ~     size:   "b-1234" → "large"
     }
 
 Plan: 0 to add, 1 to change, 0 to destroy.
-Graph: planned 1 · skipped 2 · refreshed 1 · not read 2
+Scope: planned 1 · skipped 2 · refreshed 1 · not read 2
 
 Error: apply refused: this root is a shadow of the Terraform state ./terraform.tfstate (serial 7), and Terraform still owns its objects. The plan would change a node: web (update). Nothing was changed.
 Plan here as often as you like. To change the objects, either apply the change with Terraform and take the shadow again, or hand the objects over to pravo with: pravo shadow take-over
@@ -270,11 +270,11 @@ pravo will perform the following actions:
   ~ web: {
         id:     "srv-web"
         name:   "web"
-  ~     size:   "b-1234" -> "large"
+  ~     size:   "b-1234" → "large"
     }
 
 Plan: 0 to add, 1 to change, 0 to destroy.
-Graph: planned 1 · skipped 2 · refreshed 1 · not read 2
+Scope: planned 1 · skipped 2 · refreshed 1 · not read 2
 web: Modifying... [id=srv-web]
 web: Modifications complete after 0s [id=srv-web]
 

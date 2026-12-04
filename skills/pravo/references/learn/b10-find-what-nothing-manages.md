@@ -250,7 +250,7 @@ pravo will perform the following actions:
     }
 
 Plan: 0 to add, 1 to change, 0 to destroy, 1 to import.
-Graph: planned 1 · skipped 1 · not read 1 · to import 1
+Scope: planned 1 · skipped 1 · not read 1 · to import 1
 ```
 
 The server has a secret, and the resource says nothing about one, so the apply would take it away: a resource says everything about its object. Write the value in place of the comment. Every server of the demo provider was made with `hunter2`.

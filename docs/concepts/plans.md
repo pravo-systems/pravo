@@ -41,7 +41,7 @@ Each part of a printed plan answers one question.
 | `# forces replacement` | The attribute that the provider cannot change in place. |
 | `Plan: N to add, N to change, N to destroy.` | The counts. A replacement counts as one add and one destroy. |
 | `Hint:` | A create and a delete that look like one object under two addresses. |
-| `Graph:` | How much of the graph the plan walked. |
+| `Scope:` | How much of the graph the plan walked. |
 | `Outputs:` | The outputs that the plan changes, as `old → new`, with `(known after apply)` for a value that is not known yet. The others are counted. |
 
 The action of a change is one of these.
@@ -133,7 +133,7 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 ```
 
 `deploy.a` reads `ports.a`, so `port` is unknown until `ports.a` exists. Attribute values print in CUE syntax and are nested by address.
@@ -145,7 +145,7 @@ Graph: planned 2
 | Field | Content |
 |---|---|
 | `summary` | `add`, `change`, `destroy`, `read` and `blast_radius`. |
-| `stats` | The numbers behind the `Graph:` line. |
+| `stats` | The numbers behind the `Scope:` line. |
 | `changes` | One entry for each node the plan ran. `--include-skipped` adds an entry for each node it left alone. |
 | `outputs` | The planned outputs. |
 | `hints`, `providers` | The hints, and the provider version of each provider. |
@@ -414,12 +414,12 @@ deploy: {
 ```
 
 ```sh run
-pravo -C zones plan | grep -E '^(Plan|Graph)'
+pravo -C zones plan | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 14 to add, 0 to change, 0 to destroy.
-Graph: planned 14 · skipped 2 · within refresh age 2
+Scope: planned 14 · skipped 2 · within refresh age 2
 ```
 
 Fourteen resources are new, so the plan reaches fourteen. `ports.a` and `deploy.a` are within their refresh age and skipped.
@@ -452,24 +452,24 @@ pravo will perform the following actions:
 
   # ports.c (random_integer) must be replaced
   ± ports: c: {
-  ~     id:      "28969" -> (known after apply)
-  ~     max:     29999 -> 29998 # forces replacement
+  ~     id:      "28969" → (known after apply)
+  ~     max:     29999 → 29998 # forces replacement
         min:     20000
-  ~     result:  28969 -> (known after apply)
+  ~     result:  28969 → (known after apply)
         seed:    "c"
     }
 
   # deploy.c (null_resource) must be replaced
   ± deploy: c: {
-  ~     id:       "<id>" -> (known after apply)
+  ~     id:       "<id>" → (known after apply)
   ~     triggers: {
-  ~         port: "28969" -> (known after apply)
+  ~         port: "28969" → (known after apply)
             zone: "c"
         } # forces replacement
     }
 
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · skipped 14 · within refresh age 16
+Scope: planned 2 · skipped 14 · within refresh age 16
 ```
 
 The provider cannot change `max` in place, so `ports.c` is replaced. A replacement makes the computed attributes of the resource unknown again, so `deploy.c`, which reads `ports.c`, is reached and replaced too. Fourteen resources are not.
@@ -545,11 +545,11 @@ The provider cannot change `max` in place, so `ports.c` is replaced. A replaceme
 <line x1="540" y1="168" x2="770" y2="168" style="stroke:var(--line-strong);stroke-width:1"/>
 <text x="540" y="192" style="fill:var(--text);font-size:11.5px">Plan: 2 to add, 0 to change,</text>
 <text x="540" y="210" style="fill:var(--text);font-size:11.5px">      2 to destroy.</text>
-<text x="540" y="236" style="fill:var(--text);font-size:11.5px">Graph: planned 2 · skipped 14</text>
+<text x="540" y="236" style="fill:var(--text);font-size:11.5px">Scope: planned 2 · skipped 14</text>
 </svg>
 :::
 
-The `Graph:` line reports what happened.
+The `Scope:` line reports what happened.
 
 | Part | Counts |
 |---|---|
@@ -569,12 +569,12 @@ A plan that reads an input of a reached resource counts the input as `refreshed`
 The sentence under a plan with no change says how much the plan can promise. `No changes. Your infrastructure matches the configuration.` is printed when `not read` is zero and the refresh is not `false`: every record was read, or is within its refresh age. Otherwise the plan prints `No changes. The specification matches the state.` and says how many records it did not read. `pravo drift` compares them with the infrastructure. With `-refresh=false` the plan says that nothing was read. [Refresh age](#refresh-age) shows each sentence.
 
 ```sh run
-pravo -C zones plan -full | grep -E '^(Plan|Graph)'
+pravo -C zones plan -full | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 16 · within refresh age 16
+Scope: planned 16 · within refresh age 16
 ```
 
 `pravo why` prints the reason of each change, and of each skip.
@@ -704,7 +704,7 @@ pravo -C ages plan
 note: Refreshing state... [id=<sha1>]
 
 No changes. Your infrastructure matches the configuration.
-Graph: planned 0 · skipped 4 · refreshed 1 · within refresh age 3
+Scope: planned 0 · skipped 4 · refreshed 1 · within refresh age 3
 ```
 
 `pravo why` says what happened to each resource.
@@ -735,7 +735,7 @@ The flag `-refresh` overrides the ages for one run.
 | `-refresh=age` | The default. A plan reads the records it looks at that are older than their refresh age. |
 | `-refresh=expired` | A plan reads every record that is older than its refresh age, reached or not. Use it for a scheduled sweep. |
 | `-refresh=all` | A plan reads every record, whatever its age. |
-| `-refresh=false` | A plan reads no record and trusts them all. A mark is still honoured. The `Graph:` line has neither `within refresh age` nor `not read`. |
+| `-refresh=false` | A plan reads no record and trusts them all. A mark is still honoured. The `Scope:` line has neither `within refresh age` nor `not read`. |
 
 ```sh run
 pravo -C ages plan -refresh=all | tail -2
@@ -743,7 +743,7 @@ pravo -C ages plan -refresh=all | tail -2
 
 ```text out
 No changes. Your infrastructure matches the configuration.
-Graph: planned 0 · skipped 4 · refreshed 4
+Scope: planned 0 · skipped 4 · refreshed 4
 ```
 
 ```sh run
@@ -752,7 +752,7 @@ pravo -C ages plan -refresh=false | tail -2
 
 ```text out
 No changes. The specification matches the state. Nothing was read from the infrastructure.
-Graph: planned 0 · skipped 4
+Scope: planned 0 · skipped 4
 ```
 
 ```sh run exit=1
@@ -802,13 +802,13 @@ Apply complete! Resources: 21 added, 0 changed, 0 destroyed. [txn <id>]
 Change the version. The plan reaches `release` and reads it. No resource that it reaches reads one of the files, so it does not look at them.
 
 ```sh run
-pravo -C reads plan -t version=2 | grep -E '^(.*Refreshing state|Plan|Graph)'
+pravo -C reads plan -t version=2 | grep -E '^(.*Refreshing state|Plan|Scope)'
 ```
 
 ```text out
 release: Refreshing state... [id=<sha1>]
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · skipped 20 · refreshed 1 · not read 20
+Scope: planned 1 · skipped 20 · refreshed 1 · not read 20
 ```
 
 `-refresh=expired` reads every record that is older than its refresh age. With the age `always`, that is every record. The two counts below are the lines `Refreshing state` of the plan above and of the plan with `-refresh=expired`.
@@ -831,7 +831,7 @@ pravo -C reads plan | tail -2
 
 ```text out
 No changes. The specification matches the state. 21 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 21 · not read 21
+Scope: planned 0 · skipped 21 · not read 21
 ```
 
 `pravo plan -detailed-exitcode` exits 0 for this plan: the plan found no change among what it looked at. It does not detect drift in a resource that it did not read. The next section finds that drift. [CI](../how-to/ci.md) schedules it.
@@ -877,13 +877,13 @@ pravo -C reads state show files.f7 | grep '^// gone'
 The next plan acts on the mark. It reaches `files.f7` and reads it again, and the other twenty are still not read. The apply that follows creates the file again, writes the record and ends the mark.
 
 ```sh run
-pravo -C reads plan | grep -E '^(Plan|Graph)'
+pravo -C reads plan | grep -E '^(Plan|Scope)'
 pravo -C reads apply -auto-approve | tail -1
 ```
 
 ```text out
 Plan: 1 to add, 0 to change, 0 to destroy.
-Graph: planned 1 · skipped 20 · refreshed 1 · drifted 1 · not read 20 (drift is counted only in the 1 read)
+Scope: planned 1 · skipped 20 · refreshed 1 · drifted 1 · not read 20 (drift is counted only in the 1 read)
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed. [txn <id>]
 ```
 
@@ -987,7 +987,7 @@ pravo -C target plan | tail -2
 
 ```text out
 No changes. Your infrastructure matches the configuration.
-Graph: planned 0 · skipped 1 · within refresh age 1
+Scope: planned 0 · skipped 1 · within refresh age 1
 ```
 
 Another proxy address does.
@@ -1016,7 +1016,7 @@ pravo -C target plan | tail -1
 key: no-op
   - the non-sensitive configuration of its provider changed
   - skipped: nothing the provider saw has changed
-Graph: planned 0 · skipped 1 · within refresh age 1
+Scope: planned 0 · skipped 1 · within refresh age 1
 ```
 
 The first command read the record, found no drift and wrote the digest of the new configuration. The plan that follows has nothing to read.
@@ -1225,12 +1225,12 @@ deploy: {
 ```
 
 ```sh run
-pravo -C zones plan -out i.plan | grep -E '^(Plan|Graph)'
+pravo -C zones plan -out i.plan | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2 · skipped 16 · within refresh age 16
+Scope: planned 2 · skipped 16 · within refresh age 16
 ```
 
 ```sh run
@@ -1289,13 +1289,13 @@ Change the file and save a plan. The plan reads `two`. Change the file again bef
 
 ```sh run
 echo two > feed/feed.txt
-pravo -C feed plan -out feed.plan | grep -E '^(Plan|Graph)'
+pravo -C feed plan -out feed.plan | grep -E '^(Plan|Scope)'
 echo three > feed/feed.txt
 ```
 
 ```text out
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · refreshed 2
+Scope: planned 1 · refreshed 2
 ```
 
 The apply writes what the plan read.
@@ -1313,12 +1313,12 @@ two
 The next plan reads the file again and finds `three`.
 
 ```sh run
-pravo -C feed plan | grep -E '^(Plan|Graph)'
+pravo -C feed plan | grep -E '^(Plan|Scope)'
 ```
 
 ```text out
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · refreshed 2
+Scope: planned 1 · refreshed 2
 ```
 
 ### What apply checks while it runs
@@ -1349,7 +1349,7 @@ A plan file stays in one checkout. The same plan can be written into the state w
 
 - A plan is a list of actions with reasons. It is printed for people and available as JSON for programs.
 - A value that depends on a resource that does not exist yet is unknown. The plan shows it as `(known after apply)`.
-- A plan reaches the resources that changed and the resources that read them. The rest is skipped, and the `Graph:` line counts both.
+- A plan reaches the resources that changed and the resources that read them. The rest is skipped, and the `Scope:` line counts both.
 - A saved plan is checked against the files, the state and the providers, and then each resource is planned again.
 - A stored plan is the same plan written into the state, where a team shares it and a policy can ask for approvals of it.
 

@@ -107,7 +107,7 @@ pravo plan
 dice: Refreshing state... [id=4]
 
 No changes. Your infrastructure matches the configuration.
-Graph: planned 1 · refreshed 1
+Scope: planned 1 · refreshed 1
 ```
 
 ### Refusals

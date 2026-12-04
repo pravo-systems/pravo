@@ -41,7 +41,7 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2 of 2.
+Scope: planned 2 of 2.
 ```
 
 `+` marks a create. `(known after apply)` marks a value that only the provider can produce.

@@ -21,10 +21,10 @@
       "block": 4,
       "line": 64,
       "stage": "main",
-      "command": "pravo plan -t version=2 | grep -E '^(Plan|Graph)'",
+      "command": "pravo plan -t version=2 | grep -E '^(Plan|Scope)'",
       "expect_exit": 0,
       "exit": 0,
-      "output": "Plan: 1 to add, 0 to change, 1 to destroy.\nGraph: planned 1 · skipped 2000 · refreshed 1 · not read 2000",
+      "output": "Plan: 1 to add, 0 to change, 1 to destroy.\nScope: planned 1 · skipped 2000 · refreshed 1 · not read 2000",
       "ok": true
     },
     {
@@ -61,20 +61,20 @@
       "block": 12,
       "line": 103,
       "stage": "main",
-      "command": "pravo plan -t version=1 | grep -E '^(No changes|Graph)'",
+      "command": "pravo plan -t version=1 | grep -E '^(No changes|Scope)'",
       "expect_exit": 0,
       "exit": 0,
-      "output": "No changes. The specification matches the state. 2001 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.\nGraph: planned 0 · skipped 2001 · not read 2001",
+      "output": "No changes. The specification matches the state. 2001 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.\nScope: planned 0 · skipped 2001 · not read 2001",
       "ok": true
     },
     {
       "block": 14,
       "line": 114,
       "stage": "main",
-      "command": "pravo apply --auto-approve -v -t version=2 2\u003e\u00261 | grep -E '^(Graph|Apply)|locked [0-9]+ resources' | sed 's/^+[0-9.]*s debug //'",
+      "command": "pravo apply --auto-approve -v -t version=2 2\u003e\u00261 | grep -E '^(Scope|Apply)|locked [0-9]+ resources' | sed 's/^+[0-9.]*s debug //'",
       "expect_exit": 0,
       "exit": 0,
-      "output": "Graph: planned 1 · skipped 2000 · refreshed 1 · not read 2000\nlocked 1 resources\nApply complete! Resources: 1 added, 0 changed, 1 destroyed. [txn \u003cid\u003e]",
+      "output": "Scope: planned 1 · skipped 2000 · refreshed 1 · not read 2000\nlocked 1 resources\nApply complete! Resources: 1 added, 0 changed, 1 destroyed. [txn \u003cid\u003e]",
       "ok": true
     },
     {

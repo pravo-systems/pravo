@@ -1206,13 +1206,13 @@ pravo will perform the following actions:
 
   # pet (random_pet) must be replaced
   ± pet: {
-  ~     id:        "<pet>" -> (known after apply)
-  ~     length:    2 -> 3 # forces replacement
+  ~     id:        "<pet>" → (known after apply)
+  ~     length:    2 → 3 # forces replacement
         separator: "-"
     }
 
 Plan: 1 to add, 0 to change, 1 to destroy.
-Graph: planned 1 · refreshed 1
+Scope: planned 1 · refreshed 1
 
 Error: apply rejected: pet is locked by pravo apply (pid 48213 on build-7, ci, since <time>)
 exit=4
@@ -1300,7 +1300,7 @@ pravo will perform the following actions:
     }
 
 Plan: 0 to add, 0 to change, 1 to destroy.
-Graph: 1 resources in state · refreshed 1
+Scope: 1 resources in state · refreshed 1
 
 Destroy 1 resource?
   Only 'yes' will be accepted to approve.

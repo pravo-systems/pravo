@@ -144,7 +144,7 @@ pravo will perform the following actions:
     }
 
 Plan: 2 to add, 0 to change, 0 to destroy.
-Graph: planned 2
+Scope: planned 2
 
 Outputs:
   url: (known after apply)
@@ -170,10 +170,10 @@ Other lines:
 | `# a will be imported from id "..."` | The object that `$import` names is read, and the apply adopts it. With an identity in `$import` the header says `from the identity "..."`, followed by the attributes as `name=value`. |
 | `Plan: N to add, N to change, N to destroy.` | A replacement counts once under add and once under destroy. `, N to import` and `, N to move` follow when the plan has `$import` objects and `$from` records for the apply to write. |
 | `Hint: ...` | A resource looks like one that was renamed without `$from`. |
-| `Graph: ...` | How much of the specification the plan reached. See below. |
+| `Scope: ...` | How much of the specification the plan reached. See below. |
 | `Outputs:` | The outputs that the plan changes, as `old → new` or just the new value when none is recorded, and `(known after apply)` for a value that is not known yet. Sensitive outputs show `(sensitive)`. The others are counted. |
 
-The `Graph:` line lists these parts, in this order, separated by `·`, and leaves out a part that is zero.
+The `Scope:` line lists these parts, in this order, separated by `·`, and leaves out a part that is zero.
 
 | Part | Meaning |
 |---|---|
@@ -210,7 +210,7 @@ pravo plan
 
 ```text out
 No changes. The specification matches the state. 2 records were not read, so a change made outside pravo would not show here; run pravo drift to compare them with the infrastructure.
-Graph: planned 0 · skipped 2 · not read 2
+Scope: planned 0 · skipped 2 · not read 2
 
 Outputs: 1 output unchanged.
 ```
@@ -225,34 +225,34 @@ The four values of `--refresh` differ in what the provider is asked to read.
 | `all` | Every resource, whatever its age. | `refreshed because -refresh=all was given; no drift` |
 
 ```sh run
-pravo plan -refresh=false | grep '^Graph'
-pravo plan -refresh=expired | grep '^Graph'
-pravo plan -refresh=all | grep '^Graph'
+pravo plan -refresh=false | grep '^Scope'
+pravo plan -refresh=expired | grep '^Scope'
+pravo plan -refresh=all | grep '^Scope'
 ```
 
 ```text out
-Graph: planned 0 · skipped 2
-Graph: planned 0 · skipped 2 · refreshed 2
-Graph: planned 0 · skipped 2 · refreshed 2
+Scope: planned 0 · skipped 2
+Scope: planned 0 · skipped 2 · refreshed 2
+Scope: planned 0 · skipped 2 · refreshed 2
 ```
 
 Write the value after `=`. `-refresh false` is read as `-refresh` followed by the word `false`, and means `all`. Any other value is an error: `invalid -refresh value "soon": want age, expired, false or all`.
 
 The refresh age of a resource comes from `$lifecycle: refresh` or from `$settings: refresh`. The default is `always`, an age of zero, so `age` reads every resource that the plan looks at, and `expired` reads every resource. See [Settings](spec-settings.md) and [Meta fields](spec-meta-fields.md).
 
-A plan with `age` does not read a resource that it neither reaches nor needs as an input of one it reaches, so `--detailed-exitcode` exits 0 for a plan that found no change among what it looked at, and does not detect drift in the rest. The `Graph:` line counts them as `not read` or `within refresh age`, and a plan that has `not read` records ends with `No changes. The specification matches the state.` and the number of records it did not read. [`pravo drift`](why-and-drift.md) reads them. `--refresh=expired` is the plan that reads every record past its age; a job that runs it, or `pravo drift --due`, finds drift in the resources that other plans do not read. [Plans](../concepts/plans.md#refresh-age) describes which records each value reads.
+A plan with `age` does not read a resource that it neither reaches nor needs as an input of one it reaches, so `--detailed-exitcode` exits 0 for a plan that found no change among what it looked at, and does not detect drift in the rest. The `Scope:` line counts them as `not read` or `within refresh age`, and a plan that has `not read` records ends with `No changes. The specification matches the state.` and the number of records it did not read. [`pravo drift`](why-and-drift.md) reads them. `--refresh=expired` is the plan that reads every record past its age; a job that runs it, or `pravo drift --due`, finds drift in the resources that other plans do not read. [Plans](../concepts/plans.md#refresh-age) describes which records each value reads.
 
 ### Replace a resource
 
 ```sh run
-pravo plan --replace base | grep -E '^(Plan|Graph|  #)'
+pravo plan --replace base | grep -E '^(Plan|Scope|  #)'
 ```
 
 ```text out
   # base (random_integer) must be replaced
   # port (random_integer) must be replaced
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 ```
 
 `port` is replaced too, because its `min` reads `base.result`, which is unknown after the replacement.
@@ -297,30 +297,30 @@ pravo will perform the following actions:
 
   # base (random_integer) must be replaced
   ± base: {
-  ~     id:      "9" -> (known after apply)
-  ~     max:     9 -> 8 # forces replacement
+  ~     id:      "9" → (known after apply)
+  ~     max:     9 → 8 # forces replacement
         min:     1
-  ~     result:  9 -> (known after apply)
+  ~     result:  9 → (known after apply)
         seed:    "base"
     }
 
   # port (random_integer) must be replaced
   ± port: {
-  ~     id:      "20093" -> (known after apply)
+  ~     id:      "20093" → (known after apply)
         max:     20100
-  ~     min:     20009 -> (known after apply) # forces replacement
-  ~     result:  20093 -> (known after apply)
+  ~     min:     20009 → (known after apply) # forces replacement
+  ~     result:  20093 → (known after apply)
         seed:    "port"
     }
 
 Plan: 2 to add, 0 to change, 2 to destroy.
-Graph: planned 2 · refreshed 2
+Scope: planned 2 · refreshed 2
 
 Outputs:
   url: "http://localhost:20093" → (known after apply)
 ```
 
-`# forces replacement` marks `max` on `base` and `min` on `port`. The `Graph:` line shows 2 of 2 planned.
+`# forces replacement` marks `max` on `base` and `min` on `port`. The `Scope:` line shows 2 of 2 planned.
 
 ### Exit code 2
 
