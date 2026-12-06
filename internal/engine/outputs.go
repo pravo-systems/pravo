@@ -199,6 +199,17 @@ func (e *Engine) openRemoteOutputs(ctx context.Context, b state.Backend) (map[st
 // AWS_SESSION_TOKEN for a bucket and PRAVO_STATE_TOKEN for a server.
 // e is the environment those come from.
 func RemoteBackend(ctx context.Context, st config.StateConfig, e env.Env) (state.Backend, error) {
+	return remoteBackend(ctx, st, e, false)
+}
+
+// LookBackend is RemoteBackend for a state that is only read. With $settings.state.account set
+// and the credentials of the shell in another account, a bucket that is looked at is opened
+// with a profile of that account on this machine; see state.S3Config.Look.
+func LookBackend(ctx context.Context, st config.StateConfig, e env.Env) (state.Backend, error) {
+	return remoteBackend(ctx, st, e, true)
+}
+
+func remoteBackend(ctx context.Context, st config.StateConfig, e env.Env, look bool) (state.Backend, error) {
 	if st.Backend == "http" {
 		token := st.Token
 		if token == "" && st.Username == "" {
@@ -213,7 +224,9 @@ func RemoteBackend(ctx context.Context, st config.StateConfig, e env.Env) (state
 		}
 		return state.NewHTTPBackend(state.HTTPConfig{URL: st.URL, Token: token, Username: st.Username, Password: st.Password})
 	}
-	return state.NewS3Backend(ctx, s3ConfigFor(st, e))
+	c := s3ConfigFor(st, e)
+	c.Look = look
+	return state.NewS3Backend(ctx, c)
 }
 
 // s3ConfigFor is the configuration of the S3 backend of the settings. What the
@@ -228,6 +241,7 @@ func s3ConfigFor(st config.StateConfig, e env.Env) state.S3Config {
 		Bucket: st.Bucket, Prefix: st.Prefix, Region: st.Region, Endpoint: st.Endpoint,
 		PathStyle: st.PathStyle, NoSnapshot: st.NoSnapshot, Profile: st.Profile, RoleARN: st.RoleARN, ExternalID: st.ExternalID, SessionName: st.SessionName, Account: st.Account, AccessKey: st.AccessKey, SecretKey: st.SecretKey,
 		SessionToken: e.Get("AWS_SESSION_TOKEN"),
+		Pinned:       st.Profile != "" || st.AccessKey != "",
 	}
 	if c.Region == "" {
 		if c.Region = e.Get("AWS_REGION"); c.Region == "" {
@@ -252,7 +266,7 @@ func (e *Engine) remoteOutputsTask(ctx context.Context, r *config.Resource) erro
 	var b state.Backend
 	if r.Remote.State.Remote() {
 		var err error
-		if b, err = RemoteBackend(ctx, r.Remote.State, e.Opts.Env); err != nil {
+		if b, err = LookBackend(ctx, r.Remote.State, e.Opts.Env); err != nil {
 			return fmt.Errorf("%s: %w", r.Address(), err)
 		}
 	} else {

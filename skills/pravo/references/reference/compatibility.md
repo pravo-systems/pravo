@@ -174,7 +174,7 @@ An error under `--json` is also an object on standard output, `{"code":N,"kind":
 
 ## Exit codes
 
-The exit codes 0 to 7 are listed with their causes in [Exit codes](exit-codes.md). Code 2 is a report, code 3 is a stale plan and code 4 is a rejection by a lock or a reservation. Code 5 is a refusal by a policy or a lock file, code 6 is an invalid specification and code 7 is a state that failed verification.
+The exit codes 0 to 8 are listed with their causes in [Exit codes](exit-codes.md). Code 2 is a report, code 3 is a stale plan and code 4 is a rejection by a lock or a reservation. Code 5 is a refusal by a policy or a lock file, code 6 is an invalid specification and code 7 is a state that failed verification and code 8 is credentials that are not the ones the state needs.
 
 ## Platforms
 

@@ -58,6 +58,14 @@ type S3Config struct {
 	// request to the bucket, and a different account, or a failed lookup,
 	// refuses the connection.
 	Account string
+	// Look says that the state is opened to be read and not changed. With an Account
+	// and no Pinned credentials, a bucket that is looked at may be opened with a profile
+	// of that account when the shell's credentials are in another one; a bucket that is
+	// acted on never is (see chooseCredentials).
+	Look bool
+	// Pinned says that the settings name the credentials themselves (a profile or an
+	// access key): they are used as they are and only checked against Account.
+	Pinned bool
 	// AccessKey and SecretKey, when both set, are used directly.
 	AccessKey, SecretKey, SessionToken string
 }
@@ -172,6 +180,8 @@ type S3Backend struct {
 	name   string
 	// noSnapshot is set when the settings say snapshot: false.
 	noSnapshot bool
+	// identity is who the bucket is opened as, when the settings name an account.
+	identity Identity
 	// seen holds, by key, the version of each small object that this process last read or
 	// wrote (see remember).
 	seen sync.Map
@@ -251,70 +261,101 @@ func NewS3Backend(ctx context.Context, cfg S3Config) (*S3Backend, error) {
 			t.MaxIdleConnsPerHost = idleConns
 		}
 	})
-	var opts []func(*awsconfig.LoadOptions) error
-	// Compatible stores often reject the newer checksum headers and return
-	// none; only use checksums where the API requires them, and keep the
-	// SDK's own logging out of the terminal.
-	opts = append(opts,
-		awsconfig.WithRequestChecksumCalculation(aws.RequestChecksumCalculationWhenRequired),
-		awsconfig.WithResponseChecksumValidation(aws.ResponseChecksumValidationWhenRequired),
-		awsconfig.WithLogger(logging.Nop{}),
-		awsconfig.WithHTTPClient(httpClient),
-		awsconfig.WithRetryer(newRetryer),
-	)
-	if cfg.Region != "" {
-		opts = append(opts, awsconfig.WithRegion(cfg.Region))
-	}
-	if cfg.Profile != "" {
-		opts = append(opts, awsconfig.WithSharedConfigProfile(cfg.Profile))
-	}
-	if cfg.AccessKey != "" && cfg.SecretKey != "" {
-		opts = append(opts, awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, cfg.SessionToken)))
-	}
-	ac, err := awsconfig.LoadDefaultConfig(ctx, opts...)
-	if err != nil {
-		if hint := AWSSourceProfileHint(err); hint != "" {
-			return nil, fmt.Errorf("loading AWS configuration: %w\n  %s", err, hint)
+	httpOpt := httpClient
+	// load resolves the credentials of one profile ("" is the shell's) and, with a role in
+	// the settings, assumes it with them.
+	load := func(profile string) (aws.Config, error) {
+		var opts []func(*awsconfig.LoadOptions) error
+		// Compatible stores often reject the newer checksum headers and return
+		// none; only use checksums where the API requires them, and keep the
+		// SDK's own logging out of the terminal.
+		opts = append(opts,
+			awsconfig.WithRequestChecksumCalculation(aws.RequestChecksumCalculationWhenRequired),
+			awsconfig.WithResponseChecksumValidation(aws.ResponseChecksumValidationWhenRequired),
+			awsconfig.WithLogger(logging.Nop{}),
+			awsconfig.WithHTTPClient(httpOpt),
+			awsconfig.WithRetryer(newRetryer),
+		)
+		if cfg.Region != "" {
+			opts = append(opts, awsconfig.WithRegion(cfg.Region))
 		}
-		return nil, fmt.Errorf("loading AWS configuration: %w", err)
-	}
-	if ac.Region == "" {
-		ac.Region = "us-east-1"
-	}
-	if cfg.RoleARN != "" {
-		name := cfg.SessionName
-		if name == "" {
-			name = "pravo"
+		if profile != "" {
+			opts = append(opts, awsconfig.WithSharedConfigProfile(profile))
 		}
-		ac.Credentials = aws.NewCredentialsCache(stscreds.NewAssumeRoleProvider(sts.NewFromConfig(ac), cfg.RoleARN, func(o *stscreds.AssumeRoleOptions) {
-			o.RoleSessionName = name
-			if cfg.ExternalID != "" {
-				o.ExternalID = aws.String(cfg.ExternalID)
+		if profile == "" && cfg.AccessKey != "" && cfg.SecretKey != "" {
+			opts = append(opts, awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, cfg.SessionToken)))
+		}
+		ac, err := awsconfig.LoadDefaultConfig(ctx, opts...)
+		if err != nil {
+			if hint := AWSSourceProfileHint(err); hint != "" {
+				return ac, fmt.Errorf("loading AWS configuration: %w\n  %s", err, hint)
 			}
-		}))
+			return ac, fmt.Errorf("loading AWS configuration: %w", err)
+		}
+		if ac.Region == "" {
+			ac.Region = "us-east-1"
+		}
+		if cfg.RoleARN != "" {
+			name := cfg.SessionName
+			if name == "" {
+				name = "pravo"
+			}
+			ac.Credentials = aws.NewCredentialsCache(stscreds.NewAssumeRoleProvider(sts.NewFromConfig(ac), cfg.RoleARN, func(o *stscreds.AssumeRoleOptions) {
+				o.RoleSessionName = name
+				if cfg.ExternalID != "" {
+					o.ExternalID = aws.String(cfg.ExternalID)
+				}
+			}))
+		}
+		return ac, nil
+	}
+	ac, err := load(cfg.Profile)
+	if err != nil {
+		return nil, err
+	}
+	var identity Identity
+	s3client := func(ac aws.Config) *s3.Client {
+		return s3.NewFromConfig(ac, func(o *s3.Options) {
+			o.HTTPClient = tracedHTTP{ac.HTTPClient}
+			if cfg.Endpoint != "" {
+				o.BaseEndpoint = aws.String(cfg.Endpoint)
+			}
+			o.UsePathStyle = cfg.PathStyle || cfg.Endpoint != ""
+		})
 	}
 	if cfg.Account != "" {
-		if err := checkAccount(ctx, ac, cfg.Account); err != nil {
-			return nil, err
+		if cfg.Pinned {
+			if err := checkAccount(ctx, ac, cfg.Account); err != nil {
+				return nil, err
+			}
+		} else {
+			var err error
+			ac, identity, err = chooseCredentials(ctx, cfg, ac, load, probeRead(cfg.Bucket, strings.Trim(cfg.Prefix, "/"), s3client))
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
-	client := s3.NewFromConfig(ac, func(o *s3.Options) {
-		o.HTTPClient = tracedHTTP{ac.HTTPClient}
-		if cfg.Endpoint != "" {
-			o.BaseEndpoint = aws.String(cfg.Endpoint)
-		}
-		o.UsePathStyle = cfg.PathStyle || cfg.Endpoint != ""
-	})
+	client := s3client(ac)
 	prefix := strings.Trim(cfg.Prefix, "/")
 	name := "s3://" + cfg.Bucket
 	if prefix != "" {
 		name += "/" + prefix
 	}
-	return &S3Backend{client: client, http: httpClient, bucket: cfg.Bucket, prefix: prefix, name: name, noSnapshot: cfg.NoSnapshot}, nil
+	return &S3Backend{client: client, http: httpClient, bucket: cfg.Bucket, prefix: prefix, name: name, noSnapshot: cfg.NoSnapshot, identity: identity}, nil
 }
 
 func (b *S3Backend) Name() string { return b.name }
-func (b *S3Backend) Local() bool  { return false }
+
+// Identity is who the bucket is opened as. It is known only when the settings name an
+// account, which is when the credentials were looked at.
+func (b *S3Backend) Identity(context.Context) (Identity, error) {
+	if b.identity.Source == "" {
+		return Identity{}, errors.New("no account is set in the settings, so nobody was asked who the credentials belong to")
+	}
+	return b.identity, nil
+}
+func (b *S3Backend) Local() bool { return false }
 
 func (b *S3Backend) key(k string) string {
 	if b.prefix == "" {

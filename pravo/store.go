@@ -38,6 +38,9 @@ type StoreOptions struct {
 	// opened for writing, to see that it honours the conditional requests the locks
 	// rest on. Its error stops the open.
 	CheckConditions func(ctx context.Context, b Backend) error
+	// OnOpened, when set, is called with who a remote store is opened as, when its backend
+	// can say (Identified) and the settings name an account.
+	OnOpened func(OpenedAs)
 	// Warn receives the warnings of the store, such as the end of a transaction that
 	// could not be signed. Nil drops them.
 	Warn func(msg string)
@@ -65,8 +68,17 @@ func openStore(ctx context.Context, root *config.Root, o StoreOptions) (*state.S
 		b := o.Backend
 		if b == nil {
 			var err error
-			if b, err = RemoteBackend(ctx, root, o.Env); err != nil {
+			open := LookBackend
+			if o.Write {
+				open = RemoteBackend
+			}
+			if b, err = open(ctx, root, o.Env); err != nil {
 				return nil, err
+			}
+		}
+		if id, ok := b.(Identified); ok && o.OnOpened != nil {
+			if who, err := id.Identity(ctx); err == nil {
+				o.OnOpened(who)
 			}
 		}
 		if o.Write {
@@ -98,6 +110,14 @@ func openStore(ctx context.Context, root *config.Root, o StoreOptions) (*state.S
 // The credentials the settings leave out come from env.
 func RemoteBackend(ctx context.Context, root *Root, e env.Env) (Backend, error) {
 	return engine.RemoteBackend(ctx, root.State, e)
+}
+
+// LookBackend is RemoteBackend for a state that is only read: with $settings.state.account
+// set and the shell signed in to another account, it is opened with a profile of that
+// account on this machine. A command that changes anything uses RemoteBackend, which uses
+// the credentials of the shell and refuses when they are in another account.
+func LookBackend(ctx context.Context, root *Root, e env.Env) (Backend, error) {
+	return engine.LookBackend(ctx, root.State, e)
 }
 
 // ReadOnlyBackend wraps a backend so that it refuses every write. The one

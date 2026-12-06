@@ -97,6 +97,9 @@ type environmentJSON struct {
 	Release  string     `json:"release,omitempty"`
 	Promoted *admitJSON `json:"promoted,omitempty"`
 	Problem  string     `json:"problem,omitempty"`
+	// OpenedAs is who the state was opened as, when the settings name an account:
+	// "role ReadOnly, profile acme-prod".
+	OpenedAs string `json:"opened_as,omitempty"`
 }
 
 type runJSON struct {
@@ -192,6 +195,9 @@ func status(r envRow) string {
 		return r.j.Problem
 	}
 	var parts []string
+	if r.j.OpenedAs != "" && !strings.HasSuffix(r.j.OpenedAs, "the shell") {
+		parts = append(parts, "opened as "+r.j.OpenedAs)
+	}
 	if r.j.Runs == nil {
 		parts = append(parts, "nothing applied yet")
 	}
@@ -231,6 +237,9 @@ func readEnvironmentRows(ctx context.Context, rt *runContext, root *config.Root,
 		}
 		if s.Err == nil || s.es.Err == nil {
 			r.j.State = s.es.Where()
+		}
+		if s.OpenedAs != nil {
+			r.j.OpenedAs = strings.TrimPrefix(strings.Join([]string{s.OpenedAs.Name, s.OpenedAs.Source}, ", "), ", ")
 		}
 		if s.Err != nil {
 			r.j.Problem = "not readable here: " + firstLine(s.Err)

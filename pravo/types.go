@@ -27,6 +27,11 @@ type (
 	// counted on the clock of the store, and a machine whose clock is wrong neither takes
 	// over a lock that is held nor holds one that others take for abandoned.
 	TimedReader = state.TimedReader
+	// Identified is what a Backend implements as well when it can say who it is opened as
+	// (an account, a role, where the credentials come from).
+	Identified = state.Identified
+	// OpenedAs is who a Backend is opened as.
+	OpenedAs = state.Identity
 	// StoreTime is the two times a TimedReader gives with an object.
 	StoreTime = state.StoreTime
 	// Engine plans and applies.

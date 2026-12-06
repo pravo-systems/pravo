@@ -16,14 +16,15 @@ type ExitCode = engine.ExitCode
 
 // The exit codes, as the reference lists them.
 const (
-	ExitOK        = engine.ExitOK
-	ExitError     = engine.ExitError     // any other error
-	ExitChanges   = engine.ExitChanges   // a plan with changes, when asked to say so
-	ExitStale     = engine.ExitStale     // a stored or saved plan that no longer applies
-	ExitLocked    = engine.ExitLocked    // a resource is locked or reserved by someone else
-	ExitRefused   = engine.ExitRefused   // refused: a policy, a missing approval, a role or a readers file
-	ExitInvalid   = engine.ExitInvalid   // the specification does not evaluate or validate
-	ExitUntrusted = engine.ExitUntrusted // the state failed verification
+	ExitOK          = engine.ExitOK
+	ExitError       = engine.ExitError       // any other error
+	ExitChanges     = engine.ExitChanges     // a plan with changes, when asked to say so
+	ExitStale       = engine.ExitStale       // a stored or saved plan that no longer applies
+	ExitLocked      = engine.ExitLocked      // a resource is locked or reserved by someone else
+	ExitRefused     = engine.ExitRefused     // refused: a policy, a missing approval, a role or a readers file
+	ExitInvalid     = engine.ExitInvalid     // the specification does not evaluate or validate
+	ExitCredentials = engine.ExitCredentials // the credentials are not the ones the state needs
+	ExitUntrusted   = engine.ExitUntrusted   // the state failed verification
 )
 
 // ErrStalePlan is the error of a plan that no longer applies: the state moved on
@@ -46,6 +47,8 @@ func CodeOf(err error) ExitCode {
 		return ExitStale
 	}
 	switch {
+	case errors.Is(err, state.ErrCredentials):
+		return ExitCredentials
 	case errors.Is(err, state.ErrUntrusted):
 		return ExitUntrusted
 	case errors.Is(err, state.ErrNotReader), errors.Is(err, protect.ErrNotReader):

@@ -123,6 +123,8 @@ type envState struct {
 	// Destroyed is set when the newest transaction is a complete destroy that came after
 	// the note: the note says what the state ran before it was destroyed.
 	Destroyed bool
+	// OpenedAs is who the state was opened as, when its settings name an account.
+	OpenedAs *pravo.OpenedAs
 }
 
 func (s *envState) close() {
@@ -145,7 +147,7 @@ func (e *environmentsOf) open(ctx context.Context, rt *runContext, name string) 
 		s.Missing = true
 		return s
 	}
-	st, err := pravo.OpenStore(ctx, root, pravo.StoreOptions{Env: environment()})
+	st, err := pravo.OpenStore(ctx, root, pravo.StoreOptions{Env: environment(), OnOpened: func(id pravo.OpenedAs) { s.OpenedAs = &id }})
 	if err != nil {
 		s.Err = err
 		return s

@@ -106,6 +106,9 @@ func (p *protectRun) local() bool { return !p.root.State.Remote() }
 // exist is created only when write is set.
 func (p *protectRun) backend(write bool) (state.Backend, error) {
 	if !p.local() {
+		if !write {
+			return lookBackend(p.ctx, p.root)
+		}
 		return remoteBackend(p.ctx, p.root)
 	}
 	path := p.root.StateFile()
