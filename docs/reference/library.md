@@ -89,7 +89,7 @@ The order of a plan on the command line, print, judge, save, store, is the progr
 
 ## Errors
 
-An error carries the exit code that the command would give, and `pravo.CodeOf(err)` reads it: the codes of [Exit codes](exit-codes.md), with the constants `ExitStale` (3, a stored or saved plan that does not apply any more), `ExitLocked` (4, a lock or a reservation held by someone else), `ExitRefused` (5, a policy, a missing approval, a role or a readers file), `ExitInvalid` (6, a specification that does not evaluate) and `ExitUntrusted` (7, a state that failed verification), and `ExitError` for anything else. The command line ends with the same code for the same error. A stale plan is an `*pravo.ErrStalePlan`, reachable with `errors.As`, which says which changes conflict.
+An error carries the exit code that the command would give, and `pravo.CodeOf(err)` reads it: the codes of [Exit codes](exit-codes.md), with the constants `ExitStale` (3, a stored or saved plan that does not apply any more), `ExitLocked` (4, a lock or a reservation held by someone else), `ExitRefused` (5, a policy, a missing approval, a role or a readers file), `ExitInvalid` (6, a specification that does not evaluate), `ExitUntrusted` (7, a state that failed verification) and `ExitCredentials` (8, credentials of another account than `$settings.state.account`), and `ExitError` for anything else. The command line ends with the same code for the same error. A stale plan is an `*pravo.ErrStalePlan`, reachable with `errors.As`, which says which changes conflict.
 
 ## A sealed state
 

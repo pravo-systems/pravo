@@ -15,10 +15,10 @@ import (
 func checkAccount(ctx context.Context, ac aws.Config, want string) error {
 	out, err := sts.NewFromConfig(ac).GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 	if err != nil {
-		return fmt.Errorf("$settings.state.account is %s, but the account of the credentials could not be checked: sts:GetCallerIdentity failed: %w", want, err)
+		return fmt.Errorf("%w: $settings.state.account is %s, but the account of the credentials could not be checked: sts:GetCallerIdentity failed: %v", ErrCredentials, want, err)
 	}
 	if got := aws.ToString(out.Account); got != want {
-		return fmt.Errorf("$settings.state.account is %s, but the credentials belong to account %s: refusing to open the state", want, got)
+		return fmt.Errorf("%w: $settings.state.account is %s, but the credentials belong to account %s: refusing to open the state", ErrCredentials, want, got)
 	}
 	return nil
 }

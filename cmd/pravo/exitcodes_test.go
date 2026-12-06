@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +37,7 @@ var exitCodeTable = []struct {
 	{5, "refused", []string{"policy", "lock"}},
 	{6, "invalid", []string{"does not load or evaluate", "circle"}},
 	{7, "untrusted", []string{"does not match", "pravo protect status"}},
+	{8, "credentials", []string{"another", "AWS_PROFILE"}},
 }
 
 // docTable reads the rows of the table in the exit codes reference.
@@ -81,7 +85,7 @@ func TestExitCodeTableMatchesTheReference(t *testing.T) {
 			}
 		}
 	}
-	for code, c := range map[int]engine.ExitCode{0: engine.ExitOK, 1: engine.ExitError, 2: engine.ExitChanges, 3: engine.ExitStale, 4: engine.ExitLocked, 5: engine.ExitRefused, 6: engine.ExitInvalid, 7: engine.ExitUntrusted} {
+	for code, c := range map[int]engine.ExitCode{0: engine.ExitOK, 1: engine.ExitError, 2: engine.ExitChanges, 3: engine.ExitStale, 4: engine.ExitLocked, 5: engine.ExitRefused, 6: engine.ExitInvalid, 7: engine.ExitUntrusted, 8: engine.ExitCredentials} {
 		if int(c) != code {
 			t.Errorf("the engine constant for %d is %d", code, c)
 		}
@@ -258,6 +262,20 @@ func exitScenarios(rt *runContext) map[int][]exitScenario {
 			{"a record that does not match its name", func(t *testing.T) (string, int) {
 				return runPravo(t, rt, untrustedDir(t), "protect", "status")
 			}, "Untrusted: "},
+		},
+		8: {
+			{"credentials of another account than the state's", func(t *testing.T) (string, int) {
+				sts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "text/xml")
+					io.WriteString(w, `<GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><GetCallerIdentityResult><Arn>arn:aws:iam::999999999999:user/u</Arn><UserId>AIDAFAKE</UserId><Account>999999999999</Account></GetCallerIdentityResult><ResponseMetadata><RequestId>r</RequestId></ResponseMetadata></GetCallerIdentityResponse>`)
+				}))
+				t.Cleanup(sts.Close)
+				t.Setenv("AWS_ENDPOINT_URL_STS", sts.URL)
+				t.Setenv("AWS_CONFIG_FILE", "/nonexistent")
+				dir := specDir(t, map[string]string{"main.cue": "package infra\n\nsize: 3\n\n" +
+					`$settings: state: {backend: "s3", bucket: "northwind-state", region: "eu-west-1", account: "111111111111", access_key: "test", secret_key: "test"}` + "\n"})
+				return runPravo(t, rt, dir, "plan")
+			}, "999999999999"},
 		},
 	}
 }

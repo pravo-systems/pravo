@@ -385,7 +385,7 @@ func (v *viewerState) open(ctx context.Context, rt *runContext, root *config.Roo
 	switch root.State.Backend {
 	case "s3", "http":
 		var err error
-		if b, err = remoteBackend(ctx, root); err != nil {
+		if b, err = lookBackend(ctx, root); err != nil {
 			return nil, err
 		}
 	default:

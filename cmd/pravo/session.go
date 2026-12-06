@@ -377,7 +377,7 @@ func stateMissing(ctx context.Context, root *config.Root) bool {
 // open says why.
 func stateBackendIfAny(ctx context.Context, root *config.Root) state.Backend {
 	if root.State.Remote() {
-		b, err := remoteBackend(ctx, root)
+		b, err := lookBackend(ctx, root)
 		if err != nil {
 			return nil
 		}
@@ -423,6 +423,11 @@ func (k *noKey) error(rt *runContext, root *config.Root) error {
 // remoteBackend opens the bucket or the server that the root keeps its state on.
 func remoteBackend(ctx context.Context, root *config.Root) (state.Backend, error) {
 	return pravo.RemoteBackend(ctx, root, environment())
+}
+
+// lookBackend is remoteBackend for a command that only looks at the state: see pravo.LookBackend.
+func lookBackend(ctx context.Context, root *config.Root) (state.Backend, error) {
+	return pravo.LookBackend(ctx, root, environment())
 }
 
 // openStateReadOnly opens the state for a command that only looks at it. A
