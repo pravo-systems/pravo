@@ -58,6 +58,9 @@ type S3Config struct {
 	// request to the bucket, and a different account, or a failed lookup,
 	// refuses the connection.
 	Account string
+	// ConfigFile is the shared AWS configuration file whose profiles are looked through for
+	// the profiles of Account. The caller finds it in the environment of the run; "" finds none.
+	ConfigFile string
 	// Look says that the state is opened to be read and not changed. With an Account
 	// and no Pinned credentials, a bucket that is looked at may be opened with a profile
 	// of that account when the shell's credentials are in another one; a bucket that is

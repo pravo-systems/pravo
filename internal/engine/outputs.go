@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 
 	"cuelang.org/go/cue"
@@ -242,6 +243,11 @@ func s3ConfigFor(st config.StateConfig, e env.Env) state.S3Config {
 		PathStyle: st.PathStyle, NoSnapshot: st.NoSnapshot, Profile: st.Profile, RoleARN: st.RoleARN, ExternalID: st.ExternalID, SessionName: st.SessionName, Account: st.Account, AccessKey: st.AccessKey, SecretKey: st.SecretKey,
 		SessionToken: e.Get("AWS_SESSION_TOKEN"),
 		Pinned:       st.Profile != "" || st.AccessKey != "",
+	}
+	if c.ConfigFile = e.Get("AWS_CONFIG_FILE"); c.ConfigFile == "" {
+		if home, ok := e.UserHomeDir(); ok {
+			c.ConfigFile = filepath.Join(home, ".aws", "config")
+		}
 	}
 	if c.Region == "" {
 		if c.Region = e.Get("AWS_REGION"); c.Region == "" {
