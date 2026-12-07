@@ -20,7 +20,9 @@ var credKey = regexp.MustCompile(`Credential=([A-Z0-9]+)/`)
 // account of an access key is accounts[key], and a key in denied is refused by the bucket.
 type credRig struct {
 	url string
-	mu  sync.Mutex
+	// configFile is the shared configuration file of the rig.
+	configFile string
+	mu         sync.Mutex
 	// listed are the keys that listed the bucket, in order.
 	listed []string
 }
@@ -65,11 +67,12 @@ func newCredRig(t *testing.T, accounts map[string]string, denied map[string]bool
 	t.Cleanup(s3.Close)
 	r.url = s3.URL
 	cfg := filepath.Join(t.TempDir(), "config")
+	r.configFile = cfg
 	if err := os.WriteFile(cfg, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("AWS_ENDPOINT_URL_STS", sts.URL)
-	t.Setenv("AWS_CONFIG_FILE", cfg)
+	t.Setenv("AWS_CONFIG_FILE", cfg) // the SDK loads a profile from it
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", "/nonexistent")
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
 	return r
@@ -78,7 +81,7 @@ func newCredRig(t *testing.T, accounts map[string]string, denied map[string]bool
 func (r *credRig) open(t *testing.T, look bool) (*S3Backend, error) {
 	t.Helper()
 	b, err := NewS3Backend(context.Background(), S3Config{Bucket: "state", Region: "us-east-1", Endpoint: r.url, PathStyle: true,
-		AccessKey: "SHELLKEY", SecretKey: "s", Account: "222222222222", Look: look})
+		AccessKey: "SHELLKEY", SecretKey: "s", Account: "222222222222", Look: look, ConfigFile: r.configFile})
 	return b, err
 }
 
@@ -102,7 +105,7 @@ aws_secret_access_key = s
 var accts = map[string]string{"SHELLKEY": "111111111111", "ACMEKEY": "222222222222", "ZETAKEY": "222222222222", "STAGINGKEY": "111111111111"}
 
 func TestProfilesOfAccountReadsTheConfigFile(t *testing.T) {
-	newCredRig(t, accts, nil, `
+	r := newCredRig(t, accts, nil, `
 [default]
 sso_account_id = 222222222222
 [profile role]
@@ -115,7 +118,7 @@ region = eu-north-1
 sso_account_id = 222222222222
 `)
 	var got []string
-	for _, p := range profilesOfAccount("222222222222") {
+	for _, p := range profilesOfAccount(r.configFile, "222222222222") {
 		got = append(got, p.Name)
 	}
 	if strings.Join(got, ",") != "default,role" {

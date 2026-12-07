@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -43,19 +42,14 @@ type Identified interface {
 // profileOfAccount is a profile of the shared configuration file that signs in to an account.
 type profileOfAccount struct{ Name, Account string }
 
-// profilesOfAccount lists, by name, the profiles of the shared configuration file that show
+// profilesOfAccount lists, by name, the profiles of the shared configuration file at configFile that show
 // the account they sign in to: an sso_account_id, an aws_account_id, or a role_arn. The
 // credentials file has no such entry, and a profile with none is not found.
-func profilesOfAccount(account string) []profileOfAccount {
-	path := os.Getenv("AWS_CONFIG_FILE")
-	if path == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil
-		}
-		path = filepath.Join(home, ".aws", "config")
+func profilesOfAccount(configFile, account string) []profileOfAccount {
+	if configFile == "" {
+		return nil
 	}
-	f, err := os.Open(path)
+	f, err := os.Open(configFile)
 	if err != nil {
 		return nil
 	}
@@ -134,12 +128,12 @@ func credError(format string, a ...any) error {
 }
 
 // actRefusal is the error of a command that acts when the shell is not in the account of the state.
-func actRefusal(want, got string, lookupErr error) error {
+func actRefusal(configFile, want, got string, lookupErr error) error {
 	if lookupErr != nil {
 		return credError("$settings.state.account is %s, but the account of the credentials could not be checked: sts:GetCallerIdentity failed: %v", want, lookupErr)
 	}
 	msg := fmt.Sprintf("$settings.state.account is %s, but the credentials belong to account %s: refusing to open the state", want, got)
-	if ps := profilesOfAccount(want); len(ps) > 0 {
+	if ps := profilesOfAccount(configFile, want); len(ps) > 0 {
 		msg += fmt.Sprintf("\n  A profile of that account is %s. Run the command as:\n    AWS_PROFILE=%s pravo ...", ps[0].Name, ps[0].Name)
 	} else {
 		msg += "\n  Nothing in ~/.aws/config signs in to that account on this machine."
@@ -160,7 +154,7 @@ func chooseCredentials(ctx context.Context, cfg S3Config, shell aws.Config, load
 	shellID := Identity{Account: got, Name: roleName(arn), Source: "the shell"}
 	if !cfg.Look {
 		if !inAccount {
-			return shell, Identity{}, actRefusal(cfg.Account, got, lookupErr)
+			return shell, Identity{}, actRefusal(cfg.ConfigFile, cfg.Account, got, lookupErr)
 		}
 		return shell, shellID, nil
 	}
@@ -172,7 +166,7 @@ func chooseCredentials(ctx context.Context, cfg S3Config, shell aws.Config, load
 	if inAccount {
 		cands = append(cands, cand{shell, shellID})
 	}
-	for _, p := range profilesOfAccount(cfg.Account) {
+	for _, p := range profilesOfAccount(cfg.ConfigFile, cfg.Account) {
 		ac, err := load(p.Name)
 		if err == nil {
 			var acct, parn string
