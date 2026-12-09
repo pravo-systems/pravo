@@ -1,0 +1,15 @@
+# Actions are pinned to a commit. Dependabot proposes the newer release of each
+# one as a pull request, and CI runs on it like on any other change.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

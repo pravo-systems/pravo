@@ -26,8 +26,15 @@ runs:
         if [ "$(uname -m)" = x86_64 ] && [ -n "$v" ]; then
           if [ ! -x "$dir/bin/go" ]; then
             rm -rf "$dir.tmp"; mkdir -p "$dir.tmp"
-            curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 "https://go.dev/dl/go$v.linux-amd64.tar.gz" | tar -xz -C "$dir.tmp" --strip-components=1 \
-              && "$dir.tmp/bin/go" version >/dev/null && mv "$dir.tmp" "$dir" || true
+            # The archive must match the digest that go.dev lists for it, which is fetched
+            # separately; a mismatch falls back to setup-go like any other failure.
+            tgz=$dir.tmp/go.tar.gz
+            { curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 -o "$tgz" "https://go.dev/dl/go$v.linux-amd64.tar.gz" \
+              && want=$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 30 "https://go.dev/dl/?mode=json&include=all" \
+                | jq -r --arg f "go$v.linux-amd64.tar.gz" '[.[].files[] | select(.filename == $f) | .sha256][0] // empty') \
+              && [ -n "$want" ] && echo "$want  $tgz" | sha256sum -c - >/dev/null \
+              && tar -xzf "$tgz" -C "$dir.tmp" --strip-components=1 && rm -f "$tgz" \
+              && "$dir.tmp/bin/go" version >/dev/null && mv "$dir.tmp" "$dir"; } || true
           fi
           if [ -x "$dir/bin/go" ]; then
             # The go bin directory too, as setup-go adds it: go install puts cue there.
@@ -38,7 +45,7 @@ runs:
           fi
         fi
     - if: runner.os != 'Linux' || steps.fast.outputs.ok != 'true'
-      uses: actions/setup-go@v7
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
       with:
         go-version-file: go.mod
         cache: false
@@ -48,7 +55,7 @@ runs:
         echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
         echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
     - id: restore
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           ${{ steps.dirs.outputs.build }}

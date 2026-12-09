@@ -33,7 +33,7 @@ runs:
           echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
         fi
     - if: steps.decide.outputs.save == 'true'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: |
           ${{ steps.decide.outputs.build }}

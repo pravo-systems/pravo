@@ -82,6 +82,16 @@ steps:
 
 Set `verify-attestation: true` to check the signed provenance of the archive as well. On another system, use the install script from the [quick start](quick-start.md#1-install-pravo).
 
+## Keep a pipeline hard to tamper with
+
+A pipeline holds the credentials of your cloud, so what it downloads and runs deserves the same care as the code it applies. Five habits cover most of it:
+
+- Commit `pravo.lock.cue`. It pins the hash of each provider archive, the fingerprint of the key that signed the registry's checksum list, and the digest of the provider's executable, so a provider that changes after the lock was made is refused. Set `PRAVO_REQUIRE_SIGNED=1` on the job to refuse a source that does not sign at all.
+- Do not upgrade providers in a pipeline. `pravo init --upgrade` ignores the lock, so run it on a laptop, read the diff of the lock file in a pull request, and let CI only install what the lock names.
+- Pin `setup-pravo` and `pravo-action` to a release, set `verify-attestation: true`, and name the pravo `version` in the job, so that a moved tag or a new release changes nothing until you say so.
+- Pin every third-party action to the full commit hash, with the release in a comment, and let Dependabot (`package-ecosystem: github-actions`) propose each update as a pull request.
+- Give the job the least it needs: `permissions: contents: read`, a plan role that cannot write, and an `environment` with a required reviewer on the job that applies.
+
 ## Run pravo from a workflow
 
 `pravo-systems/pravo-action` runs one command and reports it on GitHub. It installs pravo with `setup-pravo`, and uses the latest full release. Set `version` to pin one, or `install: false` after your own install step.

@@ -1,6 +1,6 @@
 name: Action
 
-# The pravo action (pravo-systems/pravo-action@main) runs against a pravo built
+# The pravo action (pravo-systems/pravo-action, pinned to a commit of its main) runs against a pravo built
 # from this commit:
 # plan stores a plan, apply applies it by its id, and drift finds nothing.
 # Nothing is posted: the comment and the issue are switched off, so the job
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: action
@@ -47,7 +47,7 @@ jobs:
           CUE
           pravo -C "$RUNNER_TEMP/root" init
       - id: plan
-        uses: pravo-systems/pravo-action@main
+        uses: pravo-systems/pravo-action@4e0c2f94aa6b881450301c59f3aa0314a85de840 # main
         with:
           command: plan
           install: "false"
@@ -58,14 +58,14 @@ jobs:
           test "${{ steps.plan.outputs.has-changes }}" = true
           test -n "${{ steps.plan.outputs.plan-id }}"
           grep -q 'create' "${{ steps.plan.outputs.report }}"
-      - uses: pravo-systems/pravo-action@main
+      - uses: pravo-systems/pravo-action@4e0c2f94aa6b881450301c59f3aa0314a85de840 # main
         with:
           command: apply
           install: "false"
           working-directory: ${{ runner.temp }}/root
           plan-id: ${{ steps.plan.outputs.plan-id }}
       - id: drift
-        uses: pravo-systems/pravo-action@main
+        uses: pravo-systems/pravo-action@4e0c2f94aa6b881450301c59f3aa0314a85de840 # main
         with:
           command: drift
           install: "false"
