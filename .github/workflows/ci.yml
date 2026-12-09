@@ -45,7 +45,7 @@ jobs:
       waits: ${{ steps.c.outputs.waits }}
       limit: ${{ steps.c.outputs.limit }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
       - id: c
@@ -75,7 +75,7 @@ jobs:
         # The linux job also checks the formatting and the modules.
         system: [linux, macos, windows]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: static-${{ matrix.system }}
@@ -96,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: vulns
@@ -125,7 +125,7 @@ jobs:
       # together with the line `go` of go.mod when that moves on.
       GOLANGCI_LINT_VERSION: v2.15.0
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
       - uses: ./.github/actions/go
@@ -133,7 +133,7 @@ jobs:
           key: lint-${{ matrix.goos }}
       - name: Cache golangci-lint
         id: binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/go/bin/golangci-lint
           key: golangci-lint-${{ env.GOLANGCI_LINT_VERSION }}-${{ hashFiles('go.mod') }}
@@ -141,7 +141,7 @@ jobs:
         if: steps.binary.outputs.cache-hit != 'true'
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${{ env.GOLANGCI_LINT_VERSION }}
       - name: Cache the analysis
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/golangci-lint
           key: golangci-lint-cache-${{ matrix.goos }}-${{ hashFiles('go.sum', '.golangci.yml') }}-${{ github.sha }}
@@ -164,8 +164,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
@@ -197,7 +197,7 @@ jobs:
         # other job has.
         shard: [engine, serve, state, cmd-plans, cmd-outcomes, cmd-sealing, cmd-identities, rest]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
       - uses: ./.github/actions/go
@@ -225,7 +225,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: test
@@ -259,7 +259,7 @@ jobs:
       matrix:
         shard: ["engine locks", "engine equivalence", "engine plans and discovery", "commands and viewer", "state and libraries"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
       - uses: ./.github/actions/go
@@ -284,7 +284,7 @@ jobs:
       CI_EVENT: ${{ github.event_name }}
       CI_ALL: ${{ needs.changes.outputs.all }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: tests
@@ -302,7 +302,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: tools-tests
@@ -338,7 +338,7 @@ jobs:
         # for a minute.
         shard: [concepts, cue, how-to, learn, labs, commands, slow]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
       - id: pages
@@ -355,7 +355,7 @@ jobs:
           key: capture
       - if: steps.pages.outputs.any == 'true'
         name: Cache the providers that the pages download
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.pravo
           key: pravo-home-${{ runner.os }}-docs-${{ matrix.shard }}-${{ hashFiles('docs/**/*.md') }}
@@ -363,7 +363,7 @@ jobs:
       - if: steps.pages.outputs.any == 'true'
         name: Cache cue
         id: cue
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/go/bin/cue
           key: cue-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
@@ -390,7 +390,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: capture
@@ -398,7 +398,7 @@ jobs:
         timeout-minutes: 3
         with:
           version: ${{ env.TOFU_VERSION }}
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.pravo
           key: pravo-home-${{ runner.os }}-demos-${{ hashFiles('site/demos/**/page.md') }}
@@ -420,7 +420,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: capture
@@ -428,7 +428,7 @@ jobs:
         timeout-minutes: 3
         with:
           version: ${{ env.TOFU_VERSION }}
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.pravo
           key: pravo-home-${{ runner.os }}-demos-scale-${{ hashFiles('site/demos/scale/page.md') }}
@@ -448,7 +448,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: hclcheck
@@ -456,7 +456,7 @@ jobs:
         timeout-minutes: 3
         with:
           version: ${{ env.TOFU_VERSION }}
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/hclcheck-plugins
           key: hclcheck-plugins-${{ hashFiles('docs/**/*.md', 'site/demos/**/page.md') }}
@@ -476,7 +476,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: site
@@ -504,7 +504,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(needs.changes.outputs.limit) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go
         with:
           key: pictures
