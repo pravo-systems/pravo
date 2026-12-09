@@ -37,7 +37,7 @@ jobs:
       - uses: ./.github/actions/go
         with:
           key: xplat-${{ matrix.os }}
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Build pravo
@@ -53,7 +53,7 @@ jobs:
           exe=bin/pravo; [ "$RUNNER_OS" = Windows ] && exe=bin/pravo.exe
           python -X utf8 tools/xplat/xplat.py --pravo "$exe" --out "out/$LABEL" --label "$LABEL" --repeat "$REPEAT" --only "$ONLY" | tee "out-$LABEL.txt"
       - if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: xplat-${{ runner.os }}
           path: out/${{ runner.os }}/results.json
@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: results
       - name: Compare
@@ -84,12 +84,12 @@ jobs:
       - uses: ./.github/actions/go
         with:
           key: xplat-ubuntu-latest
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: go build -o bin/pravo ./cmd/pravo
       - run: python -X utf8 tools/xplat/estate.py make --pravo bin/pravo --out out
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: estate
           path: out/estate.tar
@@ -107,12 +107,12 @@ jobs:
       - uses: ./.github/actions/go
         with:
           key: xplat-${{ matrix.os }}
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - shell: bash
         run: go build -o bin/pravo${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/pravo
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: estate
           path: in
@@ -121,7 +121,7 @@ jobs:
           exe=bin/pravo; [ "$RUNNER_OS" = Windows ] && exe=bin/pravo.exe
           python -X utf8 tools/xplat/estate.py use --pravo "$exe" --in in/estate.tar --out out
       - if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: back-${{ runner.os }}
           path: out/back-*.tar
@@ -139,11 +139,11 @@ jobs:
       - uses: ./.github/actions/go
         with:
           key: xplat-ubuntu-latest
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: go build -o bin/pravo ./cmd/pravo
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: back-${{ matrix.from }}
           path: in
