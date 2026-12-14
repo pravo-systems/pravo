@@ -1,7 +1,6 @@
 package protect
 
 import (
-	"crypto/ed25519"
 	"errors"
 )
 
@@ -44,7 +43,7 @@ func (m *Meta) KeyList() string {
 func (m *Meta) HasGroup(id string) bool { return m != nil && m.group(id) != nil }
 
 // CanSign reports whether the identity has a signing key.
-func (id *Identity) CanSign() bool { return id != nil && len(id.SignPub) == ed25519.PublicKeySize }
+func (id *Identity) CanSign() bool { return id != nil && id.SignPub.Valid() }
 
 // SignKeys signs the list of groups with the signing key of the identity. The current
 // group must have a commitment: a list whose current group has none says nothing of

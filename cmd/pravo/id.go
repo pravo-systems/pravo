@@ -176,13 +176,13 @@ func runIDNew(rt *runContext, name, sshFile, outFile string, ci bool, unlock, ag
 		unlocked = map[string]any{"by": "none"}
 	}
 	if unlock == "agent" {
-		fp := protect.SSHFingerprint(unlocker.Pub)
+		fp := protect.SSHFingerprint(protect.PlainKey(unlocker.Pub))
 		keeping = "sealed under ssh-agent key " + fp
 		unlocked = map[string]any{"by": "ssh-agent", "key": fp, "comment": unlocker.Comment}
 	}
 	if rt.flags.JSON {
 		return emitJSON(map[string]any{"name": id.Name, "path": path, "ci": ci, "unlock": unlocked,
-			"signing": map[string]string{"alg": "ssh-ed25519", "fingerprint": sum.Fingerprint, "source": sum.Source},
+			"signing": map[string]string{"alg": id.SignPub.Type(), "fingerprint": sum.Fingerprint, "source": sum.Source},
 			"reader":  sum.Reader, "line": sum.Line})
 	}
 	if ci {
@@ -277,7 +277,7 @@ type idSummary struct {
 	Name, Fingerprint, Source, Reader, Line string
 }
 
-func identitySummary(name string, sign []byte, via string, reader protect.ReaderPublic) idSummary {
+func identitySummary(name string, sign protect.SignKey, via string, reader protect.ReaderPublic) idSummary {
 	r := pravo.Reader{Name: name, Sign: sign, Key: reader}
 	s := idSummary{Name: name, Fingerprint: protect.SSHFingerprint(sign), Reader: reader.String(), Line: r.String()}
 	if via == "ssh-agent" {
@@ -359,7 +359,7 @@ func runIDShow(rt *runContext, name string) error {
 			unlocked["key"] = agentKey
 		}
 		return emitJSON(map[string]any{"name": p.Name, "path": where, "sealed": by != "none", "unlock": unlocked,
-			"signing": map[string]string{"alg": "ssh-ed25519", "fingerprint": sum.Fingerprint, "source": sum.Source},
+			"signing": map[string]string{"alg": sign.Type(), "fingerprint": sum.Fingerprint, "source": sum.Source},
 			"reader":  sum.Reader, "line": sum.Line})
 	}
 	keeping := "no passphrase"

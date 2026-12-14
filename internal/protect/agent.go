@@ -76,17 +76,24 @@ func AgentList(rw io.ReadWriter) ([]AgentKey, error) {
 			return nil, errors.New("ssh-agent sent a truncated list")
 		}
 		b = rest
-		if pub, err := ParseSSHBlob(b64std(blob)); err == nil {
-			out = append(out, AgentKey{pub, string(comment)})
+		// A security key signs differently each time, so it cannot unlock an identity: it is
+		// left out here and signs through AgentSign.
+		if k, err := ParseSSHBlob(b64std(blob)); err == nil && !k.Hardware() {
+			out = append(out, AgentKey{k.Pub, string(comment)})
 		}
 	}
 	return out, nil
 }
 
-// AgentSign asks the agent to sign data with pub and returns the 64-byte Ed25519
-// signature (what ed25519.Verify takes). The agent may ask its user first.
-func AgentSign(rw io.ReadWriter, pub ed25519.PublicKey, data []byte) ([]byte, error) {
-	blob := sshWire(sshEd25519, string(pub))
+// AgentSign asks the agent to sign data with key and returns the 64-byte Ed25519
+// signature (what ed25519.Verify takes). For a security key it returns those bytes followed by
+// the flags and the counter of the key, 69 in all, which verifyKey takes. The agent may ask its
+// user first, and a security key waits for a touch.
+func AgentSign(rw io.ReadWriter, key SignKey, data []byte) ([]byte, error) {
+	blob := sshWire(key.Type(), string(key.Pub))
+	if key.Hardware() {
+		blob = append(blob, sshWire(key.App)...)
+	}
 	req := binary.BigEndian.AppendUint32(nil, uint32(len(blob)))
 	req = append(req, blob...)
 	req = binary.BigEndian.AppendUint32(req, uint32(len(data)))
@@ -107,14 +114,22 @@ func AgentSign(rw io.ReadWriter, pub ed25519.PublicKey, data []byte) ([]byte, er
 		return nil, errors.New("ssh-agent sent a truncated signature")
 	}
 	format, rest, ok := sshString(sig)
-	if !ok || string(format) != sshEd25519 {
+	if !ok || string(format) != key.Type() {
 		return nil, errors.New("ssh-agent signed with another algorithm")
 	}
-	raw, _, ok := sshString(rest)
+	raw, rest, ok := sshString(rest)
 	if !ok || len(raw) != ed25519.SignatureSize {
 		return nil, errors.New("ssh-agent sent a malformed signature")
 	}
-	return append([]byte(nil), raw...), nil
+	out := append([]byte(nil), raw...)
+	if key.Hardware() {
+		// flags (one byte) and counter (uint32) follow the signature of a security key.
+		if len(rest) != skTrailer {
+			return nil, errors.New("ssh-agent sent a malformed security key signature")
+		}
+		out = append(out, rest...)
+	}
+	return out, nil
 }
 
 // sshWire encodes strings as uint32 length || bytes, one after the other.

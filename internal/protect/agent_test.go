@@ -52,10 +52,11 @@ func openSSHAgent(t *testing.T) (sock string, pub ed25519.PublicKey) {
 		t.Skip(string(out))
 	}
 	pubLine, _ := os.ReadFile(key + ".pub")
-	pub, err = ParseSSHPublicLine(string(pubLine))
+	k, err := ParseSSHPublicLine(string(pubLine))
 	if err != nil {
 		t.Fatal(err)
 	}
+	pub = k.Pub
 	return sock, pub
 }
 
@@ -71,16 +72,16 @@ func TestAgentAgainstOpenSSH(t *testing.T) {
 		t.Fatalf("list: %v %v", keys, err)
 	}
 	msg := []byte("pravo/test message")
-	sig, err := AgentSign(conn, want, msg)
+	sig, err := AgentSign(conn, PlainKey(want), msg)
 	if err != nil || !ed25519.Verify(want, msg, sig) {
 		t.Fatalf("sign: %v", err)
 	}
-	sig2, _ := AgentSign(conn, want, msg)
+	sig2, _ := AgentSign(conn, PlainKey(want), msg)
 	if string(sig) != string(sig2) {
 		t.Error("Ed25519 signatures should be deterministic")
 	}
 	other, _, _ := ed25519.GenerateKey(nil)
-	if _, err := AgentSign(conn, other, msg); err == nil {
+	if _, err := AgentSign(conn, PlainKey(other), msg); err == nil {
 		t.Error("signed with a key the agent does not hold")
 	}
 }

@@ -306,7 +306,7 @@ func TestIDNewReusesAnSSHPublicKey(t *testing.T) {
 	if err := os.WriteFile(private, []byte(secretBody), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(private+".pub", []byte("ssh-ed25519 "+protect.SSHBlob(pub)+" ada@laptop\n"), 0o644); err != nil {
+	if err := os.WriteFile(private+".pub", []byte("ssh-ed25519 "+protect.SSHBlob(protect.PlainKey(pub))+" ada@laptop\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -316,10 +316,10 @@ func TestIDNewReusesAnSSHPublicKey(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, text)
 	}
 	reader := publicLine(t, text)
-	if !reader.Sign.Equal(pub) {
+	if !reader.Sign.Equal(protect.PlainKey(pub)) {
 		t.Error("the line does not carry the ssh key")
 	}
-	if !strings.Contains(text, "  signing  ssh-ed25519 "+protect.SSHFingerprint(pub)+"  from ") || !strings.Contains(text, "id_ed25519.pub") {
+	if !strings.Contains(text, "  signing  ssh-ed25519 "+protect.SSHFingerprint(protect.PlainKey(pub))+"  from ") || !strings.Contains(text, "id_ed25519.pub") {
 		t.Errorf("the signing line does not say where the key is from:\n%s", text)
 	}
 	data, _ := os.ReadFile(filepath.Join(ids, "ada"))

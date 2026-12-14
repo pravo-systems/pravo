@@ -281,7 +281,7 @@ func (s *Store) warnFunc() func(string) {
 // role of that key in the readers file says what the store may be used for.
 func (s *Store) SigningKey() string {
 	id := s.signingIdentity()
-	if id == nil || len(id.SignPub) == 0 {
+	if id == nil || !id.SignPub.Valid() {
 		return ""
 	}
 	return protect.SSHFingerprint(id.SignPub)

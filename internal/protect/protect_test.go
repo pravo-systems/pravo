@@ -24,7 +24,7 @@ func mustReader(t *testing.T, name string) (Reader, *ReaderKey) {
 		t.Fatal(err)
 	}
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
-	return Reader{Name: name, Sign: pub, Key: k.Public()}, k
+	return Reader{Name: name, Sign: PlainKey(pub), Key: k.Public()}, k
 }
 
 func TestReaderKeyText(t *testing.T) {
@@ -330,7 +330,7 @@ func TestIdentitySealed(t *testing.T) {
 		t.Error("identity changed")
 	}
 	sig, err := got.Sign([]byte("m"))
-	if err != nil || !ed25519.Verify(got.SignPub, []byte("m"), sig) {
+	if err != nil || !ed25519.Verify(got.SignPub.Pub, []byte("m"), sig) {
 		t.Error("sign", err)
 	}
 	if _, err := ParseIdentity(file, ask("wrong horse battery")); err == nil || !strings.Contains(err.Error(), "wrong passphrase") {
@@ -370,8 +370,8 @@ func TestIdentityCIAndSSHReference(t *testing.T) {
 	}
 	// An identity that points at an existing ssh key holds no signing secret.
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
-	ref, err := NewIdentity("ben", "ssh-ed25519 "+SSHBlob(pub)+" ben@laptop")
-	if err != nil || ref.SignVia != "ssh-agent" || !ref.SignPub.Equal(pub) {
+	ref, err := NewIdentity("ben", "ssh-ed25519 "+SSHBlob(PlainKey(pub))+" ben@laptop")
+	if err != nil || ref.SignVia != "ssh-agent" || !ref.SignPub.Equal(PlainKey(pub)) {
 		t.Fatal(ref, err)
 	}
 	if _, err := ref.Sign(nil); err == nil {
@@ -667,7 +667,7 @@ func TestMetaLifecycle(t *testing.T) {
 func FuzzParsers(f *testing.F) {
 	a, _ := GenerateReaderKey()
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
-	line := Reader{Name: "ada", Sign: pub, Key: a.Public()}.String()
+	line := Reader{Name: "ada", Sign: PlainKey(pub), Key: a.Public()}.String()
 	f.Add(line)
 	f.Add("\xef\xbb\xbf" + line + "\r\n# c\r\n")
 	f.Add("ada ssh-ed25519 AAAA x25519:AAAA")

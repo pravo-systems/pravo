@@ -509,7 +509,7 @@ A plan that an apply judged is marked kept: `pravo plan gc` does not remove it, 
 
 ## Ask for approvals
 
-A rule can ask for approvals as well as refuse. A rule that sets `approvals` on the plan it matches makes the apply wait until enough keys have approved that plan. `min` is how many distinct keys, `role` the weakest role that counts (`"writer"`, the default, or `"admin"`), and `self` whether the key that stored the plan may approve it (`false` by default). A rule picks out the plans it asks for with a disjunction, since a rule cannot test the plan with `if` outside a list template:
+A rule can ask for approvals as well as refuse. A rule that sets `approvals` on the plan it matches makes the apply wait until enough keys have approved that plan. `min` is how many distinct keys, `role` the weakest role that counts (`"writer"`, the default, or `"admin"`), and `self` whether the key that stored the plan may approve it (`false` by default). With `hardware: true` an approval counts only when it was signed by a security key (`sk-ssh-ed25519@openssh.com`) that reported a touch, so that a stolen key file or a job that holds a software key cannot approve; a key made with `no-touch-required` does not count. An admin applies without approvals as before, so keep the admin role off the keys of a pipeline. A rule picks out the plans it asks for with a disjunction, since a rule cannot test the plan with `if` outside a list template:
 
 ```cue
 // A plan that destroys anything needs two approvals, one of them from an admin.

@@ -153,6 +153,8 @@ package pravo
 		role: *"writer" | "admin"
 		// Whether the key that stored the plan may approve it.
 		self: *false | bool
+		// Whether each approval must come from a security key (sk-ssh-ed25519) that reported a touch.
+		hardware: *false | bool
 	}
 }
 

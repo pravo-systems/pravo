@@ -95,7 +95,7 @@ func signedBytes(domain, lineage string, parts ...[]byte) []byte {
 // with --ssh. A signature that cannot be made is an error and never an empty
 // signature.
 func (id *Identity) SignMessage(domain, lineage string, parts ...[]byte) (Signature, error) {
-	if len(id.SignPub) != ed25519.PublicKeySize {
+	if !id.SignPub.Valid() {
 		return Signature{}, errors.New("protect: this identity has no signing key")
 	}
 	sig, err := id.Sign(signedBytes(domain, lineage, parts...))
@@ -105,7 +105,7 @@ func (id *Identity) SignMessage(domain, lineage string, parts ...[]byte) (Signat
 	// Whatever signed, the signature has to be the one of this identity's key: an agent
 	// that holds another key, or answers with something else, must not leave a signature
 	// in the log that nobody can verify.
-	if !ed25519.Verify(id.SignPub, signedBytes(domain, lineage, parts...), sig) {
+	if ok, _ := verifyKey(id.SignPub, signedBytes(domain, lineage, parts...), sig); !ok {
 		return Signature{}, fmt.Errorf("protect: the signature that identity %s got does not verify against its signing key: is the right key loaded in the ssh-agent?", id.Name)
 	}
 	return Signature{Signer: id.Name, Key: SSHFingerprint(id.SignPub), Sig: sig}, nil
@@ -115,20 +115,65 @@ func (id *Identity) SignMessage(domain, lineage string, parts ...[]byte) (Signat
 // fingerprint the signature names. It returns the name the readers file gives that
 // key, empty unless the signature verified.
 func VerifySignature(sig *Signature, readers []Reader, domain, lineage string, parts ...[]byte) (SigStatus, string) {
+	st, name, _ := VerifySignatureKey(sig, readers, domain, lineage, parts...)
+	return st, name
+}
+
+// KeyUse says how a verified signature was made: whether the key is a security key, and
+// whether it reported a touch of its owner for this signature.
+type KeyUse struct {
+	Hardware bool
+	Touched  bool
+}
+
+// VerifySignatureKey is VerifySignature that also says how the key signed. A security key that
+// did not report a touch (a key made with no-touch-required) is Hardware and not Touched.
+func VerifySignatureKey(sig *Signature, readers []Reader, domain, lineage string, parts ...[]byte) (SigStatus, string, KeyUse) {
 	if sig == nil {
-		return SigUnsigned, ""
+		return SigUnsigned, "", KeyUse{}
 	}
 	for _, r := range readers {
-		if len(r.Sign) != ed25519.PublicKeySize || SSHFingerprint(r.Sign) != sig.Key {
+		if !r.Sign.Valid() || SSHFingerprint(r.Sign) != sig.Key {
 			continue
 		}
-		if len(sig.Sig) == ed25519.SignatureSize && ed25519.Verify(r.Sign, signedBytes(domain, lineage, parts...), sig.Sig) {
-			return SigVerified, r.Name
+		if ok, touched := verifyKey(r.Sign, signedBytes(domain, lineage, parts...), sig.Sig); ok {
+			return SigVerified, r.Name, KeyUse{Hardware: r.Sign.Hardware(), Touched: touched}
 		}
-		return SigInvalid, ""
+		return SigInvalid, "", KeyUse{}
 	}
-	return SigUnknownKey, ""
+	return SigUnknownKey, "", KeyUse{}
 }
+
+// verifyKey checks a signature of msg by key. The signature of a key that signs by itself is the
+// 64 bytes of Ed25519. That of a security key is those 64 bytes, then the flags byte and the
+// counter of four bytes that the key made it with, over the SHA-256 of the application, the
+// flags, the counter and the SHA-256 of msg (PROTOCOL.u2f of OpenSSH). touched is the user
+// presence bit of the flags.
+func verifyKey(k SignKey, msg, sig []byte) (ok, touched bool) {
+	if !k.Valid() {
+		return false, false
+	}
+	if !k.Hardware() {
+		return len(sig) == ed25519.SignatureSize && ed25519.Verify(k.Pub, msg, sig), false
+	}
+	if len(sig) != ed25519.SignatureSize+skTrailer {
+		return false, false
+	}
+	flags, counter := sig[ed25519.SignatureSize], sig[ed25519.SignatureSize+1:]
+	app, body := sha256.Sum256([]byte(k.App)), sha256.Sum256(msg)
+	signed := append(append(append(append([]byte(nil), app[:]...), flags), counter...), body[:]...)
+	if !ed25519.Verify(k.Pub, signed, sig[:ed25519.SignatureSize]) {
+		return false, false
+	}
+	return true, flags&skUserPresent != 0
+}
+
+const (
+	// skTrailer is the flags byte and the counter that follow the 64 bytes of a security key's signature.
+	skTrailer = 5
+	// skUserPresent is the bit of the flags that says the user touched the key.
+	skUserPresent = 0x01
+)
 
 // DialAgentFunc connects to the ssh-agent. A test replaces it.
 var DialAgentFunc = DialAgent

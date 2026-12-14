@@ -114,7 +114,7 @@ func sshStringBytes(b []byte) []byte {
 
 func TestAnIdentityThatSignsThroughTheAgent(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	id, err := NewIdentity("ben", sshEd25519+" "+SSHBlob(pub))
+	id, err := NewIdentity("ben", sshEd25519+" "+SSHBlob(PlainKey(pub)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestAnIdentityThatSignsThroughTheAgent(t *testing.T) {
 func TestAnAgentThatSignsWithAnotherKeyIsRefused(t *testing.T) {
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
 	_, other, _ := ed25519.GenerateKey(rand.Reader)
-	id, err := NewIdentity("ben", sshEd25519+" "+SSHBlob(pub))
+	id, err := NewIdentity("ben", sshEd25519+" "+SSHBlob(PlainKey(pub)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestAnAgentThatSignsWithAnotherKeyIsRefused(t *testing.T) {
 
 func TestAnAgentThatDoesNotAnswerIsGivenUp(t *testing.T) {
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
-	id, _ := NewIdentity("ben", sshEd25519+" "+SSHBlob(pub))
+	id, _ := NewIdentity("ben", sshEd25519+" "+SSHBlob(PlainKey(pub)))
 	defer id.Close()
 	oldDial, oldWait := DialAgentFunc, AgentTimeout
 	defer func() { DialAgentFunc, AgentTimeout = oldDial, oldWait }()
@@ -188,7 +188,7 @@ func TestAnAgentThatDoesNotAnswerIsGivenUp(t *testing.T) {
 
 func TestAMessageOfAnySizeGoesToTheAgentAsADigest(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	id, _ := NewIdentity("ben", sshEd25519+" "+SSHBlob(pub))
+	id, _ := NewIdentity("ben", sshEd25519+" "+SSHBlob(PlainKey(pub)))
 	defer id.Close()
 	old := DialAgentFunc
 	defer func() { DialAgentFunc = old }()

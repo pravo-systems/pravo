@@ -133,7 +133,7 @@ func TestIDNewCanSealTheIdentityUnderTheSSHAgent(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, text)
 	}
-	fp := protect.SSHFingerprint(pub)
+	fp := protect.SSHFingerprint(protect.PlainKey(pub))
 	reader := publicLine(t, text)
 	for _, want := range []string{
 		"Identity ada-mac created\n",
@@ -210,7 +210,7 @@ func TestIDNewUnlockAgentChoosesAKeyOfTheAgent(t *testing.T) {
 
 	t.Run("several keys and no choice", func(t *testing.T) {
 		text, code := runPravo(t, rt, dir, "id", "new", "--name", "ada-mac", "--unlock", "agent")
-		for _, want := range []string{"several ssh-ed25519 keys", "--agent-key", protect.SSHFingerprint(github), "GitHub key", protect.SSHFingerprint(pravo), "pravo ada"} {
+		for _, want := range []string{"several ssh-ed25519 keys", "--agent-key", protect.SSHFingerprint(protect.PlainKey(github)), "GitHub key", protect.SSHFingerprint(protect.PlainKey(pravo)), "pravo ada"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("the output lacks %q:\n%s", want, text)
 			}
@@ -227,13 +227,13 @@ func TestIDNewUnlockAgentChoosesAKeyOfTheAgent(t *testing.T) {
 	})
 	t.Run("by part of the comment", func(t *testing.T) {
 		text, code := runPravo(t, rt, dir, "id", "new", "--name", "ada-mac", "--unlock", "agent", "--agent-key", "pravo")
-		if code != 0 || !strings.Contains(text, "sealed under ssh-agent key "+protect.SSHFingerprint(pravo)) {
+		if code != 0 || !strings.Contains(text, "sealed under ssh-agent key "+protect.SSHFingerprint(protect.PlainKey(pravo))) {
 			t.Fatalf("exit %d\n%s", code, text)
 		}
 	})
 	t.Run("by fingerprint", func(t *testing.T) {
-		text, code := runPravo(t, rt, dir, "id", "new", "--name", "ada-gh", "--unlock", "agent", "--agent-key", protect.SSHFingerprint(github))
-		if code != 0 || !strings.Contains(text, "sealed under ssh-agent key "+protect.SSHFingerprint(github)) {
+		text, code := runPravo(t, rt, dir, "id", "new", "--name", "ada-gh", "--unlock", "agent", "--agent-key", protect.SSHFingerprint(protect.PlainKey(github)))
+		if code != 0 || !strings.Contains(text, "sealed under ssh-agent key "+protect.SSHFingerprint(protect.PlainKey(github))) {
 			t.Fatalf("exit %d\n%s", code, text)
 		}
 	})

@@ -293,12 +293,14 @@ type PlanApprovals struct {
 // policy versions that ask. Have counts the approvals that meet it, and Met says whether enough
 // do. An admin applies without them.
 type PlanApprovalNeed struct {
-	Min  int      `json:"min"`
-	Role string   `json:"role"`
-	Self bool     `json:"self,omitempty"`
-	By   []string `json:"by"`
-	Have int      `json:"have"`
-	Met  bool     `json:"met"`
+	Min  int    `json:"min"`
+	Role string `json:"role"`
+	Self bool   `json:"self,omitempty"`
+	// Hardware says the approvals must come from security keys that reported a touch.
+	Hardware bool     `json:"hardware,omitempty"`
+	By       []string `json:"by"`
+	Have     int      `json:"have"`
+	Met      bool     `json:"met"`
 }
 
 // PlanApproval is one approval. Status is "verified", "key_not_in_file" or "invalid"; Role is the
@@ -311,6 +313,9 @@ type PlanApproval struct {
 	At      time.Time `json:"at,omitempty"`
 	// Comment is the line that the approver signed with the approval; only an approval that verified has one.
 	Comment string `json:"comment,omitempty"`
+	// Hardware says the key of an approval that verified is a security key, and Touched that it reported a touch.
+	Hardware bool `json:"hardware,omitempty"`
+	Touched  bool `json:"touched,omitempty"`
 }
 
 // PlanSignatures are the signatures of a stored plan. No Items and no Note is a plan with

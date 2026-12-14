@@ -43,15 +43,19 @@ type ApprovalNeed struct {
 	// Self says whether the key that stored the plan may approve it. It may only when no
 	// rule that asks for approvals forbids it.
 	Self bool
+	// Hardware says the approvals must come from security keys that reported a touch. It
+	// holds when any rule that asks for approvals asks for it.
+	Hardware bool
 	// By names the policy versions that ask.
 	By []string
 }
 
 // approvalSpec is the field approvals of a judged document.
 type approvalSpec struct {
-	Min  int    `json:"min"`
-	Role string `json:"role"`
-	Self bool   `json:"self"`
+	Min      int    `json:"min"`
+	Role     string `json:"role"`
+	Self     bool   `json:"self"`
+	Hardware bool   `json:"hardware"`
 }
 
 // approvalNeed reads the requirement that the versions set on the document, each rule
@@ -86,6 +90,7 @@ func approvalNeed(e *Engine, doc cue.Value, force []state.PolicyVersion) (*Appro
 		need.Min = max(need.Min, spec.Min)
 		need.Role = max(need.Role, role)
 		need.Self = need.Self && spec.Self
+		need.Hardware = need.Hardware || spec.Hardware
 		need.By = append(need.By, fmt.Sprintf("%s@%d", v.Name, v.Seq))
 	}
 	return need, nil
@@ -202,7 +207,7 @@ func (n *ApprovalNeed) Standing(approvals []Approval, storers []string) (have in
 func (n *ApprovalNeed) Counted(approvals []Approval, storers []string) (counted []Approval) {
 	seen := map[string]bool{}
 	for _, a := range approvals {
-		if a.Status != protect.SigVerified || seen[a.Key] || !a.Role.Allows(n.Role) {
+		if a.Status != protect.SigVerified || seen[a.Key] || !a.Role.Allows(n.Role) || n.Hardware && !(a.Hardware && a.Touched) {
 			continue
 		}
 		if !n.Self && slices.Contains(storers, a.Key) {
@@ -220,6 +225,10 @@ func (n *ApprovalNeed) Why(a Approval, storers []string) string {
 	switch {
 	case a.Status != protect.SigVerified:
 		return "its key is not in the readers file or its signature does not verify"
+	case n.Hardware && !a.Hardware:
+		return fmt.Sprintf("the policy needs approvals from security keys and the key of %s is not one", a.Signer)
+	case n.Hardware && !a.Touched:
+		return fmt.Sprintf("the policy needs approvals from security keys and the key of %s did not report a touch (was it made with no-touch-required?)", a.Signer)
 	case !a.Role.Allows(n.Role):
 		return fmt.Sprintf("the policy needs %s and %s is %s", roleWords(n.Role), a.Signer, withArticle(a.Role))
 	case !n.Self && slices.Contains(storers, a.Key):
@@ -240,7 +249,15 @@ func WordsOf(by []string) string { return byWords(by) }
 
 // Ask is what the need asks for, in words: "1 approval by an admin (policy x, version 1)".
 func (n *ApprovalNeed) Ask() string {
-	return fmt.Sprintf("%d approval%s by %s (%s)", n.Min, map[bool]string{true: "", false: "s"}[n.Min == 1], roleWords(n.Role), byWords(n.By))
+	return fmt.Sprintf("%d approval%s by %s%s (%s)", n.Min, map[bool]string{true: "", false: "s"}[n.Min == 1], roleWords(n.Role), n.keyWords(), byWords(n.By))
+}
+
+// keyWords says that the approvals must come from security keys, or nothing.
+func (n *ApprovalNeed) keyWords() string {
+	if n.Hardware {
+		return ", each with a security key touched"
+	}
+	return ""
 }
 
 // judgingReaders are the readers whose roles judge the key that applies and the keys that
@@ -276,7 +293,7 @@ func (e *Engine) checkApprovals(ctx context.Context, need *ApprovalNeed) error {
 	if known && role.Allows(protect.RoleAdmin) {
 		return nil
 	}
-	ask := fmt.Sprintf("%d approval%s by %s (%s)", need.Min, map[bool]string{true: "", false: "s"}[need.Min == 1], roleWords(need.Role), byWords(need.By))
+	ask := need.Ask()
 	if e.planID == "" {
 		return refused("the plan needs %s, and approvals belong to a stored plan: make it with plan --store, have it approved with \"pravo plan approve\" and apply it by its id", ask)
 	}

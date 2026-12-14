@@ -152,7 +152,7 @@ func TestAnIdentitySealedByTheAgentOpensThroughIt(t *testing.T) {
 	if err := json.Unmarshal(file, &f); err != nil {
 		t.Fatal(err)
 	}
-	if f.Seal["kdf"] != "ssh-agent-ed25519" || f.Seal["agent"] != SSHBlob(pub) || f.Seal["iter"] != nil {
+	if f.Seal["kdf"] != "ssh-agent-ed25519" || f.Seal["agent"] != SSHBlob(PlainKey(pub)) || f.Seal["iter"] != nil {
 		t.Errorf("seal = %v", f.Seal)
 	}
 	if n := len(f.Seal["salt"].(string)); n < 40 { // 32 bytes in base64
@@ -172,7 +172,7 @@ func TestAnIdentitySealedByTheAgentOpensThroughIt(t *testing.T) {
 		t.Error("the identity changed")
 	}
 	sig, err := got.Sign([]byte("m"))
-	if err != nil || !ed25519.Verify(got.SignPub, []byte("m"), sig) {
+	if err != nil || !ed25519.Verify(got.SignPub.Pub, []byte("m"), sig) {
 		t.Errorf("the opened identity does not sign: %v", err)
 	}
 	// With no way to ask for a passphrase the file still opens.
@@ -187,7 +187,7 @@ func TestAnIdentityThatSignsThroughTheAgentCanBeSealedByIt(t *testing.T) {
 	var ag keyAgent
 	pub := ag.add(t, "pravo")
 	ag.use(t)
-	id, err := NewIdentity("ada-mac", sshEd25519+" "+SSHBlob(pub))
+	id, err := NewIdentity("ada-mac", sshEd25519+" "+SSHBlob(PlainKey(pub)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestAnAgentThatCannotOpenAnIdentityIsNamedInTheError(t *testing.T) {
 	maker.addKey(priv, "pravo")
 	maker.use(t)
 	_, file := sealedByAgent(t, "ada-mac", pub)
-	fp := SSHFingerprint(pub)
+	fp := SSHFingerprint(PlainKey(pub))
 
 	for name, tc := range map[string]struct {
 		agent func(t *testing.T) // makes the agent that the file is opened with
@@ -307,7 +307,7 @@ func TestAnAgentSealOpensOnlyForTheFileItWasMadeFor(t *testing.T) {
 		out, _ := json.Marshal(cp)
 		return out
 	}
-	otherBlob := SSHBlob(other)
+	otherBlob := SSHBlob(PlainKey(other))
 	for name, data := range map[string][]byte{
 		"the seal of another identity": with(a, func(m map[string]json.RawMessage) { m["seal"] = b["seal"] }, nil),
 		"another name":                 with(a, func(m map[string]json.RawMessage) { m["name"] = []byte(`"eve"`) }, nil),
@@ -459,12 +459,12 @@ func TestPickAgentKey(t *testing.T) {
 	}{
 		"no keys":                {nil, "", nil, []string{"holds no ssh-ed25519 key", "locked"}},
 		"the only key":           {keyOf(0), "", a, nil},
-		"one of several, no sel": {keyOf(0, 1), "", nil, []string{"several", "--agent-key", SSHFingerprint(a), "GitHub key", SSHFingerprint(b)}},
-		"a fingerprint":          {keyOf(0, 1, 2), SSHFingerprint(b), b, nil},
+		"one of several, no sel": {keyOf(0, 1), "", nil, []string{"several", "--agent-key", SSHFingerprint(PlainKey(a)), "GitHub key", SSHFingerprint(PlainKey(b))}},
+		"a fingerprint":          {keyOf(0, 1, 2), SSHFingerprint(PlainKey(b)), b, nil},
 		"a comment":              {keyOf(0, 1, 2), "github", a, nil},
 		"part of a comment":      {keyOf(0, 1, 2), "ada", b, nil},
-		"an ambiguous comment":   {keyOf(0, 1, 2), "pravo", nil, []string{`"pravo" matches several`, SSHFingerprint(b), SSHFingerprint(c)}},
-		"nothing matches":        {keyOf(0, 1), "work", nil, []string{`matches "work"`, "it holds", SSHFingerprint(a)}},
+		"an ambiguous comment":   {keyOf(0, 1, 2), "pravo", nil, []string{`"pravo" matches several`, SSHFingerprint(PlainKey(b)), SSHFingerprint(PlainKey(c))}},
+		"nothing matches":        {keyOf(0, 1), "work", nil, []string{`matches "work"`, "it holds", SSHFingerprint(PlainKey(a))}},
 		"the only key, named":    {keyOf(0), "GitHub", a, nil},
 		"the only key, wrong":    {keyOf(0), "nope", nil, []string{`matches "nope"`}},
 	} {

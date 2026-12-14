@@ -561,7 +561,7 @@ func (s *Store) hintVerified(readers []protect.Reader, id, kind, suffix string) 
 	}
 	for _, r := range readers {
 		sum := sha256.Sum256([]byte(protect.SSHFingerprint(r.Sign)))
-		if len(r.Sign) == 0 || hex.EncodeToString(sum[:8]) != prefix {
+		if !r.Sign.Valid() || hex.EncodeToString(sum[:8]) != prefix {
 			continue
 		}
 		st, _ := protect.VerifySignature(&protect.Signature{Key: protect.SSHFingerprint(r.Sign), Sig: sig}, readers, protect.DomainTxnKind, s.Lineage(), hintParts(id, kind)...)

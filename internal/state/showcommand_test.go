@@ -21,7 +21,7 @@ func testKeys(t *testing.T) *protect.Keys {
 		t.Fatal(err)
 	}
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
-	_, keys, err := protect.NewMeta("lineage-for-tests", []protect.Reader{{Name: "ada", Sign: pub, Key: rk.Public()}})
+	_, keys, err := protect.NewMeta("lineage-for-tests", []protect.Reader{{Name: "ada", Sign: protect.PlainKey(pub), Key: rk.Public()}})
 	if err != nil {
 		t.Fatal(err)
 	}

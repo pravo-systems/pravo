@@ -29,7 +29,7 @@ An identity is what a person or a job is to a sealed state: a name, a signing ke
 | Flag | Command | Meaning |
 |---|---|---|
 | `--name NAME` | `id new`, `id show` | The name of the identity. For `new`, the default is the name of the operating system user (`$USER`, or `$USERNAME` on Windows), except with `--ci`, which requires `--name`. With neither variable set, `new` stops and asks for `--name`. For `show`, the default is the only identity, or the one named like the user. |
-| `--ssh FILE` | `id new` | Use the `ssh-ed25519` public key `FILE.pub`, or `FILE` if that is a public key, as the signing key. The private key is never read. |
+| `--ssh FILE` | `id new` | Use the `ssh-ed25519` or `sk-ssh-ed25519@openssh.com` (security key) public key `FILE.pub`, or `FILE` if that is a public key, as the signing key. The private key is never read. |
 | `--ci` | `id new` | Make an identity for a job. It has no passphrase and is written to `--out`. It requires `--name`. |
 | `--out FILE` | `id new` | With `--ci`: the file to write the identity to. |
 | `--unlock MODE` | `id new` | What opens the identity file: `passphrase`, the default, or `agent`. `agent` seals the file under a key that the ssh-agent derives and asks for no passphrase. `--ci` refuses it. |
@@ -83,7 +83,7 @@ The line is public and safe to paste into a chat or a pull request. Give it to w
 
 An identity is never overwritten. `pravo id new --name ada` for a name that exists stops with `identity ada already exists at PATH` and exit code 1, before it asks for a passphrase.
 
-`--ssh FILE` uses an `ssh-ed25519` public key as the signing key, so that there is no new signing key to manage. pravo reads `FILE.pub`, or `FILE` if that is itself a public key, and never reads a private key. Keys of other types are refused. Such an identity signs through the ssh-agent, which pravo finds [as ssh does](#which-ssh-agent), and the key has to be loaded in it; an agent that asks for a touch asks for it at each signature, which is two for a run.
+`--ssh FILE` uses an `ssh-ed25519` public key as the signing key, so that there is no new signing key to manage. pravo reads `FILE.pub`, or `FILE` if that is itself a public key, and never reads a private key. Keys of other types are refused. A security key made with `ssh-keygen -t ed25519-sk` is accepted too: its identity signs through the ssh-agent with a touch at each signature, and a readers line for it has the type `sk-ssh-ed25519@openssh.com`. Make a separate identity for it, to approve plans with: an identity on a security key asks for a touch for every transaction it signs, which is two for a run, and a security key cannot be used with `--unlock agent`. Such an identity signs through the ssh-agent, which pravo finds [as ssh does](#which-ssh-agent), and the key has to be loaded in it; an agent that asks for a touch asks for it at each signature, which is two for a run.
 
 ### Unlock with the ssh-agent
 

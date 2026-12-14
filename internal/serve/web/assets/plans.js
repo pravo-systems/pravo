@@ -465,7 +465,7 @@ export function signedIcon(sg) {
 export function approvalChip(ap) {
   if (!ap) return null;
   const ok = verifiedApprovals(ap);
-  const who = ok.map((it) => it.signer + (it.role ? ' (' + it.role + ')' : '')).join(', ');
+  const who = ok.map((it) => it.signer + (it.role ? ' (' + it.role + ')' : '') + (it.hardware ? ', security key' : '')).join(', ');
   const skipped = (ap.items || []).length - ok.length;
   const more = skipped ? '\n' + skipped + ' more do not count: key not in the readers file, or the signature does not verify' : '';
   const open = (ap.needs || []).find((n) => !n.met);
@@ -483,7 +483,7 @@ function verifiedApprovals(ap) { return ((ap && ap.items) || []).filter((it) => 
 // needWords says what one need of the policies asks for and how far the plan is, as the apply words its refusal.
 function needWords(n) {
   const role = n.role === 'admin' ? 'an admin' : 'a writer or an admin';
-  return `The policies ask for ${plural(n.min, 'approval')} by ${role} (${(n.by || []).join(', ')}), and the plan has ${n.have}.` +
+  return `The policies ask for ${plural(n.min, 'approval')} by ${role}${n.hardware ? ', each with a security key touched' : ''} (${(n.by || []).join(', ')}), and the plan has ${n.have}.` +
     (n.self ? '' : ' The key that stored the plan does not count.') + ' An admin applies without approvals.';
 }
 
@@ -494,7 +494,7 @@ function approvalsBox(p, ap) {
   const lines = (ap.needs || []).map((n) => h('li', { class: n.met ? 'ok' : 'chg' }, needWords(n)));
   if (ap.note) lines.push(h('li', { class: 'dim' }, ap.note));
   const skipped = (ap.items || []).length - ok.length;
-  const who = ok.length ? 'Approved by ' + ok.map((it) => it.signer + (it.role ? ' (' + it.role + ')' : '') + (it.at ? ', ' + relTime(it.at) : '') + (it.comment ? ': \u201c' + it.comment + '\u201d' : '')).join('; ') + '.' : (ap.needs || []).length ? 'Nobody has approved it yet.' : '';
+  const who = ok.length ? 'Approved by ' + ok.map((it) => it.signer + (it.role ? ' (' + it.role + ')' : '') + (it.hardware ? ', security key' : '') + (it.at ? ', ' + relTime(it.at) : '') + (it.comment ? ': \u201c' + it.comment + '\u201d' : '')).join('; ') + '.' : (ap.needs || []).length ? 'Nobody has approved it yet.' : '';
   const open = (ap.needs || []).some((n) => !n.met);
   const out = [h('div', { class: 'rp-why rp-appr' + (open ? '' : ' met') }, h('b', null, open ? 'Waiting for approvals' : 'Approvals'),
     lines.length ? h('ul', null, lines) : null,
