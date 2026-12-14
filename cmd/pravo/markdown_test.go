@@ -26,7 +26,7 @@ func TestDriftMarkdown(t *testing.T) {
 	if code != 2 {
 		t.Fatalf("drift --markdown exited %d:\n%s", code, text)
 	}
-	for _, want := range []string{"### pravo drift: 1 of 2 resources changed outside pravo", "| `lost` | create | the provider no longer finds it (deleted, or changed, such as a file edited by hand) |"} {
+	for _, want := range []string{"### pravo drift: 1 of 2 resources changed outside pravo", "```diff\n- lost  demo_server  gone  a plan creates it again\n```", "<tr><td><b>Read</b></td><td>2 resources</td></tr>"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the report lacks %q:\n%s", want, text)
 		}
@@ -40,7 +40,7 @@ func TestDriftMarkdown(t *testing.T) {
 	if code != 2 || id == "" {
 		t.Fatalf("drift --plan --store --markdown exited %d:\n%s", code, text)
 	}
-	for _, want := range []string{"### pravo drift: 1 of 2", "### pravo plan that puts them back: 1 to add", "Stored as `" + id + "`", "pravo apply " + id} {
+	for _, want := range []string{"### pravo drift: 1 of 2", "### pravo plan that puts them back: 1 to add", "<sub>`" + id + "` kept until ", "pravo apply " + id} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the proposal lacks %q:\n%s", want, text)
 		}
@@ -62,7 +62,7 @@ func TestDiscoverShowMarkdown(t *testing.T) {
 
 	_, dir := demoWorld(t, rt)
 	text, code := runPravo(t, rt, dir, "discover", "show", "--markdown")
-	if code != 0 || !strings.Contains(text, "### pravo discover vms: nothing unmanaged") && !strings.Contains(text, "Not run yet") {
+	if code != 0 || !strings.Contains(text, "### pravo discover vms: nothing unmanaged") && !strings.Contains(text, "### pravo discover vms: not run yet") {
 		t.Fatalf("discover show --markdown before a run exited %d:\n%s", code, text)
 	}
 	if text, code = runPravo(t, rt, dir, "discover"); code != 0 {
@@ -75,9 +75,9 @@ func TestDiscoverShowMarkdown(t *testing.T) {
 	for _, want := range []string{
 		"### pravo discover vms: 3 unmanaged",
 		"`demo_server` via",
-		"3 unmanaged · 0 adopting · 0 acknowledged · 1 managed",
-		"| Object | Name | Adopt with |",
-		"| `srv-web-old` | web-old | `pravo discover adopt vms srv-web-old` |",
+		"<tr><td><b>Found</b></td><td>4 objects: 3 unmanaged, 0 adopting, 0 acknowledged, 1 managed</td></tr>",
+		"! srv-web-old  web-old\n",
+		"pravo discover adopt vms srv-web-old\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the listing lacks %q:\n%s", want, text)

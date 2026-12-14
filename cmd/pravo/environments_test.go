@@ -198,8 +198,8 @@ func TestALadderTakesOnlyWhatWasPromoted(t *testing.T) {
 
 	// The comment of a pull request names the environment and how the release stands there.
 	text, code = l.as(t, rt, "ada", "plan", "-t", "env=prod", "-t", "image=1.1", "--markdown")
-	if code != 0 || !strings.Contains(text, "### pravo plan for prod:") || !strings.Contains(text, "**Promotion:** none yet.") ||
-		!strings.Contains(text, "```sh\npravo apply --env dev -t image=1.1\n") || !strings.Contains(text, "pravo promote prod -t image=1.1\n```") {
+	if code != 0 || !strings.Contains(text, "### pravo plan for prod:") || !strings.Contains(text, "> [!NOTE]\n> **Promotion:** none yet.") ||
+		!strings.Contains(text, "> ```sh\n> pravo apply --env dev -t image=1.1\n") || !strings.Contains(text, "> pravo promote prod -t image=1.1\n> ```") {
 		t.Fatalf("plan --markdown of prod: exit %d\n%s", code, text)
 	}
 

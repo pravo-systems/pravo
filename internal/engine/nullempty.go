@@ -26,6 +26,10 @@ import (
 // at any size, not through a float64.
 func sameAttributes(a, b []byte) bool { return sameJSON(a, b, true) }
 
+// SameAttributes is the comparison of two records for a caller outside the engine that
+// names what a plan changes: it must find a difference only where the plan finds one.
+func SameAttributes(a, b []byte) bool { return sameAttributes(a, b) }
+
 // sameOutput reports whether two values of an output are the same. Unlike a record, an output
 // keeps a null and an empty collection apart: what reads the output sees the difference.
 func sameOutput(a, b []byte) bool { return sameJSON(a, b, false) }

@@ -23,6 +23,11 @@ func showEvents(rt *runContext, opts *engine.Options) {
 				emitLine(ev)
 			}
 		}
+	case rt.flags.Markdown:
+		// The lines go to stderr as they do without the flag; the report says which
+		// changes failed.
+		rt.failed = &failures{}
+		opts.Event = rt.failed.note
 	default:
 		if v := liveView(rt); v != nil {
 			opts.Event, opts.Progress = v.Handle, v.Log

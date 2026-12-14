@@ -347,6 +347,21 @@ func (p *Plan) PendingAddrs() []string {
 	return out
 }
 
+// Pending lists the changes that PendingCount counts: what the apply of the plan does to
+// which resource.
+func (p *Plan) Pending() []PlanTouch {
+	var out []PlanTouch
+	for _, c := range p.Changes {
+		if c.Applied {
+			continue
+		}
+		if c.Action.ActsOnProvider() {
+			out = append(out, PlanTouch{Addr: c.Addr, Mode: c.Mode, Type: c.Type, Action: c.Action})
+		}
+	}
+	return out
+}
+
 // HasChanges reports whether applying the plan would change an object. A move and an
 // import are not changes of an object: HasWrites counts them.
 func (p *Plan) HasChanges() bool {

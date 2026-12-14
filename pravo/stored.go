@@ -195,6 +195,9 @@ type StoredApply struct {
 	Destroy bool
 	// Left is the number of changes of the plan that remain after the apply.
 	Left int
+	// Changes are the changes that the apply set out to make: those of the plan that
+	// were left, or the ones that Only selected.
+	Changes []PlanTouch
 	// Again is the command that applies the plan again.
 	Again string
 	// Partial is set when the apply failed or was interrupted after it applied some
@@ -292,6 +295,7 @@ func (w *Workspace) ApplyStored(ctx context.Context, ref string, o ApplyStoredOp
 		return nil, err
 	}
 	res.NothingLeft, res.Result, res.Destroy, res.Left, res.Partial = sa.NothingLeft, sa.Result, sa.Destroy, sa.Left, sa.Partial
+	res.Changes = sa.Changes
 	return res, err
 }
 

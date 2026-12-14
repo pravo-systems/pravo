@@ -921,7 +921,7 @@ func TestPlanAndShowMarkdown(t *testing.T) {
 		t.Fatalf("plan --markdown --store exited %d:\n%s", code, text)
 	}
 	id := storedID.FindString(text)
-	for _, want := range []string{"### pravo plan: 1 to add, 0 to change, 0 to destroy", "by `ci`", "| create | `hello` | `local_file` |", "Stored as `" + id + "`", "pravo apply " + id} {
+	for _, want := range []string{"### pravo plan: 1 to add, 0 to change, 0 to destroy", "by `ci`", "```diff\n+ hello  local_file  create\n```", "<sub>`" + id + "` kept until ", "```sh\npravo apply " + id + "\n```"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the plan lacks %q:\n%s", want, text)
 		}
@@ -930,7 +930,7 @@ func TestPlanAndShowMarkdown(t *testing.T) {
 		t.Errorf("the plan has a value or the text form:\n%s", text)
 	}
 	shown, code := runPravo(t, rt, dir, "show", id, "--markdown")
-	if code != 0 || !strings.Contains(shown, "### Stored plan "+id+": 1 to add") || !strings.Contains(shown, "pravo apply "+id) {
+	if code != 0 || !strings.Contains(shown, "### Stored plan: 1 to add") || !strings.Contains(shown, "<sub>`"+id+"` pending") || !strings.Contains(shown, "pravo apply "+id) {
 		t.Errorf("show %s --markdown exited %d:\n%s", id, code, shown)
 	}
 	file := filepath.Join(dir, "p.plan")
@@ -941,6 +941,70 @@ func TestPlanAndShowMarkdown(t *testing.T) {
 		t.Errorf("show FILE --markdown exited %d:\n%s", code, shown)
 	}
 	if text, code = runPravo(t, rt, dir, "plan", "--markdown", "--json"); code == 0 || !strings.Contains(text, "give one of them") {
+		t.Errorf("--markdown with --json exited %d:\n%s", code, text)
+	}
+}
+
+// "apply --markdown" reports what an apply did, and for an apply that stopped which
+// changes were applied, which failed and which did not start. The words of the provider
+// stay out of the report.
+func TestApplyMarkdown(t *testing.T) {
+	rt := &runContext{}
+
+	dir := localRoot(t, rt, `hello: $local.#Resource.local_file & {filename: "hello.txt", content: "secret-content\n"}
+bad: $local.#Resource.local_file & {filename: "blocked/inner.txt", content: "after \(hello.id)\n"}
+after: $local.#Resource.local_file & {filename: "after.txt", content: "after \(bad.id)\n"}
+`)
+	// A file where the directory of "bad" would be: its create fails.
+	blocker := filepath.Join(dir, "blocked")
+	if err := os.WriteFile(blocker, []byte("in the way\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text, code := runPravo(t, rt, dir, "plan", "--store", "--markdown")
+	id := storedID.FindString(text)
+	if code != 0 || id == "" {
+		t.Fatalf("plan --store exited %d:\n%s", code, text)
+	}
+	text, code = runPravo(t, rt, dir, "apply", id, "--markdown")
+	if code == 0 {
+		t.Fatalf("the apply passed a create that cannot be made:\n%s", text)
+	}
+	report, _, _ := strings.Cut(text, "Error: ")
+	for _, want := range []string{
+		"### pravo apply: stopped after 1 of 3 changes\n",
+		"<sub>`" + id + "` · transaction `",
+		"> [!CAUTION]\n> **The environment is partly applied.** 1 change is applied and recorded, 1 failed and 1 did not start. The error is in the log of the run.\n",
+		"```diff\n- bad    local_file  create  failed\n+ hello  local_file  create  applied\n# after  local_file  create  not started\n```\n",
+		"`pravo apply " + id + "`",
+	} {
+		if !strings.Contains(report, want) {
+			t.Errorf("the report of the apply that stopped lacks %q:\n%s", want, report)
+		}
+	}
+	if strings.Contains(report, "secret-content") || strings.Contains(report, "not a directory") || strings.Contains(report, "inner.txt") {
+		t.Errorf("the report has a value or the words of the provider:\n%s", report)
+	}
+
+	// With the way clear the same plan applies the rest, and the report is of that part.
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	text, code = runPravo(t, rt, dir, "apply", id, "--markdown")
+	if code != 0 {
+		t.Fatalf("the rest of the plan did not apply (exit %d):\n%s", code, text)
+	}
+	for _, want := range []string{"### pravo apply: 2 added\n", "```diff\n+ bad    local_file  created\n+ after  local_file  created\n```\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the report of the apply lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "CAUTION") || strings.Contains(text, "failed") {
+		t.Errorf("the report of an apply that finished speaks of a failure:\n%s", text)
+	}
+	if text, code = runPravo(t, rt, dir, "apply", id, "--markdown"); code != 0 || !strings.Contains(text, "### pravo apply: nothing left to apply\n") {
+		t.Errorf("apply of a plan that is applied exited %d:\n%s", code, text)
+	}
+	if text, code = runPravo(t, rt, dir, "apply", id, "--markdown", "--json"); code == 0 || !strings.Contains(text, "give one of them") {
 		t.Errorf("--markdown with --json exited %d:\n%s", code, text)
 	}
 }

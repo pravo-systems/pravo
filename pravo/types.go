@@ -56,6 +56,8 @@ type (
 	PlanStore = engine.PlanStore
 	// PlanMeta describes a stored plan: who made it, when, what it changes.
 	PlanMeta = engine.PlanMeta
+	// PlanTouch is a change of a plan: what it does to which resource.
+	PlanTouch = engine.PlanTouch
 	// PlanEntry is a stored plan with its status and what was applied from it.
 	PlanEntry = engine.PlanEntry
 	// PlanFile is a plan as saved: the plan with what is needed to check it before it is applied.

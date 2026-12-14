@@ -27,6 +27,7 @@ Plan, ask for confirmation and apply, or apply a saved plan or a plan stored in 
 | `--full` | off | As for `pravo plan`. Refused with a plan file or a plan id. |
 | `--replace ADDR` | none | As for `pravo plan`. Refused with a plan file or a plan id: the replacement is decided when the plan is made. |
 | `--only ADDR,...` | none | With a plan file or a plan id: apply these changes now and leave the rest in the file or in the state. Each name must be a change in the plan: a node that the plan left alone has none. The selection must be closed under dependencies. Repeatable, or comma-separated. For a stored plan that is [partly stale](#a-partly-stale-plan), the set that `pravo plan list` and `pravo plan show` print. |
+| `--markdown` | off | Print what the apply did as Markdown for the summary of a job, also when the apply stops. No value is printed. Not with `--json`. See [Markdown](#markdown). |
 | `--withhold-sensitive` | off | As for [`pravo plan`](plan.md): with `--json`, the plan document in the output carries `{"$sensitive": true}` in place of sensitive attributes and outputs. |
 | `-t`, `--tag key=value`, `-T` | none | Tags, as for `pravo plan`. Refused with a plan file: the plan carries its own tags. With a plan id they must be the ones the plan was made with: see [The tags of a stored plan](#the-tags-of-a-stored-plan). |
 
@@ -754,6 +755,28 @@ Output:
 ```
 
 The last line has `"kind":"apply"`, the counts, the outputs and the name of the plan file when there is one. An apply of a stored plan names the id under `plan` and not `planfile`. The event fields are in [Global flags](global-flags.md#json).
+
+### Markdown
+
+`--markdown` prints what the apply did as Markdown on standard output, for the summary of a job. The lines of the apply go to standard error, as they are. The report has the look of [`pravo plan --markdown`](plan.md#markdown): a heading with the counts, the plan and the transaction in small print, and one coloured row for each change that was made.
+
+```sh
+pravo apply --auto-approve --markdown --replace solo 2>/dev/null
+```
+
+Output:
+
+````text
+### pravo apply: 1 added, 1 destroyed
+
+<sub>transaction `<txn>`</sub>
+
+```diff
+! solo  random_integer  replaced
+```
+````
+
+An apply that stops prints the report too, and exits with the code of the error. The heading counts the changes that were made, `stopped after 2 of 5 changes`, and a box says that the environment is partly applied. Each change has a row: green for one that was applied, red for one that failed, grey for one that did not start. The report ends with what to do with the rest of the plan. The words of a provider's error are not in the report: they may quote a value, so they stay in the log of the run. A refusal by pravo itself (a stale plan, a lock, a policy, an approval that is missing) is in the box in pravo's words, and the heading says `nothing applied`. An error before the apply begins, such as credentials that the state refuses, prints no report.
 
 ## See also
 

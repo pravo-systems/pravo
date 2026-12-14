@@ -408,7 +408,19 @@ The fields are listed in [The plan document](plan-document.md).
 
 ### Markdown
 
-`--markdown` prints the plan as a comment for a pull request. A table lists each change with its action, its address and its type. For an update it names the attributes that change, and for a replacement the ones that force it. It never prints a value, because the readers of a pull request are not always the readers of the state. The plan is judged before it is printed, so a refusal is part of the comment, and the exit code is 5 as always. With `--store` the comment says where the plan is stored and gives the command that applies it. In a specification that declares [environments](spec-environments.md), the heading names the environment, `pravo plan for prod`, so that one pull request can hold a comment for each, and the comment carries the `Promotion:` or `Environment:` line in bold, with the commands it names as a block. The comment is kept under 60000 bytes, a little less than GitHub accepts, and says how many changes it left out.
+`--markdown` prints the plan as a comment for a pull request or the summary of a job. GitHub draws every part of it, in a light and a dark theme. From the top:
+
+| Part | What it says |
+|---|---|
+| Heading | The counts of the plan, or `no changes`. In a specification that declares [environments](spec-environments.md) the heading names the environment, `pravo plan for prod`, so that one pull request can hold a comment for each. |
+| Small print | With `--store`, the id of the plan and how long it is kept; then who made the plan, the reason, and the commit. |
+| Boxes | A refusal by a policy, a plan that waits for approvals with the command that approves it, a destroy plan, and the `Promotion:` or `Environment:` line with the commands it names. |
+| Changes | One row for each change, in a block that GitHub colours: a destroy first, then the replacements, the updates and the creates, then the moves, the imports and the reads. A row names the resource, its type and the action. For an update it names the attributes that change, and for a replacement the ones that force it. After 40 rows the rest are folded under a line that counts them. |
+| Graph | How the changes connect, when three or more resources are involved: an arrow runs from a resource to one that reads it. A resource that does not change and reads one that does is drawn dashed, up to four for each change. A plan of more than 36 such resources has no graph. |
+| Facts | How many resources that do not change read one that does, the outputs and the policies that change, and for a stored plan who signed and who approved it. |
+| Command | With `--store`, the command that applies exactly these actions. |
+
+The comment never prints a value, because the readers of a pull request are not always the readers of the state. Text that comes from outside (a reason, the name of an author, the verdict of a policy) cannot mention anybody on GitHub, open a link or carry HTML. The plan is judged before it is printed, so a refusal is part of the comment, and the exit code is 5 as always. The comment is kept under 60000 bytes, a little less than GitHub accepts, and says how many changes it left out.
 
 ```sh
 pravo plan --markdown 2>/dev/null
@@ -416,20 +428,20 @@ pravo plan --markdown 2>/dev/null
 
 Output:
 
-```text
+````text
 ### pravo plan: 2 to add, 0 to change, 2 to destroy
 
-| Action | Resource | Type | Details |
-|---|---|---|---|
-| replace | `base` | `random_integer` | changes `max`; replaced because of `max`; needed by 1 resource |
-| replace | `port` | `random_integer` | replaced because of `min` |
+```diff
+! base  random_integer  replace  forced by max
+! port  random_integer  replace  forced by min
+```
 
-Changes: resources, outputs.
-
-Outputs that change: `url`.
+<table>
+<tr><td><b>Outputs</b></td><td><code>url</code></td></tr>
+</table>
 
 <!-- pravo-kinds: resources,outputs -->
-```
+````
 
 `pravo show` takes `--markdown` for a plan file or a stored plan. For a stored plan the comment adds the status, the signatures and the approvals.
 

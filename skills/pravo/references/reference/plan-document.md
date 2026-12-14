@@ -174,6 +174,8 @@ Every entry has `addr`, `mode`, `type`, `name` and `action`.
 | `skipped` | when true | Unchanged, and not planned with the provider. |
 | `refreshed` | when true | The record was read from the provider during this plan. |
 | `drifted` | when true | The refresh found the object changed. |
+| `moved_from` | for a move | The address that the record moves from. |
+| `imported` | when true | The plan imports the object: it writes a record for an object that exists. |
 | `applied` | when true | Already applied from the plan file, by a staged apply or by an apply that failed or was interrupted after it finished the change. |
 | `dependencies` | when there are any | The addresses this change depends on. |
 | `dependents` | for a pending change, when there are any | The addresses that depend on it in the state. |

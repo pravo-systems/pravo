@@ -148,11 +148,34 @@ func storedPlanSignatures(ctx context.Context, rt *runContext, s *session, id st
 	return sigs, ""
 }
 
+// approvalStanding is what one policy asks of a stored plan, and how the plan stands.
+type approvalStanding struct {
+	// ID is the plan.
+	ID string
+	// Ask says what is asked, such as "1 approval by an admin (policy prod)".
+	Ask string
+	// Have is the number of approvals that count, and Met says that they suffice.
+	Have int
+	Met  bool
+}
+
+// approve is the command that approves the plan.
+func (a approvalStanding) approve() string { return "pravo plan approve " + a.ID }
+
+// String is the standing on one line, for a terminal.
+func (a approvalStanding) String() string {
+	line := fmt.Sprintf("needs %s; has %d", a.Ask, a.Have)
+	if a.Met {
+		return line + " (met)"
+	}
+	return line + " (not met; approve with " + a.approve() + ")"
+}
+
 // storedPlanApprovals says who approved a stored plan and what the policies in force ask
 // of it. approved is empty when nobody did or the readers file cannot say; needs has a line
 // for each policy that asks, with how many counted approvals the plan has. An approval that
 // can never count under a policy is marked in approved, with the reason.
-func storedPlanApprovals(ctx context.Context, rt *runContext, s *session, eng *engine.Engine, pf *engine.PlanFile, id string) (approved string, needs []string) {
+func storedPlanApprovals(ctx context.Context, rt *runContext, s *session, eng *engine.Engine, pf *engine.PlanFile, id string) (approved string, needs []approvalStanding) {
 	if s.state.Protection().Sealed == nil {
 		return "", nil
 	}
@@ -187,13 +210,7 @@ func storedPlanApprovals(ctx context.Context, rt *runContext, s *session, eng *e
 	}
 	for _, n := range asked {
 		have, met := n.Standing(approvals, storers)
-		line := fmt.Sprintf("needs %s; has %d", n.Ask(), have)
-		if met {
-			line += " (met)"
-		} else {
-			line += " (not met; approve with pravo plan approve " + id + ")"
-		}
-		needs = append(needs, line)
+		needs = append(needs, approvalStanding{ID: id, Ask: n.Ask(), Have: have, Met: met})
 	}
 	var parts []string
 	for _, a := range approvals {
