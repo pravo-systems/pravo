@@ -84,9 +84,10 @@ Set `verify-attestation: true` to check the signed provenance of the archive as 
 
 ## Keep a pipeline hard to tamper with
 
-A pipeline holds the credentials of your cloud, so what it downloads and runs deserves the same care as the code it applies. Five habits cover most of it:
+A pipeline holds the credentials of your cloud, so what it downloads and runs deserves the same care as the code it applies. Six habits cover most of it:
 
 - Commit `pravo.lock.cue`. It pins the hash of each provider archive, the fingerprint of the key that signed the registry's checksum list, and the digest of the provider's executable, so a provider that changes after the lock was made is refused. Set `PRAVO_REQUIRE_SIGNED=1` on the job to refuse a source that does not sign at all.
+- Pin the lock file with a policy: `pravo providers pin` prints one that holds each provider's version and publisher key, so that an edit of `pravo.lock.cue` in a pull request fails every plan until an admin approves a change of the policy.
 - Do not upgrade providers in a pipeline. `pravo init --upgrade` ignores the lock, so run it on a laptop, read the diff of the lock file in a pull request, and let CI only install what the lock names.
 - Pin `setup-pravo` and `pravo-action` to a release, set `verify-attestation: true`, and name the pravo `version` in the job, so that a moved tag or a new release changes nothing until you say so.
 - Pin every third-party action to the full commit hash, with the release in a comment, and let Dependabot (`package-ecosystem: github-actions`) propose each update as a pull request.

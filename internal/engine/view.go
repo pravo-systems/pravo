@@ -36,6 +36,9 @@ type View struct {
 	Reservation    *ReservationView  `json:"reservation,omitempty"`
 	Hints          []string          `json:"hints,omitempty"`
 	Providers      map[string]string `json:"providers,omitempty"`
+	// ProviderLocks is what the lock file pins for each provider in use. Only the document that
+	// policies judge has it; "plan --json" does not print it.
+	ProviderLocks map[string]ProviderLockView `json:"provider_locks,omitempty"`
 	// Policies are the changes the plan makes to the policies in force.
 	Policies []PolicyEntry `json:"policies,omitempty"`
 

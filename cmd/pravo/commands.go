@@ -1082,9 +1082,37 @@ func providersCmd(rt *runContext) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.AddCommand(providersSchemaCmd(rt), providersLockCmd(rt), providersCopyCmd(rt), providersMirrorCmd(rt))
+	cmd.AddCommand(providersSchemaCmd(rt), providersLockCmd(rt), providersPinCmd(rt), providersCopyCmd(rt), providersMirrorCmd(rt))
 	addTagFlags(rt, cmd)
 	return cmd
+}
+
+// providersPinCmd is "pravo providers pin".
+func providersPinCmd(rt *runContext) *cobra.Command {
+	return &cobra.Command{
+		Use:   "pin",
+		Short: "Print a policy that pins the providers of the lock file",
+		Long: `Print the text of a policy that holds the version and the publisher's signing key of
+each locked provider. Put it in a .cue file of the root and apply it. From then on a change to
+the version or the key in pravo.lock.cue makes every plan fail until the policy is changed,
+and changing a policy that asks for approvals needs an admin's approval.
+
+Without it, a pull request that edits the lock file is only a diff.`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := newSession(cmd.Context(), rt, sessionOptions{install: false, lazyState: true})
+			if err != nil {
+				return err
+			}
+			defer s.close()
+			text := engine.ProviderPinPolicy(s.root.PkgName, s.root.Dir, s.providers.Resolved)
+			if !strings.Contains(text, "provider_locks") {
+				return fmt.Errorf("no provider in the lock file has a publisher's signing key to pin: run \"pravo init\" with a registry that signs its checksum lists")
+			}
+			rt.out.Printf("%s", text)
+			return nil
+		},
+	}
 }
 
 // providersSchemaCmd is "pravo providers schema".

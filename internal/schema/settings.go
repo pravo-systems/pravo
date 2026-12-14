@@ -132,6 +132,14 @@ package pravo
 	}
 	// The resolved version of each provider, by local name.
 	providers: [string]: string
+	// What the lock file pins for each provider in use, by local name: the fingerprint of the
+	// key that signed the checksum list of the version (empty when the lock file pins none) and
+	// the sha256 of the archive of each platform, with the digest of the executable under
+	// "binary:PLATFORM". A rule that names a signer refuses a plan whose lock file differs.
+	provider_locks?: [string]: {
+		signer: string
+		hashes?: [string]: string
+	}
 	// Set by a rule, not by the plan: the plan is applied only when the keys named here
 	// have approved it ("pravo plan approve"), whatever else the policies in force say.
 	// A rule sets it for the plans it picks out, with a disjunction (a rule cannot
