@@ -84,6 +84,26 @@ A [`pravo.#RemoteOutputs`](spec-env.md#remote-outputs) reads the state of anothe
 
 A [discovery](../concepts/discovery.md#with-environments) runs in the environment that `--env` names and keeps its findings in that environment's state. `pravo discover adopt` writes the resource that adopts an object inside a condition on `$environment.$name`.
 
+## $mode, read or write
+
+Every run is in a mode, and a specification that mentions `$mode` sees it as the string `"read"` or `"write"`. Pravo fills it in the way it fills `$environment`, so it is a reserved top-level name that a specification does not declare.
+
+`apply`, `destroy`, `import`, the plan apply of the viewer and `apply` of a stored plan run in `write`. Every other command (`plan`, `drift`, `why`, `eval`, `validate`, `serve`) runs in `read`. A read run never asks a provider to change an object: the call is refused with an error that says the run is read-only, whatever the credentials allow. A plan still writes to the state, such as a refreshed record, a lock and a stored plan, because the mode is about the providers.
+
+A row holds both roles, and a provider block indexes the row by the mode, so there is no condition on the mode or on the name of the environment:
+
+```cue
+$environments: {
+	prod: {roles: {read: "arn:aws:iam::222:role/ro", write: "arn:aws:iam::222:role/rw"}}
+}
+
+$aws: aws.#Provider & {
+	assume_role: role_arn: $environment.roles[$mode]
+}
+```
+
+A plan that is stored by a read run and applied by a write run is judged as before. The digest of the provider configuration that a node records is not changed by a read run of a specification that uses `$mode`, so the other role does not make every node look changed. `$mode` is not available in `$settings`, and the credentials of the state do not depend on the mode.
+
 ## The promotion flow
 
 `$after` orders the environments into a promotion flow. An environment may follow several, and several may follow one:
