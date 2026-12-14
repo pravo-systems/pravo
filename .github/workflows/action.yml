@@ -53,7 +53,7 @@ jobs:
           CUE
           pravo -C "$RUNNER_TEMP/root" init
       - id: plan
-        uses: pravo-systems/pravo-action@4e0c2f94aa6b881450301c59f3aa0314a85de840 # main
+        uses: pravo-systems/pravo-action@a3a2a6df177dff3a476fb0951d4214b3ccbd0639 # main
         with:
           command: plan
           install: "false"
@@ -63,15 +63,21 @@ jobs:
         run: |
           test "${{ steps.plan.outputs.has-changes }}" = true
           test -n "${{ steps.plan.outputs.plan-id }}"
-          grep -q 'create' "${{ steps.plan.outputs.report }}"
-      - uses: pravo-systems/pravo-action@4e0c2f94aa6b881450301c59f3aa0314a85de840 # main
+          grep -q '^+ hello  local_file  create$' "${{ steps.plan.outputs.report }}"
+          grep -q '^```mermaid$' "${{ steps.plan.outputs.report }}"
+      - id: apply
+        uses: pravo-systems/pravo-action@a3a2a6df177dff3a476fb0951d4214b3ccbd0639 # main
         with:
           command: apply
           install: "false"
           working-directory: ${{ runner.temp }}/root
           plan-id: ${{ steps.plan.outputs.plan-id }}
+      - name: The apply was reported
+        run: |
+          grep -q '^### pravo apply: 3 added$' "${{ steps.apply.outputs.report }}"
+          grep -q '^+ index  local_file  created$' "${{ steps.apply.outputs.report }}"
       - id: drift
-        uses: pravo-systems/pravo-action@4e0c2f94aa6b881450301c59f3aa0314a85de840 # main
+        uses: pravo-systems/pravo-action@a3a2a6df177dff3a476fb0951d4214b3ccbd0639 # main
         with:
           command: drift
           install: "false"
