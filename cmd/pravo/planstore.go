@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pravo-systems/pravo/internal/engine"
+	"github.com/pravo-systems/pravo/internal/report"
 	"github.com/pravo-systems/pravo/internal/state"
 	"github.com/pravo-systems/pravo/internal/ui"
 	"github.com/pravo-systems/pravo/pravo"
@@ -454,7 +455,7 @@ func approvalOutlook(ctx context.Context, rt *runContext, id, signer string) {
 		}
 	}
 	for _, n := range needs {
-		rt.out.Println("Policy: " + n)
+		rt.out.Println("Policy: " + n.String())
 	}
 }
 
@@ -692,24 +693,23 @@ func showStored(rt *runContext, cmd *cobra.Command, ref string) error {
 	if rt.flags.Markdown {
 		v := showView(rt, eng, plan, pf, false)
 		m := entry.Meta
-		opts := engine.MarkdownOptions{Title: "Stored plan " + m.ID, Refused: ""}
+		opts := report.PlanOptions{Title: "Stored plan", ID: m.ID, Status: string(entry.Status)}
 		if sigNote == "" && sigs != nil {
-			opts.Notes = append(opts.Notes, "Signed: "+planSigsText(sigs))
+			opts.Signed = planSigsText(sigs)
 		}
-		opts.Notes = append(opts.Notes, approvalNotes(ctx, rt, s, eng, pf, m.ID)...)
-		opts.Notes = append(opts.Notes, "Status: "+statusText(rt, entry.Status)+".")
+		opts.Approved, opts.Needs = approvalNeeds(ctx, rt, s, eng, pf, m.ID)
 		switch {
 		case stale != nil:
-			opts.Notes = append(opts.Notes, "**This plan can no longer be applied:** "+strings.Join(stale.Reasons, "; "))
+			opts.Stale = stale.Reasons
 		case len(entry.Reasons) > 0:
-			opts.Notes = append(opts.Notes, "**This plan can no longer be applied:** "+strings.Join(entry.Reasons, "; "))
+			opts.Stale = entry.Reasons
 		case entry.Status.Open():
 			opts.Apply = m.ApplyCommand()
 		}
 		if err := eng.JudgeFile(ctx, pf); err != nil {
 			opts.Refused = refusal(err)
 		}
-		return emitMarkdown(v.Markdown(opts))
+		return emitMarkdown(report.Plan(v, opts))
 	}
 	if rt.flags.JSON {
 		doc := map[string]any{"plan_id": entry.Meta.ID, "stored": storedPlanView(entry), "stale": stale, "plan": showView(rt, eng, plan, pf, true)}
@@ -771,24 +771,21 @@ func showStored(rt *runContext, cmd *cobra.Command, ref string) error {
 	return nil
 }
 
-// approvalNotes is printApprovals for the Markdown form of a stored plan.
-func approvalNotes(ctx context.Context, rt *runContext, s *session, eng *engine.Engine, pf *engine.PlanFile, id string) []string {
-	text, needs := storedPlanApprovals(ctx, rt, s, eng, pf, id)
-	var notes []string
-	for _, n := range needs {
-		notes = append(notes, "Approvals: "+n)
+// approvalNeeds is printApprovals for the report of a stored plan: who approved it, and
+// what the policies ask of it.
+func approvalNeeds(ctx context.Context, rt *runContext, s *session, eng *engine.Engine, pf *engine.PlanFile, id string) (approved string, needs []report.Need) {
+	approved, standings := storedPlanApprovals(ctx, rt, s, eng, pf, id)
+	for _, n := range standings {
+		needs = append(needs, report.Need{Ask: n.Ask, Have: n.Have, Met: n.Met, Approve: n.approve()})
 	}
-	if text != "" {
-		notes = append(notes, "Approved: "+text)
-	}
-	return notes
+	return approved, needs
 }
 
 // printApprovals prints what the policies ask of a stored plan and who approved it.
 func printApprovals(ctx context.Context, rt *runContext, s *session, eng *engine.Engine, pf *engine.PlanFile, id string) {
 	text, needs := storedPlanApprovals(ctx, rt, s, eng, pf, id)
 	for _, n := range needs {
-		rt.out.Printf("  approvals: %s\n", n)
+		rt.out.Printf("  approvals: %s\n", n.String())
 	}
 	if text != "" {
 		rt.out.Printf("  approved: %s\n", text)
@@ -863,6 +860,17 @@ func applyStored(rt *runContext, cmd *cobra.Command, ref, refresh string, full b
 			err = hookErr
 		}
 	}
+	md := report.ApplyOptions{Name: ref, Err: err}
+	if res != nil {
+		md.Name, md.Destroy, md.Steps, md.Result, md.NothingLeft, md.Left, md.Again = res.ID, res.Destroy, res.Changes, res.Result, res.NothingLeft, res.Left, res.Again
+		if res.Meta != nil {
+			md.Reason, md.Revision = res.Meta.Reason, res.Meta.GitRevision
+		}
+		if res.Partial != nil {
+			md.Next = res.Partial.Next
+		}
+	}
+	applyMarkdown(rt, md)
 	if res != nil {
 		if res.Partial != nil {
 			reportPartial(rt, res.Partial, res.ID)

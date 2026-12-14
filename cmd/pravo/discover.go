@@ -12,6 +12,7 @@ import (
 	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/engine"
 	"github.com/pravo-systems/pravo/internal/plugin"
+	"github.com/pravo-systems/pravo/internal/report"
 	"github.com/pravo-systems/pravo/internal/state"
 	"github.com/pravo-systems/pravo/internal/ui"
 	"github.com/pravo-systems/pravo/pravo"
@@ -192,7 +193,7 @@ object, so that a schedule can tell someone.`,
 				unmanaged += v.Counts[engine.Unmanaged]
 			}
 			if rt.flags.Markdown {
-				if err := emitMarkdown(discoveryMarkdown(views)); err != nil {
+				if err := emitMarkdown(report.Discovery(views, providerLabel, func(v *engine.DiscoveryView) string { return scopeText(v.Scope, v.Limit) })); err != nil {
 					return err
 				}
 			} else if rt.flags.JSON {

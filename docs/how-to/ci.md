@@ -301,7 +301,7 @@ A pull request is easier to review with the plan in a comment. `--markdown` prin
 pravo plan --store --markdown --reason "$REV" > comment.md
 ```
 
-A workflow posts `comment.md` on the pull request. The job that applies the plan after the merge runs `pravo apply ID`. See [`plan --markdown`](../reference/plan.md#markdown). `pravo drift --markdown` and `pravo discover show --markdown` print an issue body the same way.
+A workflow posts `comment.md` on the pull request. GitHub draws it with a coloured row for each change, a graph of how the changes connect, and a box for a refusal or an approval that the plan waits for. The job that applies the plan after the merge runs `pravo apply ID --markdown` and appends what it prints to `$GITHUB_STEP_SUMMARY`: the summary of the job then shows what was applied, and for an apply that stopped which changes were made, which failed and which did not start. See [`plan --markdown`](../reference/plan.md#markdown) and [`apply --markdown`](../reference/apply.md#markdown). `pravo drift --markdown` and `pravo discover show --markdown` print an issue body the same way.
 
 ## 4. Plan, then apply the file
 

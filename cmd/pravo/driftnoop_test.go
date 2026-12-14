@@ -41,7 +41,7 @@ func TestDriftSeparatesNoOpDifferencesFromDrift(t *testing.T) {
 	if code != 0 || !strings.HasPrefix(text, "### pravo drift: no drift\n") {
 		t.Fatalf("drift --markdown exited %d:\n%s", code, text)
 	}
-	contains(t, text, "1 record differed only in values the specification does not set", "| `keep` | `id` |")
+	contains(t, text, "<summary>1 record differs only in values the specification does not set</summary>", "# keep  demo_server  id\n")
 
 	text, code = runPravo(t, rt, dir, "drift", "--no-write", "--json")
 	if code != 0 {

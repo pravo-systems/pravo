@@ -25,6 +25,7 @@ import (
 	"github.com/pravo-systems/pravo/internal/engine"
 	"github.com/pravo-systems/pravo/internal/plugin"
 	"github.com/pravo-systems/pravo/internal/registry"
+	"github.com/pravo-systems/pravo/internal/report"
 	"github.com/pravo-systems/pravo/internal/schema"
 	"github.com/pravo-systems/pravo/internal/ui"
 	"github.com/pravo-systems/pravo/pravo"
@@ -223,20 +224,27 @@ func planTTL(cmd *cobra.Command, store bool, ttlText string) (time.Duration, err
 func printPlan(ctx context.Context, rt *runContext, s *session, eng *engine.Engine, plan *engine.Plan, view *engine.View, policyErr error, stored *storedPlan, destroy bool) error {
 	switch {
 	case rt.flags.Markdown:
-		opts := engine.MarkdownOptions{Refused: refusal(policyErr)}
+		opts := report.PlanOptions{Refused: refusal(policyErr)}
 		// A comment on a pull request may hold the plans of several environments.
 		if env := s.root.Environment; env != "" {
 			opts.Title = "pravo plan for " + env
 			if !destroy {
 				if line, err := eng.EnvironmentLine(ctx, plan); err == nil && line != "" {
-					opts.Notes = append(opts.Notes, engine.MarkdownNote(line))
+					opts.Notes = append(opts.Notes, report.Note(line))
 				}
 			}
 		}
 		if stored != nil {
 			opts.ID, opts.Expires, opts.Apply = stored.Meta.ID, stored.Meta.Expires, stored.Meta.ApplyCommand()
+			// A reviewer learns here that the plan waits for approvals, and not from the
+			// apply that is refused. Only a sealed state has keys to approve with.
+			if s.state.Protection().Sealed != nil {
+				if rd, err := readStored(ctx, s, stored.Meta.ID, "plan"); err == nil {
+					_, opts.Needs = approvalNeeds(ctx, rt, s, eng, rd.File, stored.Meta.ID)
+				}
+			}
 		}
-		return emitMarkdown(view.Markdown(opts))
+		return emitMarkdown(report.Plan(view, opts))
 	case rt.flags.JSON && stored != nil:
 		return emitJSON(storedPlanDoc{View: view, Stored: storedInfoOf(stored)})
 	case rt.flags.JSON:
@@ -408,14 +416,14 @@ func showCmd(rt *runContext) *cobra.Command {
 			}
 			if rt.flags.Markdown {
 				v := showView(rt, eng, plan, pf, false)
-				opts := engine.MarkdownOptions{Title: "Saved plan"}
+				opts := report.PlanOptions{Title: "Saved plan"}
 				if stale != nil {
-					opts.Notes = append(opts.Notes, "**This plan can no longer be applied:** "+strings.Join(stale.Reasons, "; "))
+					opts.Stale = stale.Reasons
 				}
 				if err := eng.JudgeFile(cmd.Context(), pf); err != nil {
 					opts.Refused = refusal(err)
 				}
-				return emitMarkdown(v.Markdown(opts))
+				return emitMarkdown(report.Plan(v, opts))
 			}
 			if rt.flags.JSON {
 				return emitJSON(map[string]any{"planfile": args[0], "stale": stale, "plan": showView(rt, eng, plan, pf, true)})
@@ -523,6 +531,9 @@ func applyCmd(rt *runContext) *cobra.Command {
 		Short: "Create, update or destroy infrastructure to match the configuration, or apply a saved plan",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := checkMarkdown(rt); err != nil {
+				return err
+			}
 			if len(args) == 1 {
 				// "-refresh false" leaves "false" here as the plan file.
 				if hint := refreshValueHint(cmd, args[0]); hint != "" {
@@ -556,6 +567,7 @@ func applyCmd(rt *runContext) *cobra.Command {
 	cmd.Flags().StringVar(&webhook, "webhook", "", "with a stored plan: POST a plan.applied event, or a plan.refused one when the apply fails, as JSON to this URL")
 	addRunFlags(rt, cmd, &refresh, &full)
 	cmd.Flags().BoolVar(&autoApprove, "auto-approve", false, "skip the interactive approval")
+	cmd.Flags().BoolVar(&rt.flags.Markdown, "markdown", false, "print what the apply did as Markdown for the summary of a job, also when it stops: names and actions, never values")
 	addTagFlags(rt, cmd)
 	return cmd
 }
@@ -651,6 +663,14 @@ func applyPlanFile(rt *runContext, cmd *cobra.Command, eng *engine.Engine, pf *e
 	if sa != nil && sa.Partial != nil {
 		reportPartial(rt, sa.Partial, name)
 	}
+	md := report.ApplyOptions{Name: name, Err: err, Again: again, Reason: pf.Reason, Revision: pf.GitRevision}
+	if sa != nil {
+		md.Destroy, md.Steps, md.Result, md.NothingLeft, md.Left = sa.Destroy, sa.Changes, sa.Result, sa.NothingLeft, sa.Left
+		if sa.Partial != nil {
+			md.Next = sa.Partial.Next
+		}
+	}
+	applyMarkdown(rt, md)
 	if err != nil {
 		return nil, err
 	}
@@ -777,6 +797,7 @@ func runApply(rt *runContext, cmd *cobra.Command, refresh string, full, autoAppr
 	opts := engine.Options{Refresh: mode, Destroy: destroy, Full: full, Replace: replace, AllowCreate: allowCreate}
 	for round := 1; ; round++ {
 		res, err := eng.Apply(ctx, plan)
+		applyMarkdown(rt, report.ApplyOptions{Destroy: destroy, Steps: plan.Pending(), Result: res, Err: err, Reason: rt.flags.Reason})
 		if err != nil {
 			return err
 		}

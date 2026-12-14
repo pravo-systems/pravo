@@ -53,6 +53,8 @@ type runContext struct {
 	// live is the view that draws a run on the terminal while it goes on, or nil. What the run
 	// says meanwhile goes through say, which prints above the block.
 	live *applyview.View
+	// failed is the resources whose change failed, which "apply --markdown" reports.
+	failed *failures
 }
 
 // say prints a line of progress: above the live block when there is one.

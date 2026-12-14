@@ -99,8 +99,13 @@ type ChangeView struct {
 	Drifted     bool   `json:"drifted,omitempty"`
 	// DriftPaths are the attributes in which a read found the object different from
 	// the record, by name and never by value.
-	DriftPaths   []string `json:"drift_paths,omitempty"`
-	Applied      bool     `json:"applied,omitempty"`
+	DriftPaths []string `json:"drift_paths,omitempty"`
+	Applied    bool     `json:"applied,omitempty"`
+	// MovedFrom is the address that a move takes the record from.
+	MovedFrom string `json:"moved_from,omitempty"`
+	// Imported says that an $import declaration names the object: the apply writes
+	// its record.
+	Imported     bool     `json:"imported,omitempty"`
 	Dependencies []string `json:"dependencies,omitempty"`
 	Dependents   []string `json:"dependents,omitempty"`
 	Warnings     []string `json:"warnings,omitempty"`
@@ -258,7 +263,7 @@ func addOutputs(v *View, plan *Plan) {
 func changeViewOf(ch *Change) ChangeView {
 	cv := ChangeView{Addr: ch.Addr, Mode: ch.Mode, Type: ch.Type, Name: ch.Name, Action: ch.Action, Provider: ch.ProviderKey,
 		Reasons: ch.Reasons, Deferred: ch.Deferred, DeferReason: ch.DeferReason, Skipped: ch.Skipped, Refreshed: ch.Refreshed, Drifted: ch.Drifted, DriftPaths: ch.DriftPaths,
-		Applied: ch.Applied, Dependencies: ch.Deps, Template: ch.Template, Labels: ch.Labels, BeforeLabels: ch.PriorLabels}
+		Applied: ch.Applied, MovedFrom: ch.MovedFrom, Imported: ch.Imported, Dependencies: ch.Deps, Template: ch.Template, Labels: ch.Labels, BeforeLabels: ch.PriorLabels}
 	for _, p := range ch.RequiresReplace {
 		if steps := p.Steps(); len(steps) > 0 {
 			if n, ok := steps[0].(tftypes.AttributeName); ok {

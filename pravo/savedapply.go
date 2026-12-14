@@ -52,6 +52,9 @@ type SavedApply struct {
 	Destroy bool
 	// Left is the number of changes of the plan that remain after the apply.
 	Left int
+	// Changes are the changes that the apply set out to make: those of the plan that
+	// were left, or the ones that Only selected.
+	Changes []PlanTouch
 	// Partial is set when the apply failed or was interrupted after it applied some
 	// of the changes. ApplySavedPlan returns the error of the apply with it.
 	Partial *PartialApply
@@ -86,6 +89,7 @@ func ApplySavedPlan(ctx context.Context, eng *engine.Engine, pf *engine.PlanFile
 			o.Selected(selected.PendingCount(), remaining.PendingCount())
 		}
 	}
+	res.Changes = selected.Pending()
 	applied, err := eng.ApplySaved(ctx, selected)
 	res.Result = applied
 	// Progress is recorded even when the caller's context is cancelled: the changes are applied.

@@ -70,10 +70,14 @@ func TestAPolicyAsksForApprovalsBeforeAPlanIsApplied(t *testing.T) {
 	}
 	// An admin needs no approval for a plan that asks for one.
 	r.declare(t, map[string]string{"ok_first": rule}, "b")
-	text, code = runPravo(t, rt, r.dir, "--identity", "ada", "plan", "--store")
+	// The comment of a pull request says that the plan waits, and how to approve it.
+	text, code = runPravo(t, rt, r.dir, "--identity", "ada", "plan", "--store", "--markdown")
 	stale := regexp.MustCompile(`plan-[0-9a-f]+`).FindString(text)
 	if code != 0 || stale == "" {
 		t.Fatalf("plan --store: exit %d\n%s", code, text)
+	}
+	if !strings.Contains(text, "> [!IMPORTANT]\n> **Waiting for approval.** This plan needs 1 approval by an admin") || !strings.Contains(text, "> pravo plan approve "+stale+"\n") {
+		t.Fatalf("the comment does not say that the plan waits:\n%s", text)
 	}
 	if text, code := runPravo(t, rt, r.dir, "--identity", "dan", "apply", "--auto-approve"); code != 0 {
 		t.Fatalf("an admin's plain apply: exit %d\n%s", code, text)

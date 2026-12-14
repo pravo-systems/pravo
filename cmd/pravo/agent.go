@@ -15,6 +15,7 @@ import (
 	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/engine"
 	"github.com/pravo-systems/pravo/internal/registry"
+	"github.com/pravo-systems/pravo/internal/report"
 	"github.com/pravo-systems/pravo/internal/schema"
 	"github.com/pravo-systems/pravo/internal/ui"
 	"github.com/pravo-systems/pravo/pravo"
@@ -447,23 +448,23 @@ instead of the report: plan.stored, plan.drifted (not stored) or plan.refused
 // driftDue is "pravo drift --due": the records past their refresh age are read
 // and the report lists what differs.
 func driftDue(rt *runContext, cmd *cobra.Command, s *session, limit int, webhook string) error {
-	report, err := s.ws.DriftDue(cmd.Context(), limit)
+	due, err := s.ws.DriftDue(cmd.Context(), limit)
 	if err != nil {
 		return err
 	}
-	rep := report.DueReport
+	rep := due.DueReport
 	if webhook != "" {
-		if err := postJSON(cmd.Context(), webhook, report); err != nil {
+		if err := postJSON(cmd.Context(), webhook, due); err != nil {
 			return err
 		}
 	}
 	switch {
 	case rt.flags.Markdown:
-		if err := emitMarkdown(dueMarkdown(rep)); err != nil {
+		if err := emitMarkdown(report.Due(rep, dueSummary(rep))); err != nil {
 			return err
 		}
 	case rt.flags.JSON:
-		if err := emitJSON(report); err != nil {
+		if err := emitJSON(due); err != nil {
 			return err
 		}
 	case len(rep.Drifted) == 0:
@@ -610,21 +611,21 @@ func rootlessSession(ctx context.Context, rt *runContext, targets []schemaTarget
 
 // printDrift prints the report of a drift run, and the plan that was made for it: as
 // Markdown, as one JSON document, or for a terminal.
-func printDrift(rt *runContext, report *pravo.DriftReport, proposal *driftProposal, noWrite bool) error {
+func printDrift(rt *runContext, rep *pravo.DriftReport, proposal *driftProposal, noWrite bool) error {
 	switch {
 	case rt.flags.Markdown:
-		return emitMarkdown(driftMarkdown(report, proposal))
+		return emitMarkdown(driftReport(rep, proposal))
 	case rt.flags.JSON && proposal != nil:
 		return emitJSON(proposal)
 	case rt.flags.JSON:
-		return emitJSON(report)
-	case len(report.Drifted) == 0:
-		rt.out.Println(rt.out.C(ui.Bold+ui.Green, "No drift.") + fmt.Sprintf(" %d resources refreshed; %s", report.Refreshed, noDriftTail(report)))
-		printDiffered(rt, report, noWrite)
+		return emitJSON(rep)
+	case len(rep.Drifted) == 0:
+		rt.out.Println(rt.out.C(ui.Bold+ui.Green, "No drift.") + fmt.Sprintf(" %d resources refreshed; %s", rep.Refreshed, noDriftTail(rep)))
+		printDiffered(rt, rep, noWrite)
 	default:
-		rt.out.Printf("%s %d of %d resources changed outside pravo:\n", rt.out.C(ui.Bold+ui.Yellow, "Drift."), len(report.Drifted), report.Refreshed)
-		printDrifted(rt, report.Drifted, proposal == nil)
-		printDiffered(rt, report, noWrite)
+		rt.out.Printf("%s %d of %d resources changed outside pravo:\n", rt.out.C(ui.Bold+ui.Yellow, "Drift."), len(rep.Drifted), rep.Refreshed)
+		printDrifted(rt, rep.Drifted, proposal == nil)
+		printDiffered(rt, rep, noWrite)
 		if proposal == nil && noWrite {
 			rt.out.Println("Nothing was marked (--no-write), so pravo plan does not show these; run pravo drift without --no-write to mark them first.")
 		} else if proposal == nil {
