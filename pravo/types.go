@@ -16,6 +16,9 @@ type (
 	Env = env.Env
 	// Root is a specification as loaded: its resources, providers, outputs, state settings.
 	Root = config.Root
+
+	// Mode is what a run may do through the providers; see Config.Mode.
+	Mode = config.Mode
 	// Store is the state.
 	Store = state.Store
 	// Snapshot is the whole graph of a state as one document.
@@ -87,3 +90,9 @@ func EnvMap(vars map[string]string) Env { return env.Map(vars) }
 // the environment it runs in says so with it; this package never reads it on its
 // own.
 func OSEnv() Env { return env.OS() }
+
+// The two modes of a run.
+const (
+	ModeRead  = config.ModeRead
+	ModeWrite = config.ModeWrite
+)

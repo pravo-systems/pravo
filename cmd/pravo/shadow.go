@@ -542,7 +542,7 @@ func printShadowReport(rt *runContext, rep engine.ShadowReport, from, out string
 // configuration, so that the plans after it read only what a change reaches. An empty
 // plan is the proof that the specification restates the objects.
 func verifyShadow(cmd *cobra.Command, rt *runContext, rep *engine.ShadowReport, edited map[string]bool) error {
-	s, err := newSession(cmd.Context(), rt, sessionOptions{install: true, schemas: true, loadState: true, planning: true})
+	s, err := newSession(cmd.Context(), rt, sessionOptions{install: true, schemas: true, loadState: true, planning: true, write: true})
 	if err != nil {
 		return fmt.Errorf("the specification was written, but this root cannot be planned: %w", err)
 	}

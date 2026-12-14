@@ -117,6 +117,10 @@ func LocalName(key string) string {
 
 // Root is a loaded configuration.
 type Root struct {
+	// Mode is the mode the root was loaded for; UsesMode says that the specification
+	// refers to $mode, so that its provider configuration may differ between modes.
+	Mode     Mode
+	UsesMode bool
 	// ModRoot is the directory holding cue.mod: the root itself, or an
 	// ancestor when several roots share one module. "" when there is none.
 	ModRoot string
@@ -278,6 +282,11 @@ type LoadOptions struct {
 	// load the specification as it would be with a snippet pasted in.
 	Extra map[string]string
 
+	// Mode is what the run does with the providers: ModeRead for a run that must not change
+	// anything through them (a plan, a drift check), ModeWrite for one that may (an apply). A
+	// specification reads it as $mode. The zero value is ModeWrite.
+	Mode Mode
+
 	// environment is the environment that Load picked, for the settings that are read
 	// again while the package loads: Tags no longer holds the selector then.
 	environment string
@@ -333,6 +342,16 @@ func Load(dir string, opts LoadOptions) (*Root, error) {
 		}
 	}
 	opts.Env = RegistryEnv(opts.Env, abs)
+	modeUsed := false
+	if pkg, ok := usesMode(abs, files); ok {
+		modeUsed = true
+		extra := map[string]string{}
+		for k, v := range opts.Extra {
+			extra[k] = v
+		}
+		extra[modeOverlayName] = modeFile(pkg, opts.Mode)
+		opts.Extra = extra
+	}
 	r, err := func() (*Root, error) {
 		if overlay := pruneOverlay(abs, opts.Env); len(overlay) > 0 {
 			if r, err := loadPackage(abs, files, opts, extraOverlay(abs, overlay, opts.Extra)); err == nil {
@@ -352,6 +371,8 @@ func Load(dir string, opts LoadOptions) (*Root, error) {
 		return nil, err
 	}
 	r.Tags = opts.Tags
+	r.Mode, r.UsesMode = opts.Mode.orWrite(), modeUsed
+	r.Sources = slices.DeleteFunc(r.Sources, func(f string) bool { return f == filepath.Join(abs, modeOverlayName) })
 	if envs != nil {
 		r.Environments, r.Environment = envs, env
 		r.Sources = slices.DeleteFunc(r.Sources, func(f string) bool { return f == filepath.Join(abs, envOverlayName) })

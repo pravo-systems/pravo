@@ -256,6 +256,12 @@ func targetObject(attrs []*schema.Attribute, v tftypes.Value, unknown *bool) map
 // stamp returns the digest to record on a node of the provider instance key: the
 // digest of the configuration now, or old when it cannot be told.
 func (e *Engine) stamp(key, old string) string {
+	// A read run of a specification that picks its provider configuration by $mode may
+	// configure the provider differently from the run that wrote the record (another
+	// role, say), so it keeps what the record holds; the next apply sets it.
+	if e.Root != nil && e.Root.Mode.Reads() && e.Root.UsesMode {
+		return old
+	}
 	if d, ok := e.providerTarget(key); ok {
 		return d
 	}

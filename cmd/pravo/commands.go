@@ -595,7 +595,7 @@ func applySaved(rt *runContext, cmd *cobra.Command, path, refresh string, full b
 		return err
 	}
 	rt.flags.Tags, rt.flags.SysTags = pf.Tags, pf.SysTags
-	s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true})
+	s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true, write: true})
 	if err != nil {
 		return err
 	}
@@ -712,7 +712,7 @@ func runApply(rt *runContext, cmd *cobra.Command, refresh string, full, autoAppr
 	if err != nil {
 		return err
 	}
-	s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true})
+	s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true, write: true})
 	if err != nil {
 		return err
 	}
@@ -990,7 +990,7 @@ func importCmd(rt *runContext) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
-			s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true, editsRecords: true})
+			s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true, editsRecords: true, write: true})
 			if err != nil {
 				return err
 			}

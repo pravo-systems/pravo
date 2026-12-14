@@ -836,7 +836,7 @@ func applyStored(rt *runContext, cmd *cobra.Command, ref, refresh string, full b
 	if cmd.Flags().Changed("refresh") || full {
 		return errors.New("-refresh and -full do not apply to a stored plan")
 	}
-	s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true})
+	s, err := newSession(ctx, rt, sessionOptions{install: true, schemas: true, loadState: true, write: true})
 	if err != nil {
 		return err
 	}
