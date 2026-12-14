@@ -34,7 +34,8 @@ func golden(t *testing.T, name, got string) {
 	if err != nil {
 		t.Fatalf("%v; run the tests with -golden to write it", err)
 	}
-	if got != string(want) {
+	// A checkout on Windows may give the file the line ends of Windows.
+	if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
 		t.Errorf("%s differs from the golden file; run the tests with -golden to see the change in a diff.\n--- got\n%s\n--- want\n%s", name, got, want)
 	}
 }
