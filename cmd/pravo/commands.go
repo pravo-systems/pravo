@@ -1107,7 +1107,7 @@ Without it, a pull request that edits the lock file is only a diff.`,
 			defer s.close()
 			text := engine.ProviderPinPolicy(s.root.PkgName, s.root.Dir, s.providers.Resolved)
 			if !strings.Contains(text, "provider_locks") {
-				return fmt.Errorf("no provider in the lock file has a publisher's signing key to pin: run \"pravo init\" with a registry that signs its checksum lists")
+				return errors.New("no provider in the lock file has a publisher's signing key to pin: run \"pravo init\" with a registry that signs its checksum lists")
 			}
 			rt.out.Printf("%s", text)
 			return nil

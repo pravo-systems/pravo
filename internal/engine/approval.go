@@ -207,7 +207,7 @@ func (n *ApprovalNeed) Standing(approvals []Approval, storers []string) (have in
 func (n *ApprovalNeed) Counted(approvals []Approval, storers []string) (counted []Approval) {
 	seen := map[string]bool{}
 	for _, a := range approvals {
-		if a.Status != protect.SigVerified || seen[a.Key] || !a.Role.Allows(n.Role) || n.Hardware && !(a.Hardware && a.Touched) {
+		if a.Status != protect.SigVerified || seen[a.Key] || !a.Role.Allows(n.Role) || (n.Hardware && (!a.Hardware || !a.Touched)) {
 			continue
 		}
 		if !n.Self && slices.Contains(storers, a.Key) {
