@@ -30,6 +30,7 @@ func (s *Server) approvalsOf(ctx context.Context, m *model, e *engine.PlanEntry,
 		it := PlanApproval{Status: a.Status.Key(), At: a.At}
 		if a.Status == protect.SigVerified {
 			it.Signer, it.Role, it.Comment = a.Signer, a.Role.String(), m.clipText(a.Comment)
+			it.Hardware, it.Touched = a.Hardware, a.Touched
 		} else {
 			it.Claimed = a.Claimed
 		}
@@ -61,7 +62,7 @@ func (s *Server) approvalsOf(ctx context.Context, m *model, e *engine.PlanEntry,
 	}
 	for _, n := range needs {
 		have, met := n.Standing(approvals, storers)
-		out.Needs = append(out.Needs, PlanApprovalNeed{Min: n.Min, Role: n.Role.String(), Self: n.Self, By: n.By, Have: have, Met: met})
+		out.Needs = append(out.Needs, PlanApprovalNeed{Min: n.Min, Role: n.Role.String(), Self: n.Self, Hardware: n.Hardware, By: n.By, Have: have, Met: met})
 	}
 	return out
 }

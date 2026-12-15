@@ -93,6 +93,7 @@ The document that a rule sees is the one `plan --json` prints with these differe
 | `changes[].applied` | cleared: a plan file that was applied in part is judged as a whole |
 | `changes` | an empty list, never `null` |
 | `created`, `actor`, `reason`, `git_revision`, `reservation`, `providers` | the values the plan file holds |
+| `provider_locks` | added: what `pravo.lock.cue` pins for each provider in use, read from the directory that judges. `signer` is the fingerprint of the key that signed the checksum list of the version, empty when the lock file has none or pins another version. `hashes` holds the archive hash of each platform, and the digest of the executable under `binary:PLATFORM`. `plan --json` does not print it. |
 
 The document has the rows of the plan: the nodes the plan ran. It has no entry for a node that the plan left alone, for an ephemeral resource that was opened, or for a function that was called, because a plan file holds none. A rule over attributes judges only the resources that a change touches.
 

@@ -64,7 +64,7 @@ func TestRolesRoundTrip(t *testing.T) {
 			if len(file) > 0 && r.Intn(25) == 0 {
 				continue // the same signing key on two lines: the readers file parser refuses it
 			}
-			file = append(file, Reader{Name: nm, Sign: sign, Role: role})
+			file = append(file, Reader{Name: nm, Sign: PlainKey(sign), Role: role})
 		}
 		if len(file) == 0 {
 			continue
@@ -79,7 +79,7 @@ func TestRolesRoundTrip(t *testing.T) {
 				}
 			}
 			for range r.Intn(3) {
-				prev = append(prev, Reader{Name: simName(r, pool), Sign: simKey(r), Role: RoleWriter})
+				prev = append(prev, Reader{Name: simName(r, pool), Sign: PlainKey(simKey(r)), Role: RoleWriter})
 			}
 			for range r.Intn(3) {
 				prevFormer = append(prevFormer, FormerKey{Name: simName(r, pool), Key: simFP(r)})

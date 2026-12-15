@@ -395,7 +395,8 @@ func (s *Store) forgetFacts() {
 func readersKey(readers []protect.Reader) string {
 	var b strings.Builder
 	for _, r := range readers {
-		b.Write(r.Sign)
+		b.Write(r.Sign.Pub)
+		b.WriteString(r.Sign.App)
 		b.WriteByte(byte(r.Role))
 	}
 	return b.String()

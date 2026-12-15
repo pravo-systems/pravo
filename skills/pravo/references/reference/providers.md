@@ -11,6 +11,7 @@ List the providers a root resolves, print a provider's schema, pin archive hashe
 | Synopsis | `pravo providers [--json] [-t key=value] [-T]` |
 | | `pravo providers schema LOCAL_NAME [-t key=value] [-T]` |
 | | `pravo providers lock [--platforms os_arch,...] [--binaries] [-t key=value] [-T]` |
+| | `pravo providers pin` |
 | | `pravo providers copy SOURCE VERSION oci://HOST/PATH/TYPE [--platforms os_arch,...]` |
 | | `pravo providers mirror oci://HOST/PATH` |
 | Changes infrastructure | No. |
@@ -151,6 +152,16 @@ On success the command prints `Published`, the target and the version, and the i
 A run reads the mirror with `PRAVO_PROVIDER_MIRROR=oci://HOST/PATH` or `--provider-mirror`. A mirror changes where an archive is downloaded from. The import path, the key in the lock file and the provider in the state records stay those of the source. The lock file must pin the hash of the archive for the platform, and an archive that differs is refused. A version that the mirror lacks is an error, and the source is not asked. `lock` reads the checksums from the sources and ignores the mirror. See [Install providers from a mirror](../how-to/provider-mirror.md).
 
 `copy` publishes one version into the same layout when the destination is `oci://HOST/PATH/namespace/type`.
+
+## pravo providers pin
+
+Prints a policy that holds the version and the publisher's signing key of each locked provider, as the lock file names them. Put the text in a `.cue` file of the root and apply it. After that a pull request that changes the version or the key in `pravo.lock.cue`, to point at other bytes, makes every plan fail until the policy is changed. Changing a policy that asks for approvals needs an admin's approval, so the lock file cannot pin itself.
+
+```sh
+pravo providers pin > providers_pin.cue
+```
+
+The policy sets `providers` and `provider_locks.NAME.signer`. A rule can also name the `hashes` of a platform, such as `linux_amd64`, when the job that applies always runs there. A provider whose registry does not sign its checksum list has no key to pin, and the command says so.
 
 ## See also
 

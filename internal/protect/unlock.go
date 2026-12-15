@@ -52,11 +52,14 @@ func (s *fileSeal) agentKey(f *identityFile) ([]byte, error) {
 	if len(s.Salt) < unlockSalt {
 		return nil, errors.New("identity file has unacceptable key derivation parameters")
 	}
-	pub, err := ParseSSHBlob(s.Agent)
+	key, err := ParseSSHBlob(s.Agent)
 	if err != nil {
 		return nil, fmt.Errorf("identity unlock key: %w", err)
 	}
-	sig, err := unlockSign(f.Name, pub, s.unlockChallenge(f))
+	if key.Hardware() {
+		return nil, errors.New("identity unlock key: a security key signs differently each time and cannot unlock an identity")
+	}
+	sig, err := unlockSign(f.Name, key.Pub, s.unlockChallenge(f))
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +80,7 @@ func agentUnlockSignature(name string, pub ed25519.PublicKey, challenge []byte) 
 		if !slices.ContainsFunc(keys, func(k AgentKey) bool { return k.Pub.Equal(pub) }) {
 			return errAgentLacksKey
 		}
-		sig, err = AgentSign(rw, pub, challenge)
+		sig, err = AgentSign(rw, PlainKey(pub), challenge)
 		return err
 	})
 	var down agentUnreachable
@@ -88,12 +91,12 @@ func agentUnlockSignature(name string, pub ed25519.PublicKey, challenge []byte) 
 	case errors.As(err, &silent):
 		return nil, err
 	case errors.Is(err, errAgentLacksKey):
-		return nil, fmt.Errorf("identity %s is unlocked by the ssh-agent key %s, which the agent does not hold (is it locked, or is the key gone?)", name, SSHFingerprint(pub))
+		return nil, fmt.Errorf("identity %s is unlocked by the ssh-agent key %s, which the agent does not hold (is it locked, or is the key gone?)", name, SSHFingerprint(PlainKey(pub)))
 	case err != nil:
 		return nil, fmt.Errorf("identity %s is unlocked by the ssh-agent: %w", name, err)
 	}
 	if !ed25519.Verify(pub, challenge, sig) {
-		return nil, fmt.Errorf("identity %s: the signature that the ssh-agent made does not verify against its key %s", name, SSHFingerprint(pub))
+		return nil, fmt.Errorf("identity %s: the signature that the ssh-agent made does not verify against its key %s", name, SSHFingerprint(PlainKey(pub)))
 	}
 	return sig, nil
 }
@@ -107,7 +110,7 @@ var errAgentLacksKey = errors.New("the ssh-agent does not hold the key")
 // would seal the file under a key that can never be derived again) is found now.
 func (id *Identity) MarshalAgentSealed(agentKey ed25519.PublicKey) ([]byte, error) {
 	f := id.file()
-	s := &fileSeal{KDF: kdfAgent, Salt: randBytes(unlockSalt), Agent: SSHBlob(agentKey)}
+	s := &fileSeal{KDF: kdfAgent, Salt: randBytes(unlockSalt), Agent: SSHBlob(PlainKey(agentKey))}
 	key, err := s.agentKey(f)
 	if err != nil {
 		return nil, err
@@ -119,7 +122,7 @@ func (id *Identity) MarshalAgentSealed(agentKey ed25519.PublicKey) ([]byte, erro
 	}
 	defer clear(again)
 	if !bytes.Equal(key, again) {
-		return nil, fmt.Errorf("the ssh-agent signs differently each time, so a key derived from its signature could not be derived again: use another key (%s)", SSHFingerprint(agentKey))
+		return nil, fmt.Errorf("the ssh-agent signs differently each time, so a key derived from its signature could not be derived again: use another key (%s)", SSHFingerprint(PlainKey(agentKey)))
 	}
 	secret := append(id.Reader.Bytes(), id.seed...)
 	defer clear(secret)
@@ -163,7 +166,7 @@ func PickAgentKey(keys []AgentKey, selector string) (AgentKey, error) {
 		match = keys
 	default:
 		for _, k := range keys {
-			if SSHFingerprint(k.Pub) == selector {
+			if SSHFingerprint(PlainKey(k.Pub)) == selector {
 				match = []AgentKey{k}
 				break
 			}
@@ -177,14 +180,14 @@ func PickAgentKey(keys []AgentKey, selector string) (AgentKey, error) {
 	}
 	var b strings.Builder
 	for _, k := range match {
-		fmt.Fprintf(&b, "\n  %s  %s", SSHFingerprint(k.Pub), k.Comment)
+		fmt.Fprintf(&b, "\n  %s  %s", SSHFingerprint(PlainKey(k.Pub)), k.Comment)
 	}
 	switch {
 	case selector == "":
 		return AgentKey{}, fmt.Errorf("the ssh-agent holds several ssh-ed25519 keys; choose one with --agent-key (a fingerprint, or part of the comment):%s", b.String())
 	case len(match) == 0:
 		for _, k := range keys {
-			fmt.Fprintf(&b, "\n  %s  %s", SSHFingerprint(k.Pub), k.Comment)
+			fmt.Fprintf(&b, "\n  %s  %s", SSHFingerprint(PlainKey(k.Pub)), k.Comment)
 		}
 		return AgentKey{}, fmt.Errorf("no key of the ssh-agent matches %q; it holds:%s", selector, b.String())
 	}

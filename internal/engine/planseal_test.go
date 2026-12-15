@@ -61,7 +61,7 @@ func testReaders(t *testing.T, n int) ([]protect.Reader, []*protect.ReaderKey) {
 			t.Fatal(err)
 		}
 		pub, _, _ := ed25519.GenerateKey(rand.Reader)
-		rs = append(rs, protect.Reader{Name: name, Sign: pub, Key: k.Public()})
+		rs = append(rs, protect.Reader{Name: name, Sign: protect.PlainKey(pub), Key: k.Public()})
 		ks = append(ks, k)
 	}
 	return rs, ks

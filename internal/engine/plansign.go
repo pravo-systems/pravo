@@ -233,6 +233,9 @@ type PlanVerdict struct {
 	At  time.Time
 	// Comment is what an approval said with it; empty for a signature that did not verify.
 	Comment string
+	// Hardware says the verified key is a security key, and Touched that it reported the
+	// touch of its owner for this signature.
+	Hardware, Touched bool
 }
 
 // PlanDigest returns the digest of a stored plan: the SHA-256 in hex of the plan file
@@ -310,10 +313,10 @@ func (ps *PlanStore) verdicts(ctx context.Context, id, digest string, readers []
 			out = append(out, PlanVerdict{Status: protect.SigInvalid})
 			continue
 		}
-		status, name := protect.VerifySignature(obj.Signature, readers, domain, ps.lineage(), planSigParts(digest, obj.At, obj.Comment)...)
+		status, name, use := protect.VerifySignatureKey(obj.Signature, readers, domain, ps.lineage(), planSigParts(digest, obj.At, obj.Comment)...)
 		v := PlanVerdict{Status: status, Signer: name, Claimed: obj.Signature.Signer, Key: obj.Signature.Key, At: obj.At}
 		if status == protect.SigVerified {
-			v.Comment = obj.Comment
+			v.Comment, v.Hardware, v.Touched = obj.Comment, use.Hardware, use.Touched
 		}
 		out = append(out, v)
 	}

@@ -68,7 +68,7 @@ const (
 // Identity is a loaded identity. Close clears the secrets it holds.
 type Identity struct {
 	Name    string
-	SignPub ed25519.PublicKey
+	SignPub SignKey
 	SignVia string // "file" or "ssh-agent"
 	Reader  *ReaderKey
 
@@ -98,7 +98,7 @@ func NewIdentity(name, sshPublicLine string) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	id.SignPub, id.SignVia, id.seed = pub, "file", priv.Seed()
+	id.SignPub, id.SignVia, id.seed = PlainKey(pub), "file", priv.Seed()
 	return id, nil
 }
 
@@ -130,7 +130,7 @@ func (id *Identity) Close() {
 
 func (id *Identity) file() *identityFile {
 	f := &identityFile{V: identityVersion, Name: id.Name}
-	f.Signer.Alg, f.Signer.Pub, f.Signer.Via = sshEd25519, SSHBlob(id.SignPub), id.SignVia
+	f.Signer.Alg, f.Signer.Pub, f.Signer.Via = id.SignPub.Type(), SSHBlob(id.SignPub), id.SignVia
 	f.Reader.Pub = id.Reader.Public()
 	return f
 }
@@ -231,7 +231,7 @@ func ParseIdentity(data []byte, passphrase func() ([]byte, error)) (*Identity, e
 	if f.V != identityVersion {
 		return nil, fmt.Errorf("identity file version %d: this pravo reads version %d", f.V, identityVersion)
 	}
-	if !nameRE.MatchString(f.Name) || f.Signer.Alg != sshEd25519 || f.Reader.Pub.IsZero() {
+	if !nameRE.MatchString(f.Name) || (f.Signer.Alg != sshEd25519 && f.Signer.Alg != SSHSKEd25519) || f.Reader.Pub.IsZero() {
 		return nil, errors.New("identity file is incomplete")
 	}
 	sign, err := ParseSSHBlob(f.Signer.Pub)
@@ -280,7 +280,7 @@ func ParseIdentity(data []byte, passphrase func() ([]byte, error)) (*Identity, e
 	}
 	id.Reader = rk
 	if len(seed) == ed25519.SeedSize {
-		if !ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey).Equal(sign) {
+		if !ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey).Equal(sign.Pub) {
 			return nil, errors.New("identity file: signing seed does not match its public key")
 		}
 		id.seed = append([]byte(nil), seed...)

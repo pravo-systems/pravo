@@ -163,19 +163,19 @@ Error: evaluating .:
 $settings.state: 4 errors in empty disjunction:
 $settings.state.backend: 2 errors in empty disjunction:
 $settings.state.backend: conflicting values "http" and "s3":
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:273:10
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:323:17
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:326:32
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:283:10
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:333:17
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:336:32
     ./main.cue:5:12
     ./main.cue:6:19
 $settings.state.backend: conflicting values "local" and "s3":
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:273:10
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:323:33
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:350:12
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:283:10
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:333:33
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:360:12
     ./main.cue:5:12
     ./main.cue:6:19
 $settings.state.path: field not allowed:
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:327:2
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:337:2
     ./main.cue:6:48
 ```
 
@@ -379,16 +379,16 @@ Output:
 Error: evaluating .:
 $settings.refresh: 3 errors in empty disjunction:
 $settings.refresh: conflicting values "always" and "soon":
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:285:12
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:295:12
     ./main.cue:5:12
     ./main.cue:5:40
 $settings.refresh: conflicting values "never" and "soon":
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:285:23
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:295:23
     ./main.cue:5:12
     ./main.cue:5:40
 $settings.refresh: invalid value "soon" (out of bound =~"^[0-9]+(ms|s|m|h|d)$"):
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:285:33
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:285:12
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:295:33
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:295:12
     ./main.cue:5:40
 ```
 

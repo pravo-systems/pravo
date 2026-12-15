@@ -3,7 +3,6 @@ package protect
 import (
 	"bufio"
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -29,9 +28,9 @@ import (
 // Reader is one parsed line.
 type Reader struct {
 	Name string
-	Sign ed25519.PublicKey // the signing key; unused for sealing in step 2
-	Key  ReaderPublic      // the key data keys are locked for
-	Line int               // 1-based line number, 0 if not from a file
+	Sign SignKey      // the signing key: ssh-ed25519, or a security key
+	Key  ReaderPublic // the key data keys are locked for
+	Line int          // 1-based line number, 0 if not from a file
 	// Role is what the key may do. It is RoleNone when the line has no role field.
 	Role Role
 }
@@ -72,12 +71,15 @@ func ParseReaderLine(line string) (Reader, error) {
 	if strings.EqualFold(f[0], RecoveryName) {
 		return Reader{}, fmt.Errorf("name %q is reserved for the recovery recipient of a state", f[0])
 	}
-	if f[1] != sshEd25519 {
-		return Reader{}, fmt.Errorf("signing key type %q: want ssh-ed25519", f[1])
+	if f[1] != sshEd25519 && f[1] != SSHSKEd25519 {
+		return Reader{}, fmt.Errorf("signing key type %q: want ssh-ed25519 or %s", f[1], SSHSKEd25519)
 	}
 	sign, err := ParseSSHBlob(f[2])
 	if err != nil {
 		return Reader{}, fmt.Errorf("signing key: %w", err)
+	}
+	if sign.Type() != f[1] {
+		return Reader{}, fmt.Errorf("signing key: the line says %s and the key is %s", f[1], sign.Type())
 	}
 	key, err := ParsePublic(f[3])
 	if err != nil {
@@ -161,7 +163,7 @@ func ParseReadersPin(r io.Reader) (rs []Reader, pin string, err error) {
 
 // String is the canonical line, with no comment.
 func (r Reader) String() string {
-	line := r.Name + " " + sshEd25519 + " " + SSHBlob(r.Sign) + " " + r.Key.String()
+	line := r.Name + " " + r.Sign.Type() + " " + SSHBlob(r.Sign) + " " + r.Key.String()
 	if r.Role != RoleNone {
 		line += " role:" + r.Role.String()
 	}
@@ -188,7 +190,11 @@ func SetID(rs []Reader) string {
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
 	parts := [][]byte{[]byte("pravo/readers/v1")}
 	for _, r := range sorted {
-		parts = append(parts, []byte(r.Name), r.Sign, r.Key.Bytes())
+		parts = append(parts, []byte(r.Name), r.Sign.Pub, r.Key.Bytes())
+		if r.Sign.Hardware() {
+			// A key of the same bytes that is another kind of key is another set.
+			parts = append(parts, []byte(r.Sign.Type()), []byte(r.Sign.App))
+		}
 	}
 	sum := sha256.Sum256(pae(parts...))
 	return hex.EncodeToString(sum[:])

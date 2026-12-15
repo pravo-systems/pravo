@@ -177,14 +177,14 @@ func (e *Engine) PolicyDocument(pf *PlanFile) ([]byte, *Plan, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	data, err := documentOf(pf, plan)
+	data, err := documentOf(pf, plan, e.providerLocks())
 	return data, plan, err
 }
 
-func documentOf(pf *PlanFile, plan *Plan) ([]byte, error) {
+func documentOf(pf *PlanFile, plan *Plan, locks map[string]ProviderLockView) ([]byte, error) {
 	v := &View{Format: ViewFormat, Created: pf.Created, Actor: pf.Actor, Reason: pf.Reason, GitRevision: pf.GitRevision,
 		Destroy: pf.Destroy, Stats: pf.Stats, Changes: []ChangeView{}, Outputs: map[string]any{}, Reservation: pf.Reservation,
-		Providers: map[string]string{}}
+		Providers: map[string]string{}, ProviderLocks: locks}
 	for local, ver := range pf.Providers {
 		v.Providers[local] = ver
 	}

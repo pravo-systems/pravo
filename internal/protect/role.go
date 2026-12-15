@@ -195,7 +195,7 @@ func FormatRolesSet(rs []Reader, former []FormerKey, vouches []Vouch) string {
 		if role == RoleNone {
 			role = RoleReader
 		}
-		lines = append(lines, line{r.Name, r.Name + " " + sshEd25519 + " " + SSHBlob(r.Sign) + " role:" + role.String()})
+		lines = append(lines, line{r.Name, r.Name + " " + r.Sign.Type() + " " + SSHBlob(r.Sign) + " role:" + role.String()})
 	}
 	for _, f := range former {
 		lines = append(lines, line{f.Name, f.Name + " " + f.Key + " role:former"})
@@ -254,12 +254,15 @@ func ParseRolesSet(text string) ([]Reader, []FormerKey, []Vouch, error) {
 			former = append(former, FormerKey{Name: f[0], Key: f[1]})
 			continue
 		}
-		if len(f) != 4 || f[1] != sshEd25519 {
+		if len(f) != 4 || (f[1] != sshEd25519 && f[1] != SSHSKEd25519) {
 			return nil, nil, nil, fmt.Errorf("roles line %d: want NAME ssh-ed25519 BASE64 role:ROLE", n+1)
 		}
 		sign, err := ParseSSHBlob(f[2])
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("roles line %d: signing key: %w", n+1, err)
+		}
+		if sign.Type() != f[1] {
+			return nil, nil, nil, fmt.Errorf("roles line %d: the line says %s and the key is %s", n+1, f[1], sign.Type())
 		}
 		fp := SSHFingerprint(sign)
 		if keys[fp] {

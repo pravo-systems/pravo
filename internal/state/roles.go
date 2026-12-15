@@ -265,7 +265,7 @@ func (s *Store) RolesFor(ctx context.Context, file []protect.Reader, pin string)
 	return out, st, nil
 }
 
-func listedIn(rs []protect.Reader, sign []byte) bool {
+func listedIn(rs []protect.Reader, sign protect.SignKey) bool {
 	fp := protect.SSHFingerprint(sign)
 	for _, r := range rs {
 		if protect.SSHFingerprint(r.Sign) == fp {
