@@ -133,7 +133,7 @@ func boardPlan(ctx context.Context, rt *runContext, req serve.BoardPlanRequest, 
 	prt := *rt
 	prt.flags.Tags, prt.flags.SysTags, prt.flags.JSON, prt.flags.Markdown = req.Tags, req.SysTags, false, false
 	step(serve.BoardStep{Kind: "load", Phase: "start"})
-	root, err := config.Load(".", config.LoadOptions{Tags: req.Tags, SysTags: req.SysTags, Context: ctx, Env: environment(), Extra: req.Extra})
+	root, err := config.Load(".", config.LoadOptions{Tags: req.Tags, SysTags: req.SysTags, Context: ctx, Env: environment(), Extra: req.Extra, Mode: config.ModeRead})
 	if err != nil {
 		return nil, engine.WithCode(engine.ExitInvalid, err)
 	}
@@ -213,7 +213,7 @@ func boardApply(ctx context.Context, rt *runContext, t *boardTicket, step func(s
 	}
 	// the plan carries the tags that it was made with, as a plan file does for "pravo apply <planfile>"
 	prt.flags.Tags, prt.flags.SysTags = pf.Tags, pf.SysTags
-	s, err := newSession(ctx, &prt, sessionOptions{install: true, schemas: true, loadState: true})
+	s, err := newSession(ctx, &prt, sessionOptions{install: true, schemas: true, loadState: true, write: true})
 	if err != nil {
 		return nil, err
 	}

@@ -97,7 +97,7 @@ func loadSpec(opts Options, sig string) *specState {
 		allowed: map[string]bool{}, real: map[string]string{}, namespaces: map[string][2]*Ref{}, byPath: map[string]*config.Resource{},
 		abs: map[string]string{}, typeDefs: map[string]*Ref{}, outputs: map[string]*config.Output{}, notes: map[string]*About{}, nsNotes: map[string]*About{}}
 	dir := opts.Dir
-	lo := config.LoadOptions{Tags: opts.Tags, SysTags: opts.SysTags, Env: opts.Env}
+	lo := config.LoadOptions{Tags: opts.Tags, SysTags: opts.SysTags, Env: opts.Env, Mode: config.ModeRead}
 	ss.lock, _ = engine.ReadLock(dir)
 	if ss.lock == nil {
 		ss.lock = &engine.Lock{Providers: map[string]*engine.LockEntry{}, Modules: map[string]*engine.ModuleEntry{}}

@@ -67,6 +67,9 @@ type sessionOptions struct {
 	root *config.Root
 	// relockModules accepts changed module content (pravo init).
 	relockModules bool
+	// write is set by a command that applies: the run is in write mode, the specification reads
+	// $mode as "write" and a provider may be asked to change an object. The others run in read mode.
+	write bool
 	// editsRecords is set by a command that changes the records outside a plan and an apply
 	// (import, discover): it refuses a state that serves another environment, as openStateEdit does.
 	editsRecords bool
@@ -81,7 +84,7 @@ func loadRoot(rt *runContext) (*config.Root, error) { return loadRootWith(rt, fa
 // config.LoadOptions.LazyState).
 func loadRootWith(rt *runContext, lazyState bool) (*config.Root, error) {
 	ctx, end := setupSpan("load specification")
-	root, err := config.Load(".", config.LoadOptions{Tags: rt.flags.Tags, SysTags: rt.flags.SysTags, Context: ctx, Env: environment(), LazyState: lazyState})
+	root, err := config.Load(".", config.LoadOptions{Tags: rt.flags.Tags, SysTags: rt.flags.SysTags, Context: ctx, Env: environment(), LazyState: lazyState, Mode: config.ModeRead})
 	end(err)
 	if err != nil {
 		return nil, engine.WithCode(engine.ExitInvalid, err)
@@ -114,6 +117,7 @@ func newSession(ctx context.Context, rt *runContext, opts sessionOptions) (*sess
 				s.readersInto(rt, o)
 			}
 		},
+		Mode: runMode(opts.write),
 		Tags: rt.flags.Tags, SysTags: rt.flags.SysTags, Env: runEnv, Root: opts.root,
 		LazyState: opts.lazyState, Install: opts.install, Upgrade: opts.upgrade, Schemas: opts.schemas, State: mode, RelockModules: opts.relockModules,
 		Actor: rt.flags.Actor, Reason: rt.flags.Reason, Args: os.Args[1:],
@@ -656,4 +660,12 @@ func moduleSegment(dir string) string {
 		return "project"
 	}
 	return name
+}
+
+// runMode is the mode of a run: write for a command that applies, read for the others.
+func runMode(write bool) pravo.Mode {
+	if write {
+		return pravo.ModeWrite
+	}
+	return pravo.ModeRead
 }

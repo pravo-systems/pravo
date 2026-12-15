@@ -1045,7 +1045,7 @@ func (s *Server) boardCheck(m *model, d *BoardDraft) *BoardCheck {
 	}
 	lo := s.loadOptions()
 	s.tplMu.Lock()
-	root, err := config.Load(s.opts.Dir, config.LoadOptions{Tags: lo.Tags, SysTags: lo.SysTags, Env: lo.Env, Extra: extra})
+	root, err := config.Load(s.opts.Dir, config.LoadOptions{Tags: lo.Tags, SysTags: lo.SysTags, Env: lo.Env, Extra: extra, Mode: config.ModeRead})
 	s.tplMu.Unlock()
 	if err == nil {
 		err = s.previewCheck(m, root)

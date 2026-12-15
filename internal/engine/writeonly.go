@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -123,7 +124,12 @@ type writeOnlyGuard struct {
 	block func(ctx context.Context, typ string) (*schema.Block, error)
 	// types holds, by type, whether its block has a write-only attribute.
 	types sync.Map
+	// readOnly refuses ApplyResourceChange: the run is in config.ModeRead.
+	readOnly bool
 }
+
+// ErrReadMode is what a read run gets when something asks a provider to change an object.
+var ErrReadMode = errors.New("this run is read-only (mode read): a provider is not asked to change anything; run a command that applies")
 
 // clean returns v, an object of the type typ that the provider answered, with
 // no write-only value, and the diagnostics with a warning for what was dropped.
@@ -181,6 +187,9 @@ func (g *writeOnlyGuard) PlanResourceChange(ctx context.Context, typ string, pri
 }
 
 func (g *writeOnlyGuard) ApplyResourceChange(ctx context.Context, typ string, prior, planned, config tftypes.Value, plannedPrivate []byte) (*plugin.ApplyResult, plugin.Diagnostics, error) {
+	if g.readOnly {
+		return nil, nil, ErrReadMode
+	}
 	res, diags, err := g.Provider.ApplyResourceChange(ctx, typ, prior, planned, config, plannedPrivate)
 	if err != nil || res == nil {
 		return res, diags, err

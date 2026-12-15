@@ -815,7 +815,7 @@ func (in *tryInput) checkChoices(m *model) {
 // what the policies make of it.
 func (s *Server) previewTry(m *model, out *TemplateTry, snippet string) {
 	s.tplMu.Lock()
-	lo := config.LoadOptions{Tags: s.opts.Tags, SysTags: s.opts.SysTags, Env: s.opts.Env,
+	lo := config.LoadOptions{Tags: s.opts.Tags, SysTags: s.opts.SysTags, Env: s.opts.Env, Mode: config.ModeRead,
 		Extra: map[string]string{previewFile: "package " + m.spec.root.PkgName + "\n\n" + snippet}}
 	root, err := config.Load(s.opts.Dir, lo)
 	s.tplMu.Unlock()

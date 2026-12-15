@@ -53,6 +53,10 @@ type Config struct {
 	Env Env
 	// Root, when set, is used instead of loading the specification.
 	Root *Root
+	// Mode is what the run may do through the providers, and what the specification
+	// reads as $mode. The zero value is ModeWrite. In ModeRead a provider is never
+	// asked to change an object.
+	Mode Mode
 
 	// Install allows downloading providers that are missing.
 	Install bool
@@ -135,7 +139,7 @@ func Open(ctx context.Context, cfg Config) (*Workspace, error) {
 			dir = "."
 		}
 		lctx, end := telemetry.Span(ctx, "setup load specification")
-		root, err = config.Load(dir, config.LoadOptions{Tags: cfg.Tags, SysTags: cfg.SysTags, Context: lctx, Env: cfg.Env, LazyState: cfg.LazyState})
+		root, err = config.Load(dir, config.LoadOptions{Tags: cfg.Tags, SysTags: cfg.SysTags, Context: lctx, Env: cfg.Env, LazyState: cfg.LazyState, Mode: cfg.Mode})
 		end(err)
 		if err != nil {
 			return nil, engine.WithCode(engine.ExitInvalid, err)

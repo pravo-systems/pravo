@@ -579,7 +579,7 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 
 // guard returns p as a provider whose answers hold no write-only value.
 func (m *Providers) guard(p plugin.Provider, local string) plugin.Provider {
-	return &writeOnlyGuard{Provider: p, block: func(ctx context.Context, typ string) (*schema.Block, error) {
+	return &writeOnlyGuard{Provider: p, readOnly: m.Root != nil && m.Root.Mode.Reads(), block: func(ctx context.Context, typ string) (*schema.Block, error) {
 		ps, err := m.Schema(ctx, local)
 		if err != nil {
 			return nil, err
