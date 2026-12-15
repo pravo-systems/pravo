@@ -97,3 +97,46 @@ func TestProviderEnvQuietsTheSDKLogs(t *testing.T) {
 		t.Errorf("a sub-logger that is set is left, the others are quiet: %v", got)
 	}
 }
+
+// A sandboxed provider is given the variables that the policy lists and none of the others, whatever the environment of pravo holds.
+func TestSandboxedProviderGetsOnlyTheVariablesThePolicyLists(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script is the provider")
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "env.txt")
+	script := filepath.Join(dir, "terraform-provider-spy")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nenv > "+out+"\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AWS_PROFILE", "prod")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "secret")
+	t.Setenv("GITHUB_TOKEN", "token")
+	keep := func(environ []string) []string {
+		var out []string
+		for _, kv := range environ {
+			if strings.HasPrefix(kv, "AWS_PROFILE=") {
+				out = append(out, kv)
+			}
+		}
+		return out
+	}
+	if p, err := StartSandboxed([]string{script}, nil, env.OS(), []string{"EXTRA=1"}, keep, func() {}); err == nil {
+		p.Close()
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	for _, want := range []string{"AWS_PROFILE=prod", "EXTRA=1", "TF_PLUGIN_MAGIC_COOKIE="} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s is missing: %s", want, got)
+		}
+	}
+	for _, not := range []string{"AWS_SECRET_ACCESS_KEY=", "GITHUB_TOKEN="} {
+		if strings.Contains(got, not) {
+			t.Errorf("%s reaches a sandboxed provider", not)
+		}
+	}
+}

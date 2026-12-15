@@ -1,6 +1,6 @@
-// pravo sandbox starts a provider in a jail that the kernel keeps. It is a prototype.
+// The launcher of a sandboxed provider: it starts the provider in a sandbox that the kernel keeps.
 //
-//	pravo sandbox [flags] -- /path/to/provider [args]
+//	pravo __sandbox [flags] -- /path/to/provider [args]
 //
 // Two modes.
 //
@@ -16,6 +16,7 @@
 //
 // landlock is stage 3 alone, in the namespaces of pravo: what Landlock and seccomp can do without a namespace. It is here
 // to measure what that leaves open.
+
 package sandbox
 
 import (
@@ -127,8 +128,8 @@ func fatal(c *config, err error) {
 	os.Stderr.WriteString(msg)
 	if c.logFile != "" {
 		if f, e := os.OpenFile(c.logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); e == nil {
-			f.WriteString(msg)
-			f.Close()
+			_, _ = f.WriteString(msg)
+			_ = f.Close()
 		}
 	}
 	os.Exit(111)
@@ -148,7 +149,8 @@ func stage1(c *config) error {
 		}
 		go relay(ln, "tcp", "127.0.0.1:"+port)
 	}
-	cmd := exec.Command("/proc/self/exe", append([]string{"__sandbox", "--stage", "2"}, c.flags...)...)
+	// this program again: the next stage of the launcher
+	cmd := exec.Command("/proc/self/exe", append([]string{"__sandbox", "--stage", "2"}, c.flags...)...) //nolint:gosec // this program again
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	attr := &syscall.SysProcAttr{
 		Pdeathsig:  syscall.SIGKILL,
@@ -225,7 +227,7 @@ func stage2(c *config) error {
 		return fmt.Errorf("giving up the capabilities: %w", err)
 	}
 	args := append([]string{"pravo", "__sandbox", "--stage", "3"}, c.flags...)
-	pid, err := syscall.ForkExec("/proc/self/exe", args, &syscall.ProcAttr{
+	pid, err := syscall.ForkExec("/proc/self/exe", args, &syscall.ProcAttr{ //nolint:gosec // this program again
 		Env:   os.Environ(),
 		Files: []uintptr{0, 1, 2},
 		Sys:   &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL},
@@ -272,7 +274,7 @@ func stage3(c *config) error {
 		}
 	}
 	path := c.argv[0]
-	if err := syscall.Exec(path, c.argv, os.Environ()); err != nil {
+	if err := syscall.Exec(path, c.argv, os.Environ()); err != nil { //nolint:gosec // the provider that pravo chose is what this launcher exists to start
 		return fmt.Errorf("exec %s: %w", path, err)
 	}
 	return nil

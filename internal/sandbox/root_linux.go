@@ -171,7 +171,7 @@ func bind(root string, g grant) error {
 		if unix.Statfs(dst, &sfs) == nil {
 			for st, ms := range map[int64]uintptr{unix.ST_RDONLY: unix.MS_RDONLY, unix.ST_NOSUID: unix.MS_NOSUID, unix.ST_NODEV: unix.MS_NODEV,
 				unix.ST_NOEXEC: unix.MS_NOEXEC, unix.ST_NOATIME: unix.MS_NOATIME, unix.ST_NODIRATIME: unix.MS_NODIRATIME, unix.ST_RELATIME: unix.MS_RELATIME} {
-				if int64(sfs.Flags)&st != 0 {
+				if int64(sfs.Flags)&st != 0 { //nolint:unconvert // Flags is 32 bits on some architectures
 					flags |= ms
 				}
 			}
@@ -238,7 +238,7 @@ func lastCap() int {
 	b, err := os.ReadFile("/proc/sys/kernel/cap_last_cap")
 	n := 0
 	if err == nil {
-		fmt.Sscanf(string(b), "%d", &n)
+		_, _ = fmt.Sscanf(string(b), "%d", &n)
 	}
 	if n == 0 {
 		n = 40

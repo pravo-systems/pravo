@@ -140,7 +140,7 @@ key.file_permission: conflicting values "0600" and "0644":
     ./main.cue:11:6
     ./main.cue:14:19
 key.file_permission: conflicting values "0644" and null (mismatched types string and null):
-    ./cue.mod/gen/pravo.dev/providers/hashicorp/local/local_gen.cue:115:29
+    ./cue.mod/gen/pravo.dev/providers/hashicorp/local/local_gen.cue:125:29
     ./main.cue:11:6
     ./main.cue:14:19
 ```
@@ -528,7 +528,7 @@ pravo plan
 ```
 
 ```text out
-Error: $settings.policy is not a setting (the block takes state, access and refresh)
+Error: $settings.policy is not a setting (the block takes state, access, refresh and sandbox)
 ```
 
 ```sh run

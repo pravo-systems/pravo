@@ -56,6 +56,7 @@ const defs = `
 	$kind: "provider", $source: "hashicorp/local"
 	$version?:  string
 	$protocol?: string
+	$allow?:    {...}
 	region?:    string
 	#Resource: {
 		local_file: {
@@ -590,6 +591,42 @@ func TestSettingsAreCheckedWithoutTheSchema(t *testing.T) {
 	}
 	if _, err := loadSpec(t, `$settings: refresh: "30m"`); err != nil {
 		t.Errorf("a valid refresh was rejected: %v", err)
+	}
+}
+
+func TestProviderAllowIsRead(t *testing.T) {
+	r, err := loadSpec(t, `
+files: #Local & {$allow: {env: ["AWS_*"], read: ["~/.aws"], write: ["."], net: ["*.amazonaws.com"], connect: [4566]}}
+motd:  files.#Resource.local_file & {filename: "motd"}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *ProviderDecl
+	for _, d := range r.ProviderDecls {
+		if d.Allow.Env != nil {
+			got = d
+		}
+	}
+	if got == nil {
+		t.Fatalf("no provider has the $allow: %+v", r.ProviderDecls)
+	}
+	a := got.Allow
+	if len(a.Env) != 1 || a.Env[0] != "AWS_*" || len(a.Read) != 1 || len(a.Write) != 1 || len(a.Net) != 1 || len(a.Connect) != 1 || a.Connect[0] != 4566 {
+		t.Errorf("allow = %+v", a)
+	}
+	if _, err := loadSpec(t, `files: #Local & {$allow: {connect: ["x"]}}`); err == nil || !strings.Contains(err.Error(), "$allow") {
+		t.Errorf("a port that is a string: error %v, want one naming $allow", err)
+	}
+}
+
+func TestSandboxSettingIsChecked(t *testing.T) {
+	r, err := loadSpec(t, `$settings: sandbox: "on"`)
+	if err != nil || r.Sandbox != "on" {
+		t.Fatalf("sandbox on: %v, %q", err, r.Sandbox)
+	}
+	if _, err := loadSpec(t, `$settings: sandbox: "maybe"`); err == nil || !strings.Contains(err.Error(), "is not a mode") {
+		t.Errorf("a mode that does not exist: error %v", err)
 	}
 }
 

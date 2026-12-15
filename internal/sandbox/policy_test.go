@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -29,8 +30,10 @@ func TestHostAllowed(t *testing.T) {
 }
 
 func TestPathsExpandHomeAndRelative(t *testing.T) {
-	got := Paths("/work/root", "/home/me", []string{"~/.aws", ".", "out", "/etc/ssl", "~/.aws"})
-	want := []string{"/etc/ssl", "/home/me/.aws", "/work/root", "/work/root/out"}
+	base := t.TempDir()
+	dir, home, ssl := filepath.Join(base, "root"), filepath.Join(base, "home"), filepath.Join(base, "etc", "ssl")
+	got := Paths(dir, home, []string{"~/.aws", ".", "out", ssl, "~/.aws"})
+	want := []string{ssl, filepath.Join(home, ".aws"), dir, filepath.Join(dir, "out")}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

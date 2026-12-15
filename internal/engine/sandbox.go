@@ -15,16 +15,22 @@ import (
 	"github.com/pravo-systems/pravo/internal/sandbox"
 )
 
-// The sandbox of a provider. A prototype: the switch is the variable PRAVO_SANDBOX, and what a provider may reach is the
-// $allow of its declaration in the specification.
+// The sandbox of a provider: what it may reach is the $allow of its declaration, and $settings.sandbox (or PRAVO_SANDBOX)
+// switches it on.
 //
-//	PRAVO_SANDBOX=on     a provider runs with the files, the variables of the environment and the hosts that its $allow
-//	                     names, and with nothing else. A provider that cannot be sandboxed is not started.
-//	PRAVO_SANDBOX=learn  the hosts are not limited, and pravo prints the $allow.net that would have let the run through.
+//	on     a provider runs with the files, the variables of the environment and the hosts that its $allow names, and with
+//	       nothing else. A provider that cannot be confined is not started.
+//	learn  nothing is confined, and pravo prints the $allow.net that would have let the run through.
+
+// sandboxProxyPort is the port of the loopback of the sandbox that leads to the proxy of pravo.
 const sandboxProxyPort = 3128
 
 func (m *Providers) sandboxMode() string {
-	switch m.Env.Get("PRAVO_SANDBOX") {
+	mode := m.Env.Get("PRAVO_SANDBOX")
+	if mode == "" && m.Root != nil {
+		mode = m.Root.Sandbox
+	}
+	switch mode {
 	case "", "0", "off":
 		return ""
 	case "learn":
@@ -45,143 +51,191 @@ func (m *Providers) policyOf(key string) sandbox.Policy {
 	return sandbox.Policy{}
 }
 
-// startSandboxed starts the provider under the launcher: pravo itself, started again as "pravo __sandbox".
-func (m *Providers) startSandboxed(local string, rp *ResolvedProvider, mode string) (plugin.Provider, error) {
-	fail := func(err error) (plugin.Provider, error) {
-		return nil, fmt.Errorf("provider %s: not sandboxed: %w (PRAVO_SANDBOX is set, and a provider is not started without a sandbox)", local, err)
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return fail(err)
-	}
-	dir, err := filepath.Abs(m.Root.Dir)
-	if err != nil {
-		return fail(err)
-	}
-	binary, err := filepath.Abs(rp.Path)
-	if err != nil {
-		return fail(err)
-	}
-	if rel, err := filepath.Rel(filepath.Dir(binary), dir); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
-		return fail(fmt.Errorf("the provider is in %s, which holds the root: a sandboxed provider has a directory of its own", filepath.Dir(binary)))
-	}
-	pol := m.policyOf(local)
-	home := sandbox.Home()
-
-	base, err := os.MkdirTemp(m.Env.Get("PRAVO_SANDBOX_TMP"), "pj")
-	if err != nil {
-		return fail(err)
-	}
-	tmp, ctl, newroot := filepath.Join(base, "t"), filepath.Join(base, "c"), filepath.Join(base, "r")
-	for _, d := range []string{tmp, ctl, newroot} {
-		if err := os.Mkdir(d, 0o700); err != nil {
-			os.RemoveAll(base)
-			return fail(err)
-		}
-	}
-	capture, err := netcap.New(m.Env)
-	if err != nil {
-		os.RemoveAll(base)
-		return fail(err)
-	}
-	capture.Allow = func(host string) bool { return mode == "learn" || pol.HostAllowed(host) }
-	capture.OnRefuse = func(host, why string) {
-		m.Log(fmt.Sprintf("sandbox: provider %s tried to reach %s and was refused. To allow it, add %q to $allow.net of the provider.", local, host, host))
-	}
-	var jailLog string
-	var once sync.Once
-	after := func() {
-		once.Do(func() {
-			if b, err := os.ReadFile(filepath.Join(tmp, "jail.log")); err == nil {
-				jailLog = strings.TrimSpace(string(b))
-			}
-			if mode == "learn" {
-				if seen := capture.Seen(); len(seen) > 0 {
-					sort.Strings(seen)
-					q := make([]string, len(seen))
-					for i, h := range seen {
-						q[i] = strconv.Quote(h)
-					}
-					m.Log(fmt.Sprintf("sandbox: provider %s reached %d hosts: $allow: net: [%s]", local, len(seen), strings.Join(q, ", ")))
-				}
-			}
-			capture.Close()
-			if m.Env.Get("PRAVO_SANDBOX_KEEP") == "" {
-				os.RemoveAll(base)
-			}
-		})
-	}
-	bundle := filepath.Join(ctl, "ca.pem")
-	if b, err := os.ReadFile(capture.CAFile()); err != nil {
-		after()
-		return fail(err)
-	} else if err := os.WriteFile(bundle, b, 0o644); err != nil {
-		after()
-		return fail(err)
-	}
-	if err := capture.ListenUnix(filepath.Join(ctl, "proxy.sock")); err != nil {
-		after()
-		return fail(err)
-	}
-	switch runtime.GOOS {
-	case "linux":
-	case "darwin":
-		// Seatbelt: one profile for the files and the network, the provider reaches the proxy on its real port
-		g := sandbox.Grants{Run: append([]string{filepath.Dir(binary)}, sandbox.Paths(dir, home, pol.Run)...), Read: append([]string{ctl}, sandbox.Paths(dir, home, pol.Read)...),
-			Write: append([]string{tmp}, sandbox.Paths(dir, home, pol.Write)...), ProxyPort: capture.Port(), Connect: pol.Connect}
-		argv := []string{"/usr/bin/sandbox-exec", "-p", sandbox.SeatbeltProfile(g), binary}
-		extra := append(capture.EnvAt("127.0.0.1:"+strconv.Itoa(capture.Port()), bundle), "TMPDIR="+tmp, "HOME="+tmp, "PLUGIN_UNIX_SOCKET_DIR="+tmp)
-		return m.finishSandboxed(local, argv, extra, pol, capture, after, nil)
-	default:
-		after()
-		return fail(fmt.Errorf("this system (%s) has no sandbox that pravo can use", runtime.GOOS))
-	}
-	jm := m.Env.Get("PRAVO_SANDBOX_MODE")
-	if jm == "" {
-		jm = "full"
-	}
-	port := sandboxProxyPort
-	if jm == "landlock" {
-		port = capture.Port() // no namespace: the provider reaches the proxy on its real port
-	}
-	argv := []string{exe, "__sandbox", "--mode", jm, "--tmp", tmp, "--ctl", ctl, "--root", newroot, "--proxy-port", strconv.Itoa(port),
-		"--log", filepath.Join(tmp, "jail.log"), "--rx", filepath.Dir(binary)}
-	for _, p := range sandbox.Paths(dir, home, pol.Run) {
-		argv = append(argv, "--rx", p)
-	}
-	for _, p := range sandbox.Paths(dir, home, pol.Read) {
-		argv = append(argv, "--ro", p)
-	}
-	for _, p := range sandbox.Paths(dir, home, pol.Write) {
-		argv = append(argv, "--rw", p)
-	}
-	for _, p := range pol.Connect {
-		argv = append(argv, "--connect", strconv.Itoa(p))
-	}
-	argv = append(argv, strings.Fields(m.Env.Get("PRAVO_SANDBOX_FLAGS"))...) // experiments: --no-seccomp and the like
-	argv = append(argv, "--", binary)
-	extra := append(capture.EnvAt("127.0.0.1:"+strconv.Itoa(port), bundle), "TMPDIR="+tmp, "HOME="+tmp, "PLUGIN_UNIX_SOCKET_DIR="+tmp)
-	return m.finishSandboxed(local, argv, extra, pol, capture, after, func() string { return jailLog })
+// sandboxRun is one provider on its way into a sandbox: the directories it is given, and the proxy that is its only way out.
+type sandboxRun struct {
+	m       *Providers
+	local   string
+	mode    string
+	pol     sandbox.Policy
+	dir     string // the root of the specification
+	home    string
+	binary  string
+	base    string // the directory that holds the three below
+	tmp     string // read and write: the socket of the plugin protocol, and what the provider keeps
+	ctl     string // read: the socket of the proxy and the bundle of authorities
+	newroot string // the empty directory that becomes the root of the sandbox (Linux)
+	bundle  string
+	capture *netcap.Capture
+	log     string // what the launcher said when the provider did not start
+	once    sync.Once
 }
 
-// finishSandboxed starts the command of the launcher and wraps the provider it brings up.
-func (m *Providers) finishSandboxed(local string, argv, extra []string, pol sandbox.Policy, capture *netcap.Capture, after func(), launcherLog func() string) (plugin.Provider, error) {
-	p, err := plugin.StartSandboxed(argv, plugin.Logger(m.Env.Get("PRAVO_LOG")), m.Env, extra, pol.FilterEnv, after)
+// startSandboxed starts the provider confined to its $allow.
+func (m *Providers) startSandboxed(local string, rp *ResolvedProvider, mode string) (plugin.Provider, error) {
+	r := &sandboxRun{m: m, local: local, mode: mode, pol: m.policyOf(local), home: sandbox.Home()}
+	if err := r.prepare(rp); err != nil {
+		return nil, fmt.Errorf("provider %s: not sandboxed: %w (the sandbox is on, and a provider is not started without one)", local, err)
+	}
+	argv, extra, err := r.command()
 	if err != nil {
-		if launcherLog != nil {
-			if l := launcherLog(); l != "" {
-				err = fmt.Errorf("%w: %s", err, l)
-			}
+		r.done()
+		return nil, fmt.Errorf("provider %s: not sandboxed: %w (the sandbox is on, and a provider is not started without one)", local, err)
+	}
+	p, err := plugin.StartSandboxed(argv, plugin.Logger(m.Env.Get("PRAVO_LOG")), m.Env, extra, r.pol.FilterEnv, r.done)
+	if err != nil {
+		if r.log != "" {
+			err = fmt.Errorf("%w: %s", err, r.log)
 		}
 		return nil, err
 	}
 	w, err := plugin.Wrap(p, local, m.recording())
 	if err != nil {
-		after()
+		r.done()
 		return nil, err
 	}
 	if _, ok := w.(*plugin.Traced); ok {
-		plugin.AttachCapture(w, capture)
+		plugin.AttachCapture(w, r.capture)
 	}
 	return w, nil
+}
+
+// prepare makes the directories of the run and the proxy, with the hosts of $allow.net as the only ones it lets through.
+func (r *sandboxRun) prepare(rp *ResolvedProvider) error {
+	var err error
+	if r.dir, err = filepath.Abs(r.m.Root.Dir); err != nil {
+		return err
+	}
+	if r.binary, err = filepath.Abs(rp.Path); err != nil {
+		return err
+	}
+	if rel, err := filepath.Rel(filepath.Dir(r.binary), r.dir); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
+		return fmt.Errorf("the provider is in %s, which holds the root: a sandboxed provider has a directory of its own", filepath.Dir(r.binary))
+	}
+	if r.base, err = os.MkdirTemp(r.m.Env.Get("PRAVO_SANDBOX_TMP"), "pj"); err != nil {
+		return err
+	}
+	r.tmp, r.ctl, r.newroot = filepath.Join(r.base, "t"), filepath.Join(r.base, "c"), filepath.Join(r.base, "r")
+	for _, d := range []string{r.tmp, r.ctl, r.newroot} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			r.done()
+			return err
+		}
+	}
+	if r.capture, err = netcap.New(r.m.Env); err != nil {
+		r.done()
+		return err
+	}
+	r.capture.Allow = func(host string) bool { return r.mode == "learn" || r.pol.HostAllowed(host) }
+	r.capture.OnRefuse = func(host, _ string) {
+		r.m.Log(fmt.Sprintf("sandbox: provider %s tried to reach %s and was refused. To allow it, add %q to $allow.net of the provider.", r.local, host, host))
+	}
+	r.bundle = filepath.Join(r.ctl, "ca.pem")
+	ca, err := os.ReadFile(r.capture.CAFile())
+	if err == nil {
+		err = os.WriteFile(r.bundle, ca, 0o644)
+	}
+	if err != nil {
+		r.done()
+	}
+	return err
+}
+
+// command is the command of the launcher that ends with the provider, and the variables the provider is given besides
+// the ones that $allow.env lists.
+func (r *sandboxRun) command() ([]string, []string, error) {
+	switch runtime.GOOS {
+	case "linux":
+		return r.linuxCommand()
+	case "darwin":
+		argv, extra := r.darwinCommand()
+		return argv, extra, nil
+	}
+	return nil, nil, fmt.Errorf("this system (%s) has no sandbox that pravo can use", runtime.GOOS)
+}
+
+// linuxCommand is pravo started again as the launcher: Landlock and seccomp, and in full mode namespaces, which leave the
+// provider the proxy as its only way out.
+func (r *sandboxRun) linuxCommand() ([]string, []string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := r.capture.ListenUnix(filepath.Join(r.ctl, "proxy.sock")); err != nil {
+		return nil, nil, err
+	}
+	mode := r.m.Env.Get("PRAVO_SANDBOX_MODE")
+	if mode == "" {
+		mode = "full"
+	}
+	port := sandboxProxyPort
+	if mode == "landlock" {
+		port = r.capture.Port() // no namespace: the provider reaches the proxy on its real port
+	}
+	argv := []string{exe, "__sandbox", "--mode", mode, "--tmp", r.tmp, "--ctl", r.ctl, "--root", r.newroot, "--proxy-port", strconv.Itoa(port),
+		"--log", filepath.Join(r.tmp, "jail.log"), "--rx", filepath.Dir(r.binary)}
+	for _, p := range sandbox.Paths(r.dir, r.home, r.pol.Run) {
+		argv = append(argv, "--rx", p)
+	}
+	for _, p := range sandbox.Paths(r.dir, r.home, r.pol.Read) {
+		argv = append(argv, "--ro", p)
+	}
+	for _, p := range sandbox.Paths(r.dir, r.home, r.pol.Write) {
+		argv = append(argv, "--rw", p)
+	}
+	for _, p := range r.pol.Connect {
+		argv = append(argv, "--connect", strconv.Itoa(p))
+	}
+	argv = append(argv, strings.Fields(r.m.Env.Get("PRAVO_SANDBOX_FLAGS"))...) // experiments: --no-seccomp and the like
+	argv = append(argv, "--", r.binary)
+	return argv, r.providerEnv(port), nil
+}
+
+// darwinCommand is the provider under sandbox-exec with one Seatbelt profile for the files and the network.
+func (r *sandboxRun) darwinCommand() ([]string, []string) {
+	port := r.capture.Port()
+	g := sandbox.Grants{
+		Run:       append([]string{filepath.Dir(r.binary)}, sandbox.Paths(r.dir, r.home, r.pol.Run)...),
+		Read:      append([]string{r.ctl}, sandbox.Paths(r.dir, r.home, r.pol.Read)...),
+		Write:     append([]string{r.tmp}, sandbox.Paths(r.dir, r.home, r.pol.Write)...),
+		ProxyPort: port, Connect: r.pol.Connect,
+	}
+	return []string{"/usr/bin/sandbox-exec", "-p", sandbox.SeatbeltProfile(g), r.binary}, r.providerEnv(port)
+}
+
+// providerEnv is how the provider finds the proxy and where it may write.
+func (r *sandboxRun) providerEnv(port int) []string {
+	env := r.capture.EnvAt("127.0.0.1:"+strconv.Itoa(port), r.bundle)
+	return append(env, "TMPDIR="+r.tmp, "HOME="+r.tmp, "PLUGIN_UNIX_SOCKET_DIR="+r.tmp)
+}
+
+// done runs once, when the provider process is gone, whether it started or not.
+func (r *sandboxRun) done() {
+	r.once.Do(func() {
+		if b, err := os.ReadFile(filepath.Join(r.tmp, "jail.log")); err == nil {
+			r.log = strings.TrimSpace(string(b))
+		}
+		if r.capture != nil {
+			if r.mode == "learn" {
+				r.tellHosts()
+			}
+			r.capture.Close()
+		}
+		if r.m.Env.Get("PRAVO_SANDBOX_KEEP") == "" {
+			_ = os.RemoveAll(r.base)
+		}
+	})
+}
+
+// tellHosts prints the $allow.net that would have let the run through.
+func (r *sandboxRun) tellHosts() {
+	seen := r.capture.Seen()
+	if len(seen) == 0 {
+		return
+	}
+	sort.Strings(seen)
+	q := make([]string, len(seen))
+	for i, h := range seen {
+		q[i] = strconv.Quote(h)
+	}
+	r.m.Log(fmt.Sprintf("sandbox: provider %s reached %d hosts: $allow: net: [%s]", r.local, len(seen), strings.Join(q, ", ")))
 }

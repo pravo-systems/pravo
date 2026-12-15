@@ -235,6 +235,22 @@ func unsuppliedProvider(v cue.Value, parent []cue.Selector, sel cue.Selector) er
 	return fmt.Errorf("provider %s was not supplied: %s requires %s in its field %s. Pass one, for example\n\t%s: ... & {%s: $%s}", at, inst, what, field, inst, field, local)
 }
 
+// newProviderDecl reads the $ fields of a provider struct.
+func newProviderDecl(v cue.Value, p cue.Path, src registry.Source) (*ProviderDecl, error) {
+	d := &ProviderDecl{Path: p, Source: src, value: v}
+	d.Version, _ = stringField(v, "$version")
+	d.FilePath, _ = stringField(v, "$path")
+	d.Protocol, _ = stringField(v, "$protocol")
+	d.Address, _ = stringField(v, "$address")
+	d.From, _ = stringField(v, "$from")
+	if a := v.LookupPath(cue.MakePath(cue.Str("$allow"))); a.Exists() {
+		if err := a.Decode(&d.Allow); err != nil {
+			return nil, fmt.Errorf("%s: $allow: %w", p, err)
+		}
+	}
+	return d, nil
+}
+
 func stringField(v cue.Value, name string) (string, bool) {
 	f := v.LookupPath(cue.MakePath(cue.Str(name)))
 	if !f.Exists() {
@@ -421,16 +437,9 @@ func (r *Root) register(v cue.Value, kind string, path []cue.Selector) error {
 		return fmt.Errorf("%s is a %s, so it cannot contain %s, which is one too", p, kind, nested)
 	}
 	if mode == "provider" {
-		d := &ProviderDecl{Path: p, Source: src, value: v}
-		d.Version, _ = stringField(v, "$version")
-		d.FilePath, _ = stringField(v, "$path")
-		d.Protocol, _ = stringField(v, "$protocol")
-		d.Address, _ = stringField(v, "$address")
-		d.From, _ = stringField(v, "$from")
-		if a := v.LookupPath(cue.MakePath(cue.Str("$allow"))); a.Exists() {
-			if err := a.Decode(&d.Allow); err != nil {
-				return fmt.Errorf("%s: $allow: %w", p, err)
-			}
+		d, err := newProviderDecl(v, p, src)
+		if err != nil {
+			return err
 		}
 		r.decls = append(r.decls, d)
 		return nil

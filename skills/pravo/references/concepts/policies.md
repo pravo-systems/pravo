@@ -313,7 +313,7 @@ pravo validate
 Output:
 
 ```text
-Error: $settings.policy is not a setting (the block takes state, access and refresh)
+Error: $settings.policy is not a setting (the block takes state, access, refresh and sandbox)
 ```
 
 ```sh

@@ -160,6 +160,8 @@ type Root struct {
 	Tags []string
 	// Refresh is the default refresh age from $settings.refresh.
 	Refresh string
+	// Sandbox is $settings.sandbox: "on", "learn" or "off". Empty when unset.
+	Sandbox string
 	// Moves are the $from declarations: the record at From now belongs to
 	// the resource declared at To.
 	Moves []Move
@@ -566,9 +568,9 @@ func (r *Root) extractSettings(v cue.Value, lazyState bool) error {
 	if fs, err := v.Fields(); err == nil {
 		for fs.Next() {
 			switch name := fs.Selector().Unquoted(); name {
-			case "state", "refresh", "access":
+			case "state", "refresh", "access", "sandbox":
 			default:
-				return fmt.Errorf("$settings.%s is not a setting (the block takes state, access and refresh)", name)
+				return fmt.Errorf("$settings.%s is not a setting (the block takes state, access, refresh and sandbox)", name)
 			}
 		}
 	}
@@ -603,7 +605,25 @@ func (r *Root) extractSettings(v cue.Value, lazyState bool) error {
 		}
 		r.Refresh = s
 	}
-	return nil
+	return r.extractSandbox(v)
+}
+
+// extractSandbox reads $settings.sandbox.
+func (r *Root) extractSandbox(v cue.Value) error {
+	sb := v.LookupPath(cue.ParsePath("sandbox"))
+	if !sb.Exists() {
+		return nil
+	}
+	s, err := sb.String()
+	if err != nil {
+		return fmt.Errorf("$settings.sandbox: %w", err)
+	}
+	switch s {
+	case "on", "learn", "off":
+		r.Sandbox = s
+		return nil
+	}
+	return fmt.Errorf("$settings.sandbox: %q is not a mode; want \"on\", \"learn\" or \"off\"", s)
 }
 
 // LoadSettings evaluates only the top-level "$settings" field of the package in

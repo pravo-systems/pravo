@@ -1,4 +1,4 @@
-//go:build linux && amd64
+//go:build linux && (amd64 || arm64)
 
 package sandbox
 
@@ -31,8 +31,6 @@ const (
 	retAllow = 0x7fff0000
 	retErrno = 0x00050000
 	retKill  = 0x80000000
-
-	archX8664 = 0xc000003e
 )
 
 func stmt(code uint16, k uint32) unix.SockFilter { return unix.SockFilter{Code: code, K: k} }
@@ -68,7 +66,7 @@ var refused = []uint32{
 	unix.SYS_SWAPON, unix.SYS_SWAPOFF, unix.SYS_REBOOT, unix.SYS_SETHOSTNAME, unix.SYS_SETDOMAINNAME, unix.SYS_ACCT,
 	unix.SYS_QUOTACTL, unix.SYS_QUOTACTL_FD, unix.SYS_SYSLOG,
 	unix.SYS_SETTIMEOFDAY, unix.SYS_CLOCK_SETTIME, unix.SYS_CLOCK_ADJTIME, unix.SYS_ADJTIMEX,
-	unix.SYS_IOPL, unix.SYS_IOPERM, unix.SYS_VHANGUP, unix.SYS_FANOTIFY_INIT,
+	unix.SYS_VHANGUP, unix.SYS_FANOTIFY_INIT,
 	unix.SYS_PROCESS_MADVISE, unix.SYS_PROCESS_MRELEASE, unix.SYS_EXECVEAT,
 }
 
@@ -80,14 +78,12 @@ func filter() []unix.SockFilter {
 	p := []unix.SockFilter{
 		// a call made the 32-bit way has other numbers: the process is killed
 		stmt(ldAbs, offArch),
-		jump(jeq, archX8664, 1, 0),
+		jump(jeq, auditArch, 1, 0),
 		stmt(ret, retKill),
 		stmt(ldAbs, offNr),
-		// the x32 numbers
-		jump(jge, 0x40000000, 0, 1),
-		errno(unix.ENOSYS),
 	}
-	for _, nr := range refused {
+	p = append(p, archHead()...)
+	for _, nr := range append(refused, archRefused...) {
 		p = append(p, jump(jeq, nr, 0, 1), errno(unix.EPERM))
 	}
 	// clone3: its flags are behind a pointer
