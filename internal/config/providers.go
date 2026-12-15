@@ -14,6 +14,7 @@ import (
 	"cuelang.org/go/cue/parser"
 
 	"github.com/pravo-systems/pravo/internal/registry"
+	"github.com/pravo-systems/pravo/internal/sandbox"
 )
 
 // ProviderDecl is a provider declared in the specification: a struct built
@@ -31,6 +32,8 @@ type ProviderDecl struct {
 	Version, FilePath, Protocol, Address string
 	// From is the $from text, the address the provider had before.
 	From string
+	// Allow is what the sandbox lets the provider reach ($allow).
+	Allow sandbox.Policy
 
 	value cue.Value
 	// alias is set when the struct is built from another provider struct (a

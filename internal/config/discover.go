@@ -427,6 +427,11 @@ func (r *Root) register(v cue.Value, kind string, path []cue.Selector) error {
 		d.Protocol, _ = stringField(v, "$protocol")
 		d.Address, _ = stringField(v, "$address")
 		d.From, _ = stringField(v, "$from")
+		if a := v.LookupPath(cue.MakePath(cue.Str("$allow"))); a.Exists() {
+			if err := a.Decode(&d.Allow); err != nil {
+				return fmt.Errorf("%s: $allow: %w", p, err)
+			}
+		}
 		r.decls = append(r.decls, d)
 		return nil
 	}

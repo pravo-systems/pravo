@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pravo-systems/pravo/internal/sandbox"
 	"io"
 	"os"
 	"os/signal"
@@ -44,6 +45,10 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "__sandbox" {
+		// the launcher of a sandboxed provider: pravo starts itself as one (internal/sandbox)
+		os.Exit(sandbox.Main(os.Args[2:]))
+	}
 	hardenProcess()
 	rt := &runContext{}
 

@@ -613,6 +613,9 @@ func (m *Providers) startProvider(local string, rp *ResolvedProvider) (plugin.Pr
 	if rec.Replaying() {
 		return plugin.Wrap(nil, local, rec)
 	}
+	if mode := m.sandboxMode(); mode != "" && !rp.Reattached() {
+		return m.startSandboxed(local, rp, mode)
+	}
 	var p plugin.Provider
 	var err error
 	var capture *netcap.Capture

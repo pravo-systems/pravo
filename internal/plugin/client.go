@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 
 	"github.com/hashicorp/go-hclog"
 	goplugin "github.com/hashicorp/go-plugin"
@@ -103,12 +104,28 @@ func Start(path string, logger hclog.Logger, e env.Env) (Provider, error) {
 // StartWith is Start with extra variables in the environment of the provider, after the ones every provider gets.
 // The provider is given the environment e, without the variables that hold an identity.
 func StartWith(path string, logger hclog.Logger, e env.Env, extraEnv []string) (Provider, error) {
+	return startCommand([]string{path}, logger, e, extraEnv, nil, nil)
+}
+
+// StartSandboxed is StartWith for a provider that a launcher starts: argv is the command of the launcher, which ends
+// with the path of the provider. keep chooses, of the environment of pravo, the variables the provider is given. after
+// runs once, when the process is gone, whether the provider started or not.
+func StartSandboxed(argv []string, logger hclog.Logger, e env.Env, extraEnv []string, keep func([]string) []string, after func()) (Provider, error) {
+	return startCommand(argv, logger, e, extraEnv, keep, after)
+}
+
+func startCommand(argv []string, logger hclog.Logger, e env.Env, extraEnv []string, keep func([]string) []string, after func()) (Provider, error) {
 	if logger == nil {
 		logger = Logger(e.Get("PRAVO_LOG"))
 	}
-	cmd := exec.Command(path)
+	path := argv[len(argv)-1] // the provider, last in the command of a launcher too
+	cmd := exec.Command(argv[0], argv[1:]...)
 	guardChild(cmd)
-	cmd.Env = append(providerEnv(e.Environ()), extraEnv...)
+	environ := e.Environ()
+	if keep != nil {
+		environ = keep(environ)
+	}
+	cmd.Env = append(providerEnv(environ), extraEnv...)
 	client := goplugin.NewClient(&goplugin.ClientConfig{
 		HandshakeConfig: Handshake,
 		VersionedPlugins: map[int]goplugin.PluginSet{
@@ -133,10 +150,14 @@ func StartWith(path string, logger hclog.Logger, e env.Env, extraEnv []string) (
 	if cmd.Process != nil {
 		unwatch = watchChild(cmd)
 	}
+	var once sync.Once
 	kill := func() {
 		unwatch()
 		client.Kill()
 		killGroup(cmd)
+		if after != nil {
+			once.Do(after)
+		}
 	}
 	if err != nil {
 		kill()
