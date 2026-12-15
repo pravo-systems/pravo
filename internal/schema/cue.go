@@ -79,6 +79,16 @@ func providerMeta(source string) string {
 	// after moving to a copy in a container registry. Records written under the
 	// old address are relabelled at the next plan. Leave it in place afterwards.
 	$from?: __string
+	// What this provider may reach when pravo runs it in a sandbox: the variables of the environment it is given,
+	// the files it reads and writes, the programs it starts and the hosts it reaches. Everything not listed is refused.
+	$allow?: {
+		env?:     [...__string]
+		read?:    [...__string]
+		write?:   [...__string]
+		run?:     [...__string]
+		net?:     [...__string]
+		connect?: [...int]
+	}
 `, source)
 }
 

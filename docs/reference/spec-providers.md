@@ -21,6 +21,7 @@ A provider is a struct built from the `#Provider` definition of a generated prov
 | `$protocol` | `"tfplugin"` (default) or `"tfplugin+reattach"`. |
 | `$address` | With `tfplugin+reattach`: `unix:///path` or `tcp://127.0.0.1:port`. |
 | `$from` | The registry address the provider had before, such as `"registry.opentofu.org/hashicorp/aws"`. |
+| `$allow` | What the provider may reach when it runs in a [sandbox](#limit-what-a-provider-can-reach): environment variables, files, programs and hosts. |
 | `#Resource`, `#Data`, `#Ephemeral`, `#Function` | The members that resources are built from. |
 
 The `$` fields tell pravo how to obtain and reach the provider. They are never sent to it. `$source` and `$kind` come from the definition.
@@ -170,7 +171,7 @@ bad.file_permission: conflicting values "0600" and "0644":
     ./main.cue:12:6
     ./main.cue:12:89
 bad.file_permission: conflicting values "0644" and null (mismatched types string and null):
-    ./cue.mod/gen/pravo.dev/providers/hashicorp/local/local_gen.cue:115:29
+    ./cue.mod/gen/pravo.dev/providers/hashicorp/local/local_gen.cue:125:29
     ./main.cue:12:6
     ./main.cue:12:89
 ```
@@ -337,6 +338,56 @@ Generated cue.mod/gen/pravo.dev/providers/hashicorp/random (10 resource types, 0
 pravo has been initialised. Run "pravo plan" to see what it would do.
 random = hashicorp/random vdev
 ```
+
+## Limit what a provider can reach
+
+A provider is a program that pravo did not write, and it runs with your environment and your files. With `$settings.sandbox` set to `"on"` ([Settings](spec-settings.md#sandbox)), pravo starts each provider with the operating system's own sandbox and gives it only what its `$allow` lists. Everything else is refused.
+
+```cue
+$aws: aws.#Provider & {
+	$version: "~> 5.80"
+	region:   "eu-north-1"
+
+	$allow: {
+		env:  ["AWS_PROFILE", "AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+		read: ["~/.aws/config", "~/.aws/credentials"]
+		net:  ["*.amazonaws.com"]
+	}
+}
+
+$local: loc.#Provider & {$allow: write: ["."]}
+```
+
+| Key | Lists | Notes |
+|---|---|---|
+| `env` | Variables of the environment that the provider is given. | A trailing `*` stands for any run of characters: `AWS_*`. A provider is also given `LANG`, `LC_*`, `TZ` and `TF_LOG*`, and never the variables that hold an identity or its passphrase. |
+| `read` | Files and directories it may read. | `~` is your home directory. A relative path is relative to the root. A path that does not exist is skipped. |
+| `write` | Files and directories it may read and write. | A provider that writes files, such as `hashicorp/local`, needs the directory here. |
+| `run` | Directories whose programs it may start. | The directory of the provider itself is always allowed. |
+| `net` | Hosts it may reach. | `name` means port 443, `name:port` any other port, and `*.example.com` every name below `example.com`. |
+| `connect` | Ports of `localhost` it may connect to. | For an emulator of a cloud on your machine, such as LocalStack on port 4566. |
+
+A provider also gets a private temporary directory, which is its `TMPDIR` and `HOME`, and the directory of its own binary.
+
+### What the sandbox does
+
+All network traffic of a sandboxed provider goes through pravo, which lets through the hosts of `net` and answers the others with a refusal that names the host. When it refuses one, pravo prints the line to add:
+
+```text
+sandbox: provider aws tried to reach example.com and was refused. To allow it, add "example.com" to $allow.net of the provider.
+```
+
+With `$settings.sandbox` set to `"learn"`, nothing is refused, and pravo prints the `net` list that the run needed. A path outside `read` and `write` answers "permission denied", which a provider reports as an error.
+
+| System | What confines the provider |
+|---|---|
+| Linux | New mount, network, process and IPC namespaces show the provider only what is granted and leave pravo's proxy as its only way out. Landlock (Linux 5.13 or newer) and a seccomp filter are a second wall inside them. It needs root, or user namespaces for ordinary users, which some distributions restrict. |
+| macOS | One Seatbelt profile (`sandbox-exec`) for files and network. |
+| Other systems | pravo refuses to start the provider while the sandbox is on. |
+
+The sandbox decides where a provider reaches, and not what it does there. A provider that holds your cloud credentials can still misuse them against a host in `net`, and a host that many customers share, such as `s3.amazonaws.com`, lets a provider write to a bucket of someone else. List the narrowest names that work.
+
+A pravo built with cgo cannot start the Linux sandbox. The release builds are made without cgo.
 
 ## See also
 

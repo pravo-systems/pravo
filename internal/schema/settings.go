@@ -293,6 +293,12 @@ package pravo
 	// "30m", "6h" or "7d". A resource overrides it with $lifecycle.refresh.
 	refresh?: "always" | "never" | =~"^[0-9]+(ms|s|m|h|d)$"
 
+	// Whether providers run in a sandbox of the operating system, with only the
+	// files, variables of the environment and hosts that their $allow lists:
+	// "on" runs every provider in one and refuses to start one it cannot confine,
+	// "learn" confines nothing and prints the hosts each provider reached, and
+	// "off" (the default) runs them as pravo itself. PRAVO_SANDBOX overrides it.
+	sandbox?: "off" | "on" | "learn"
 }
 
 // The environments that one specification is applied to, each with a state of

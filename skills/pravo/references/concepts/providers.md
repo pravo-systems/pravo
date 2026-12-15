@@ -163,6 +163,7 @@ Output:
 	$protocol?: "tfplugin" | "tfplugin+reattach"
 	$address?: __string
 	$from?: __string
+	$allow?: {
 ```
 
 The package holds every type that the provider offers, not only the ones that a root uses. A resource, a data source or a function is a struct that unifies with one definition, and the definition is closed. A misspelt attribute is a conflict that CUE reports before any provider runs. The definitions also carry the documentation of the provider as comments, so an editor shows it.

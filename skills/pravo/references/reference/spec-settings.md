@@ -4,7 +4,7 @@
 
 The $settings block. It sets where the state lives, where its readers file is and the default refresh age, and nothing else.
 
-`$settings` is the one top-level field that pravo reads for itself, besides [`$environments`](spec-environments.md). It takes three keys. Any other key is an error.
+`$settings` is the one top-level field that pravo reads for itself, besides [`$environments`](spec-environments.md). It takes four keys. Any other key is an error.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -14,6 +14,7 @@ The $settings block. It sets where the state lives, where its readers file is an
 | `state.url` and the other HTTP keys | string | none | The http backend. See [HTTP keys](#http-keys). |
 | `access.dir` | string | `.pravo/access` | Directory of the readers file of the state, relative to the root. See [access](#access). |
 | `refresh` | `"always"`, `"never"` or a duration | `"always"` | The default [refresh age](glossary.md#refresh-age) of every resource. |
+| `sandbox` | `"off"`, `"on"` or `"learn"` | `"off"` | Whether providers run in a [sandbox](spec-providers.md#limit-what-a-provider-can-reach). |
 
 Write the block as `pravo.#Settings & {...}`. The schema comes from the generated `pravo.dev/pravo` package. It lets editors complete the keys, and CUE rejects a misspelt key or a value of the wrong type. Work in an empty directory.
 
@@ -164,18 +165,18 @@ $settings.state: 4 errors in empty disjunction:
 $settings.state.backend: 2 errors in empty disjunction:
 $settings.state.backend: conflicting values "http" and "s3":
     ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:273:10
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:323:17
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:326:32
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:329:17
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:332:32
     ./main.cue:5:12
     ./main.cue:6:19
 $settings.state.backend: conflicting values "local" and "s3":
     ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:273:10
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:323:33
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:350:12
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:329:33
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:356:12
     ./main.cue:5:12
     ./main.cue:6:19
 $settings.state.path: field not allowed:
-    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:327:2
+    ./cue.mod/gen/pravo.dev/pravo/settings_gen.cue:333:2
     ./main.cue:6:48
 ```
 
@@ -412,9 +413,21 @@ Output:
 Error: $settings.refresh: "soon" is not a refresh age; want "always", "never" or a duration such as "30m", "6h" or "7d"
 ```
 
+## sandbox
+
+`sandbox` says whether every provider runs in a sandbox of the operating system, with only what its [`$allow`](spec-providers.md#limit-what-a-provider-can-reach) lists.
+
+| Value | Meaning |
+|---|---|
+| `"off"` | Providers run as pravo itself does, with its environment and files. This is the default. |
+| `"on"` | Every provider runs in a sandbox. A provider that cannot be confined is not started. |
+| `"learn"` | Nothing is confined. pravo prints the hosts each provider reached, as the `net` list that would have let the run through. |
+
+The variable `PRAVO_SANDBOX` takes the same values and wins over the setting. A provider that is already running and that pravo only connects to (`$protocol: "tfplugin+reattach"`) is not started by pravo and is not confined.
+
 ## Unknown keys
 
-`$settings` takes `state`, `access` and `refresh`. A plan policy is a `pravo.#Policy` node of the root, and `$settings` has no key for it. See [Policies](policies-overview.md#naming-a-policy).
+`$settings` takes `state`, `access`, `refresh` and `sandbox`. A plan policy is a `pravo.#Policy` node of the root, and `$settings` has no key for it. See [Policies](policies-overview.md#naming-a-policy).
 
 File `main.cue`:
 
@@ -431,7 +444,7 @@ pravo validate
 Output:
 
 ```text
-Error: $settings.policy is not a setting (the block takes state, access and refresh)
+Error: $settings.policy is not a setting (the block takes state, access, refresh and sandbox)
 ```
 
 ## See also

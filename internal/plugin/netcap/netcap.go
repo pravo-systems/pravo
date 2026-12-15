@@ -34,6 +34,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,6 +70,101 @@ type Capture struct {
 	token   string          // what a caller of the proxy has to present: only the provider process is told of it
 	closed  atomic.Bool
 	started time.Time
+
+	// Allow, when it is set, says whether the provider may reach a host, which is written as Pin writes it. A host that it
+	// refuses is answered 403 and is never dialled. It is set before the provider starts.
+	Allow func(host string) bool
+	// OnRefuse, when it is set, is told of a host the first time it is refused, and why.
+	OnRefuse func(host, why string)
+	seen     map[string]int // the hosts that were let through, with the number of connections or requests
+	refused  map[string]int
+}
+
+// Pin is how a host is written in a list of pins: the name alone for port 443, and name:port for any other port, so
+// that plain HTTP and an odd port stand out where the list is read.
+func Pin(hostport string) string {
+	host, port, err := net.SplitHostPort(hostport)
+	if err != nil {
+		return strings.ToLower(hostport)
+	}
+	if port == "443" {
+		return strings.ToLower(host)
+	}
+	return strings.ToLower(net.JoinHostPort(host, port))
+}
+
+// admit notes that the provider asks for hostport, and reports whether it may have it.
+func (c *Capture) admit(hostport, why string) bool {
+	pin := Pin(hostport)
+	if c.Allow != nil && !c.Allow(pin) {
+		c.noteRefused(pin, why)
+		return false
+	}
+	c.mu.Lock()
+	if c.seen == nil {
+		c.seen = map[string]int{}
+	}
+	c.seen[pin]++
+	c.mu.Unlock()
+	return true
+}
+
+// noteRefused keeps a refusal, and tells of the first one for a host.
+func (c *Capture) noteRefused(pin, why string) {
+	c.mu.Lock()
+	if c.refused == nil {
+		c.refused = map[string]int{}
+	}
+	c.refused[pin]++
+	first, tell := c.refused[pin] == 1, c.OnRefuse
+	c.mu.Unlock()
+	if first && tell != nil {
+		tell(pin, why)
+	}
+}
+
+// Seen lists the hosts that the provider reached through the proxy, and Refused the ones it asked for and did not get.
+func (c *Capture) Seen() []string    { return c.hosts(func() map[string]int { return c.seen }) }
+func (c *Capture) Refused() []string { return c.hosts(func() map[string]int { return c.refused }) }
+
+func (c *Capture) hosts(of func() map[string]int) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []string
+	for h := range of() {
+		out = append(out, h)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ListenUnix makes the proxy answer on a unix socket too. A jailed provider has no network but its own loopback, and the
+// launcher joins a port of that loopback to this socket.
+func (c *Capture) ListenUnix(path string) error {
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		return err
+	}
+	go func() { _ = c.srv.Serve(ln) }() // srv.Close closes it
+	return nil
+}
+
+// CAFile is the path of the bundle that holds the authority.
+func (c *Capture) CAFile() string { return c.caFile }
+
+// Port is the TCP port of the proxy on the loopback address.
+func (c *Capture) Port() int { return c.ln.Addr().(*net.TCPAddr).Port }
+
+// EnvAt is Env for a provider that finds the proxy at addr and the bundle at bundle, which is the case in a jail. Nothing
+// but the loopback is kept from the proxy: the NO_PROXY of the user names what the user reaches without one, and a jailed
+// provider reaches nothing without one.
+func (c *Capture) EnvAt(addr, bundle string) []string {
+	p := "http://" + proxyUser + ":" + c.token + "@" + addr
+	np := "127.0.0.1,localhost,::1"
+	return []string{
+		"HTTPS_PROXY=" + p, "HTTP_PROXY=" + p, "https_proxy=" + p, "http_proxy=" + p, "NO_PROXY=" + np, "no_proxy=" + np,
+		"SSL_CERT_FILE=" + bundle, "AWS_CA_BUNDLE=" + bundle, "CURL_CA_BUNDLE=" + bundle, "REQUESTS_CA_BUNDLE=" + bundle,
+	}
 }
 
 // New makes the authority and starts the proxy on a port of the loopback address.
@@ -95,7 +191,11 @@ func New(e env.Env) (*Capture, error) {
 	if err != nil {
 		return nil, err
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	port := "0"
+	if v := e.Get("PRAVO_SANDBOX_PROXY_PORT"); v != "" {
+		port = v // a test fixes the port, to aim at its number
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:"+port)
 	if err != nil {
 		return nil, err
 	}
@@ -191,6 +291,10 @@ func (c *Capture) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodConnect {
+		if !c.admit(r.Host, "it is not among the hosts pinned for this provider") {
+			refuse(w, r.Host)
+			return
+		}
 		c.connect(w, r)
 		return
 	}
@@ -198,7 +302,40 @@ func (c *Capture) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this is a proxy", http.StatusBadRequest)
 		return
 	}
+	host := r.URL.Host
+	if _, _, err := net.SplitHostPort(host); err != nil {
+		host = net.JoinHostPort(host, "80")
+	}
+	if !c.admit(host, "it is not among the hosts pinned for this provider") {
+		refuse(w, host)
+		return
+	}
 	c.forward(w, r, "http", r.URL.Host)
+}
+
+// refuse answers a request for a host that the provider may not reach. The reason is the status line, because that is
+// the part of the answer to a CONNECT that a client shows to its user.
+func refuse(w http.ResponseWriter, hostport string) {
+	msg := "pravo: this provider may not reach " + Pin(hostport) + " (the host is not pinned for it)"
+	if hj, ok := w.(http.Hijacker); ok {
+		if conn, _, err := hj.Hijack(); err == nil {
+			_, _ = io.WriteString(conn, "HTTP/1.1 403 "+msg+"\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: "+strconv.Itoa(len(msg)+1)+"\r\n\r\n"+msg+"\n")
+			conn.Close()
+			return
+		}
+	}
+	http.Error(w, msg, http.StatusForbidden)
+}
+
+// sameHost reports whether the Host of a request names the host that the connection was opened to.
+func sameHost(inner, outer string) bool {
+	name := func(h string) string {
+		if n, _, err := net.SplitHostPort(h); err == nil {
+			h = n
+		}
+		return strings.ToLower(strings.TrimSuffix(h, "."))
+	}
+	return inner == "" || name(inner) == name(outer)
 }
 
 // proxyUser is the user name of the credentials of the proxy. The token is the password.
@@ -263,7 +400,16 @@ func (c *Capture) connect(w http.ResponseWriter, r *http.Request) {
 	}
 	// one connection, any number of requests, each a span
 	one := &oneConn{conn: tc, done: make(chan struct{})}
-	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { c.forward(w, r, "https", host) }), ReadHeaderTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// With pins, the request must be for the host that the connection was opened to: a request that names another
+		// host inside the connection would reach, at an address that many names share, a host that is not pinned.
+		if c.Allow != nil && !sameHost(r.Host, host) {
+			c.noteRefused(strings.ToLower(r.Host), "it was asked for inside a connection to "+Pin(host))
+			http.Error(w, "pravo: this connection is to "+Pin(host)+" and the request names "+r.Host, http.StatusForbidden)
+			return
+		}
+		c.forward(w, r, "https", host)
+	}), ReadHeaderTimeout: 30 * time.Second}
 	go func() { _ = srv.Serve(one) }()
 	<-one.done
 	srv.Close()

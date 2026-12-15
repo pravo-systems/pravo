@@ -402,7 +402,7 @@ pravo validate; echo "exit=$?"
 ```
 
 ```text out
-Error: $settings.nope is not a setting (the block takes state, access and refresh)
+Error: $settings.nope is not a setting (the block takes state, access, refresh and sandbox)
 exit=6
 ```
 

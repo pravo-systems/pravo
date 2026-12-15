@@ -28,6 +28,7 @@ import (
 	"github.com/pravo-systems/pravo/internal/plugin"
 	"github.com/pravo-systems/pravo/internal/progress"
 	"github.com/pravo-systems/pravo/internal/registry"
+	"github.com/pravo-systems/pravo/internal/sandbox"
 	"github.com/pravo-systems/pravo/internal/serve"
 	"github.com/pravo-systems/pravo/internal/telemetry"
 	"github.com/pravo-systems/pravo/internal/ui"
@@ -44,6 +45,10 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "__sandbox" {
+		// the launcher of a sandboxed provider: pravo starts itself as one (internal/sandbox)
+		os.Exit(sandbox.Main(os.Args[2:]))
+	}
 	hardenProcess()
 	rt := &runContext{}
 
