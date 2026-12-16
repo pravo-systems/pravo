@@ -34,6 +34,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/pravo-systems/pravo/internal/env"
 )
 
 type list []string
@@ -228,7 +230,7 @@ func stage2(c *config) error {
 	}
 	args := append([]string{"pravo", "__sandbox", "--stage", "3"}, c.flags...)
 	pid, err := syscall.ForkExec("/proc/self/exe", args, &syscall.ProcAttr{ //nolint:gosec // this program again
-		Env:   os.Environ(),
+		Env:   env.OS().Environ(),
 		Files: []uintptr{0, 1, 2},
 		Sys:   &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL},
 	})
@@ -274,7 +276,7 @@ func stage3(c *config) error {
 		}
 	}
 	path := c.argv[0]
-	if err := syscall.Exec(path, c.argv, os.Environ()); err != nil { //nolint:gosec // the provider that pravo chose is what this launcher exists to start
+	if err := syscall.Exec(path, c.argv, env.OS().Environ()); err != nil { //nolint:gosec // the provider that pravo chose is what this launcher exists to start
 		return fmt.Errorf("exec %s: %w", path, err)
 	}
 	return nil

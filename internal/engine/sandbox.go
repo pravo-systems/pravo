@@ -72,7 +72,8 @@ type sandboxRun struct {
 
 // startSandboxed starts the provider confined to its $allow.
 func (m *Providers) startSandboxed(local string, rp *ResolvedProvider, mode string) (plugin.Provider, error) {
-	r := &sandboxRun{m: m, local: local, mode: mode, pol: m.policyOf(local), home: sandbox.Home()}
+	home, _ := m.Env.UserHomeDir()
+	r := &sandboxRun{m: m, local: local, mode: mode, pol: m.policyOf(local), home: home}
 	if err := r.prepare(rp); err != nil {
 		return nil, fmt.Errorf("provider %s: not sandboxed: %w (the sandbox is on, and a provider is not started without one)", local, err)
 	}
