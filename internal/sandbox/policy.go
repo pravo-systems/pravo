@@ -3,7 +3,6 @@
 package sandbox
 
 import (
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -82,12 +81,6 @@ func Paths(dir, home string, in []string) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// Home is the home directory of the person who runs pravo.
-func Home() string {
-	h, _ := os.UserHomeDir()
-	return h
 }
 
 // HostAllowed reports whether host, as the proxy writes it, is among the Net entries of the policy.
