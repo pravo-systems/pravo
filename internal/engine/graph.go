@@ -481,7 +481,7 @@ func release(n *node, ready chan<- *node, closed bool) (queued int) {
 
 // unfillLocked makes current the specification as it was loaded.
 func (e *Engine) unfillLocked() {
-	e.current, e.filled, e.seeded, e.settled = e.Value, false, false, nil
+	e.current, e.filled, e.seeded, e.settled, e.worked = e.Value, false, false, nil, nil
 }
 
 // rank is the place of a task among the declarations of the specification.

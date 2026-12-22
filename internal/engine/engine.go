@@ -197,6 +197,9 @@ type cueState struct {
 	// fastFills counts the task bodies that were made from pending fills leaf by
 	// leaf; see fromPending.
 	fastFills int
+	// worked holds the bodies that were made for a check and that no task has
+	// taken yet; see bodyWith.
+	worked map[string]workedBody
 	// fieldSrc holds the declaration of each task as the specification wrote it,
 	// before any fill was unified; externalReads, readersOf and nameTasks are
 	// worked out from the specification once. See fastfill.go.
