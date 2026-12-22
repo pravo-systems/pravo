@@ -402,7 +402,8 @@ func (m *Providers) ReadAhead(lock *Lock) {
 			continue
 		}
 		if p, ok := m.Registry.FindInstalled(req.Source, e.Version); ok {
-			go m.digestOf(p)()
+			read := m.digestOf(p)
+			go func() { _, _ = read() }()
 		}
 	}
 }

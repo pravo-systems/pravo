@@ -88,7 +88,7 @@ func FillHolding(v cue.Value, kept, fills []PathFill) (cue.Value, []PathFill, []
 	var refused []Refused
 	var try func(from, to int)
 	try = func(from, to int) {
-		all := append(kept[:len(kept):len(kept)], fills[from:to]...)
+		all := slices.Concat(kept, fills[from:to])
 		next := FillAll(v, all)
 		err := next.Validate()
 		switch {

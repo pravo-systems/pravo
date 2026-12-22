@@ -280,7 +280,7 @@ func regularPath(p cue.Path) bool {
 // finds, "" when they do not.
 func diffRefs(refs []convert.LeafRef, body cue.Value, self cue.Path, res convert.Resolver, isPending func(cue.Path) bool) string {
 	found, ok := convert.PureRefs(body, self, res, isPending)
-	print := func(refs []convert.LeafRef) string {
+	list := func(refs []convert.LeafRef) string {
 		var lines []string
 		for _, ref := range refs {
 			lines = append(lines, fmt.Sprintf("%s: %s %s", ref.Path, ref.Task, cue.MakePath(ref.Attr...)))
@@ -288,7 +288,7 @@ func diffRefs(refs []convert.LeafRef, body cue.Value, self cue.Path, res convert
 		sort.Strings(lines)
 		return strings.Join(lines, "; ")
 	}
-	if a, b := print(refs), print(found); !ok || a != b {
+	if a, b := list(refs), list(found); !ok || a != b {
 		return fmt.Sprintf("%s: the specification gives the leaves [%s], and an analysis of the body gives [%s] (%v)", self, a, b, ok)
 	}
 	return ""
