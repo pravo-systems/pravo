@@ -8,6 +8,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+	"github.com/cockroachdb/apd/v3"
 )
 
 func fillAt(path string, rank int, v any) PathFill {
@@ -68,6 +69,7 @@ func TestFillAllIsFillPathForEveryFill(t *testing.T) {
 			"list": []any{"p", int64(1), map[string]any{"q": []any{}}}})},
 		"big":         {fillAt("a", 0, map[string]any{"n": huge}), fillAt("b", 0, map[string]any{"n": new(big.Int).Neg(huge)})},
 		"float":       {fillAt("a", 0, map[string]any{"n": big.NewFloat(0.5)}), fillAt("b", 1, map[string]any{"id": "after"})},
+		"decimal":     {fillAt("a", 0, map[string]any{"n": apd.New(12345678901234567, -17)}), fillAt("b", 0, map[string]any{"n": apd.New(-1, -9)})},
 		"quoted path": {fillAt(`"odd key".deep`, 0, map[string]any{"id": "k"})},
 		"hidden path": {{Path: cue.MakePath(cue.Hid("_hidden", "_")), Value: map[string]any{"id": "h"}}, fillAt("a.id", 0, "i")},
 		"same path":   {fillAt("a", 0, map[string]any{"id": "i-1"}), fillAt("a", 0, map[string]any{"n": 2}), fillAt("a.on", 0, false)},
