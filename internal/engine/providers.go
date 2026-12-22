@@ -123,6 +123,10 @@ type Providers struct {
 	// ephemeral values.
 	ConfigConvert func(key string, blk *schema.Block) (tftypes.Value, error)
 
+	// CompareInstalled makes Resolve compare the executables with the lock file at
+	// once (pravo init) and not when the provider starts.
+	CompareInstalled bool
+
 	// launch, when set, starts every provider in place of the binary on disk.
 	launch func(local string, rp *ResolvedProvider) (plugin.Provider, error)
 }
@@ -337,7 +341,7 @@ func BinaryHashKey(plat string) string { return "binary:" + plat }
 
 // checkBinary compares the executable of rp with the digest that the lock file
 // holds for it, and takes the digest for the lock when it holds none and the
-// command may write it (init). A command that installs nothing leaves the
+// command may write it (one that installs). A command other than init leaves the
 // comparison to verifyBinary, which runs before the provider is started: the
 // executable of a large provider is most of a gigabyte, and a command that
 // starts no provider (one that takes the schema from the cache and reads no
@@ -352,13 +356,12 @@ func (m *Providers) checkBinary(lock *Lock, rp *ResolvedProvider, install bool) 
 		want = e.Hashes[BinaryHashKey(plat)]
 	}
 	rp.pinnedBinary = want
-	if !install {
-		return nil
+	if m.CompareInstalled {
+		if err := rp.verifyBinary(); err != nil {
+			return err
+		}
 	}
-	if err := rp.verifyBinary(); err != nil {
-		return err
-	}
-	if want == "" {
+	if install && want == "" {
 		sum, err := hashFile(rp.Path)
 		if err != nil {
 			return fmt.Errorf("provider %s v%s: reading %s: %w", rp.Req.Source.Display(), rp.Version, rp.Path, err)

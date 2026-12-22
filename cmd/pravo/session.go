@@ -119,7 +119,7 @@ func newSession(ctx context.Context, rt *runContext, opts sessionOptions) (*sess
 		},
 		Mode: runMode(opts.write),
 		Tags: rt.flags.Tags, SysTags: rt.flags.SysTags, Env: runEnv, Root: opts.root,
-		LazyState: opts.lazyState, Install: opts.install, Upgrade: opts.upgrade, Schemas: opts.schemas, State: mode, RelockModules: opts.relockModules,
+		LazyState: opts.lazyState, Install: opts.install, CompareInstalled: opts.regenerates, Upgrade: opts.upgrade, Schemas: opts.schemas, State: mode, RelockModules: opts.relockModules,
 		Actor: rt.flags.Actor, Reason: rt.flags.Reason, Args: os.Args[1:],
 		OpenState: func(ctx context.Context, root *config.Root, mode pravo.StateMode) (*state.Store, error) {
 			if mode == pravo.StateRead {

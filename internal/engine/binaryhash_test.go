@@ -92,7 +92,9 @@ func TestAChangedExecutableIsRefused(t *testing.T) {
 		return err != nil && strings.Contains(err.Error(), "pins") && strings.Contains(err.Error(), "pravo init")
 	}
 	// init compares at once
-	if err := resolveWith(t, NewProviders(m.Root, reg), lock, true); !refused(err) {
+	first := NewProviders(m.Root, reg)
+	first.CompareInstalled = true
+	if err := resolveWith(t, first, lock, true); !refused(err) {
 		t.Errorf("init: err = %v", err)
 	}
 	// another command compares before it starts the provider, and starts nothing
@@ -125,6 +127,10 @@ func TestTheExecutableIsReadWhenTheProviderStarts(t *testing.T) {
 	hashFile = func(path string) (string, error) {
 		reads++
 		return old(path)
+	}
+	// A plan may install a provider that is missing. One that is there is not read for it.
+	if err := resolveWith(t, NewProviders(m.Root, reg), lock, true); err != nil {
+		t.Fatal(err)
 	}
 	m2 := NewProviders(m.Root, reg)
 	if err := resolveWith(t, m2, lock, false); err != nil {

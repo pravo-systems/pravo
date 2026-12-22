@@ -60,6 +60,10 @@ type Config struct {
 
 	// Install allows downloading providers that are missing.
 	Install bool
+	// CompareInstalled compares every installed provider executable with the lock file
+	// when the workspace opens (pravo init). Without it a provider is compared before
+	// it is started, and one that is never started is not read.
+	CompareInstalled bool
 	// Upgrade ignores the lock file when choosing provider versions.
 	Upgrade bool
 	// Schemas fetches the schemas of the providers and unifies them into the
@@ -204,6 +208,7 @@ func (w *Workspace) open(ctx context.Context) error {
 	w.providers = engine.NewProviders(root, w.reg)
 	w.providers.Env = cfg.Env
 	w.providers.Event = cfg.Event
+	w.providers.CompareInstalled = cfg.CompareInstalled
 	if cfg.Event != nil && cfg.Install {
 		cfg.Event(Event{Kind: "init", Phase: "start", Total: len(root.Providers), View: true})
 	}
