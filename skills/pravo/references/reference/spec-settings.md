@@ -421,7 +421,7 @@ Error: $settings.refresh: "soon" is not a refresh age; want "always", "never" or
 |---|---|
 | `"off"` | Providers run as pravo itself does, with its environment and files. This is the default. |
 | `"on"` | Every provider runs in a sandbox. A provider that cannot be confined is not started. |
-| `"learn"` | Nothing is confined. pravo prints the hosts each provider reached, as the `net` list that would have let the run through. |
+| `"learn"` | As `"on"`, except that a provider may reach any host. pravo prints the hosts each provider reached, as the `net` list that would have let the run through. |
 
 The variable `PRAVO_SANDBOX` takes the same values and wins over the setting. A provider that is already running and that pravo only connects to (`$protocol: "tfplugin+reattach"`) is not started by pravo and is not confined.
 

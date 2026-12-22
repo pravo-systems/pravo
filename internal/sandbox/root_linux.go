@@ -47,6 +47,9 @@ func buildRoot(c *config, cwd string) error {
 			return err
 		}
 	}
+	if err := showLinks(c); err != nil {
+		return err
+	}
 	etc := map[string]string{
 		"hosts":         "127.0.0.1 localhost\n::1 localhost\n",
 		"resolv.conf":   "", // no resolver: the proxy resolves the names
@@ -120,67 +123,125 @@ func buildRoot(c *config, cwd string) error {
 
 // bind shows one granted path inside the root, at the path it has outside, with the rights of its kind.
 func bind(root string, g grant) error {
-	src, err := filepath.EvalSymlinks(g.path)
+	path := g.path
+	if !g.real {
+		var err error
+		if path, err = filepath.EvalSymlinks(path); err != nil {
+			if g.optional {
+				return nil
+			}
+			return fmt.Errorf("grant %s: %w", g.path, err)
+		}
+	}
+	src, err := grant{path: path, real: true}.open()
 	if err != nil {
-		if g.optional {
+		if g.optional && refusedBySystem(err) {
 			return nil
 		}
 		return fmt.Errorf("grant %s: %w", g.path, err)
 	}
-	st, err := os.Stat(src)
-	if err != nil {
+	defer unix.Close(src)
+	var st unix.Stat_t
+	if err := unix.Fstat(src, &st); err != nil {
 		return fmt.Errorf("grant %s: %w", g.path, err)
 	}
-	at := []string{g.path}
-	if src != g.path {
-		at = append(at, src) // a path through a link is shown under both names
+	at := []string{path}
+	if path != g.path {
+		at = append(at, g.path) // a path of the system that is a link is shown under both names
 	}
 	for _, p := range at {
 		dst := filepath.Join(root, p)
-		if st.IsDir() {
-			err = os.MkdirAll(dst, 0o755)
-		} else {
-			if err = os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
-				var f *os.File
-				if f, err = os.OpenFile(dst, os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-					f.Close()
-				}
-			}
-		}
-		if err != nil {
+		if err := mountPoint(dst, st.Mode&unix.S_IFMT == unix.S_IFDIR); err != nil {
 			return fmt.Errorf("grant %s: %w", g.path, err)
 		}
-		if err := unix.Mount(src, dst, "", unix.MS_BIND, ""); err != nil {
-			// a directory with mounts below it cannot be shown without them in a user namespace
-			if err2 := unix.Mount(src, dst, "", unix.MS_BIND|unix.MS_REC, ""); err2 != nil {
-				return fmt.Errorf("grant %s: bind: %w", g.path, err)
+		if err := bindAt(fdPath(src), dst, g.kind); err != nil {
+			return fmt.Errorf("grant %s: %w", g.path, err)
+		}
+	}
+	return nil
+}
+
+// mountPoint makes the empty directory or file that a grant is shown on.
+func mountPoint(dst string, dir bool) error {
+	if dir {
+		return os.MkdirAll(dst, 0o755)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
+// bindAt shows src at dst with the rights of the kind, on dst and on every mount below it.
+func bindAt(src, dst string, kind int) error {
+	below := false
+	if err := unix.Mount(src, dst, "", unix.MS_BIND, ""); err != nil {
+		// a directory with mounts below it cannot be shown without them in a user namespace
+		if err2 := unix.Mount(src, dst, "", unix.MS_BIND|unix.MS_REC, ""); err2 != nil {
+			return fmt.Errorf("bind: %w", err)
+		}
+		below = true
+	}
+	device := kind == kindDevRO || kind == kindDevRW
+	attr := unix.MountAttr{Attr_set: unix.MOUNT_ATTR_NOSUID}
+	if !device {
+		attr.Attr_set |= unix.MOUNT_ATTR_NODEV
+	}
+	if kind != kindRX {
+		attr.Attr_set |= unix.MOUNT_ATTR_NOEXEC
+	}
+	if kind != kindRW && kind != kindDevRW {
+		attr.Attr_set |= unix.MOUNT_ATTR_RDONLY
+	}
+	err := unix.MountSetattr(unix.AT_FDCWD, dst, unix.AT_RECURSIVE, &attr)
+	if err == nil {
+		return nil
+	}
+	if below {
+		// the older call reaches the mount at the top alone, and the ones below it would stay writable
+		return fmt.Errorf("rights of the mounts below it: %w (Linux 5.12 or newer is needed)", err)
+	}
+	flags := uintptr(unix.MS_BIND | unix.MS_REMOUNT)
+	for a, ms := range map[uint64]uintptr{unix.MOUNT_ATTR_NOSUID: unix.MS_NOSUID, unix.MOUNT_ATTR_NODEV: unix.MS_NODEV, unix.MOUNT_ATTR_NOEXEC: unix.MS_NOEXEC, unix.MOUNT_ATTR_RDONLY: unix.MS_RDONLY} {
+		if attr.Attr_set&a != 0 {
+			flags |= ms
+		}
+	}
+	// what the mount outside forbids stays forbidden: a user namespace may not lift it
+	var sfs unix.Statfs_t
+	if unix.Statfs(dst, &sfs) == nil {
+		for st, ms := range map[int64]uintptr{unix.ST_RDONLY: unix.MS_RDONLY, unix.ST_NOSUID: unix.MS_NOSUID, unix.ST_NODEV: unix.MS_NODEV,
+			unix.ST_NOEXEC: unix.MS_NOEXEC, unix.ST_NOATIME: unix.MS_NOATIME, unix.ST_NODIRATIME: unix.MS_NODIRATIME, unix.ST_RELATIME: unix.MS_RELATIME} {
+			if int64(sfs.Flags)&st != 0 { //nolint:unconvert // Flags is 32 bits on some architectures
+				flags |= ms
 			}
 		}
-		flags := uintptr(unix.MS_BIND | unix.MS_REMOUNT | unix.MS_NOSUID)
-		if g.kind != kindDevRO && g.kind != kindDevRW {
-			flags |= unix.MS_NODEV
+		if device {
+			flags &^= unix.MS_NODEV
 		}
-		if g.kind != kindRX {
-			flags |= unix.MS_NOEXEC
+	}
+	if err := unix.Mount("", dst, "", flags, ""); err != nil {
+		return fmt.Errorf("rights: %w", err)
+	}
+	return nil
+}
+
+// showLinks makes the paths that lead to a grant through a link mean inside what they mean outside.
+func showLinks(c *config) error {
+	for i, l := range c.links {
+		dst := filepath.Join(c.root, l)
+		if _, err := os.Lstat(dst); err == nil {
+			continue // the link itself is in a grant
 		}
-		if g.kind != kindRW && g.kind != kindDevRW {
-			flags |= unix.MS_RDONLY
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return fmt.Errorf("link %s: %w", l, err)
 		}
-		// what the mount outside forbids stays forbidden: a user namespace may not lift it
-		var sfs unix.Statfs_t
-		if unix.Statfs(dst, &sfs) == nil {
-			for st, ms := range map[int64]uintptr{unix.ST_RDONLY: unix.MS_RDONLY, unix.ST_NOSUID: unix.MS_NOSUID, unix.ST_NODEV: unix.MS_NODEV,
-				unix.ST_NOEXEC: unix.MS_NOEXEC, unix.ST_NOATIME: unix.MS_NOATIME, unix.ST_NODIRATIME: unix.MS_NODIRATIME, unix.ST_RELATIME: unix.MS_RELATIME} {
-				if int64(sfs.Flags)&st != 0 { //nolint:unconvert // Flags is 32 bits on some architectures
-					flags |= ms
-				}
-			}
-			if g.kind == kindDevRO || g.kind == kindDevRW {
-				flags &^= unix.MS_NODEV
-			}
-		}
-		if err := unix.Mount("", dst, "", flags, ""); err != nil {
-			return fmt.Errorf("grant %s: rights: %w", g.path, err)
+		if err := os.Symlink(c.targets[i], dst); err != nil {
+			return fmt.Errorf("link %s: %w", l, err)
 		}
 	}
 	return nil

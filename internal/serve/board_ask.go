@@ -9,6 +9,10 @@ import (
 	"strings"
 	"sync"
 
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/literal"
+	"cuelang.org/go/cue/parser"
+
 	"github.com/pravo-systems/pravo/internal/chat"
 )
 
@@ -220,7 +224,7 @@ func (a *boardAsk) draw(args json.RawMessage) (string, error) {
 	a.mu.Unlock()
 	out := map[string]any{"state": chk.State, "problems": chk.Problems}
 	if chk.Code != "" {
-		out["code"] = clip(chk.Code, 8<<10)
+		out["code"] = clip(a.s.penMasked(a.m, chk.Code), 8<<10)
 	}
 	if len(chk.Files) > 0 {
 		var files []string
@@ -270,7 +274,7 @@ func (s *Server) boardContext(m *model, b *ChatBoard) (string, error) {
 	}
 	var w strings.Builder
 	if len(b.Draft.Items) > 0 || len(b.Draft.Edits) > 0 {
-		d, _ := json.Marshal(map[string]any{"items": b.Draft.Items, "edits": b.Draft.Edits})
+		d, _ := json.Marshal(s.boardTold(m, &b.Draft))
 		w.WriteString("\n\n(The drawing on the drawing board now: " + clip(string(d), maxAskDraft))
 		chk := s.boardCheck(m, &b.Draft)
 		sum, _ := json.Marshal(map[string]any{"state": chk.State, "problems": chk.Problems, "policy": chk.Policy})
@@ -284,4 +288,44 @@ func (s *Server) boardContext(m *model, b *ChatBoard) (string, error) {
 	}
 	w.WriteString(")")
 	return w.String(), nil
+}
+
+// boardTold is the drawing as the model is told of it: a value that the page would mask in the code is left out, whether
+// the person typed it into a sensitive field, which the check refuses, or into a block that holds one.
+func (s *Server) boardTold(m *model, d *BoardDraft) map[string]any {
+	told := func(addr string, values map[string]BoardValue, sens map[string]bool) map[string]BoardValue {
+		if values == nil {
+			return nil
+		}
+		out := make(map[string]BoardValue, len(values))
+		withheld, known := mask, m.literals(nil, addr)
+		for name, v := range values {
+			code := v.Expr
+			if v.Text != nil {
+				code = literal.String.Quote(*v.Text)
+			}
+			if x, err := parser.ParseExpr("value", code); code != "" && (err != nil || len(penSecrets(&ast.Field{Label: ast.NewString(name), Value: x}, sens, nil, known)) > 0) {
+				v = BoardValue{Text: &withheld}
+			}
+			out[name] = v
+		}
+		return out
+	}
+	items := append([]BoardItem{}, d.Items...)
+	for i, it := range items {
+		var sens map[string]bool
+		if k, ok := schemaKindOf(it.Kind); ok && it.Type != "" {
+			sens = s.sensitiveNames(m, it.Provider, k, it.Type)
+		}
+		items[i].Values = told(it.Label, it.Values, sens)
+	}
+	edits := append([]BoardEdit{}, d.Edits...)
+	for i, e := range edits {
+		var sens map[string]bool
+		if res := m.spec.byPath[e.Addr]; res != nil {
+			sens = s.sensitiveOf(m, boardKindOfNode(res.Mode, res.Type), res.Type, res.ProviderKey)
+		}
+		edits[i].Set = told(e.Addr, e.Set, sens)
+	}
+	return map[string]any{"items": items, "edits": edits}
 }

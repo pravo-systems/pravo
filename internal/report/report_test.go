@@ -192,6 +192,13 @@ func TestTextFromOutsideStaysText(t *testing.T) {
 			t.Errorf("%q survives in a line: %q", bad, line)
 		}
 	}
+	// a backslash of the text does not take the one that keeps its bracket, and an entity stays what it says
+	if got := Line(`\[x\](http://evil.example) &#64;user`); strings.Contains(got, "&#64;user") || strings.Contains(got, `\\[x`) && !strings.Contains(got, `\\\[x`) {
+		t.Errorf("a link or a mention survives behind a backslash or an entity: %q", got)
+	}
+	if got := capital("écriture"); got != "Écriture" {
+		t.Errorf("capital cut a letter in two: %q", got)
+	}
 	html := cell(hostile)
 	for _, bad := range []string{"@everyone", "<img", "\n"} {
 		if strings.Contains(html, bad) {

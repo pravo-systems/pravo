@@ -28,7 +28,7 @@ func TestASealedPlanFileOpensForAReaderAndStaysSealed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, err := sealPlanFile(reader, data)
+	sealed, err := sealPlanFile(reader, data, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

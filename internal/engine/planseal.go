@@ -32,6 +32,9 @@ type sealedPlan struct {
 	V      int             `json:"v"`
 	ID     string          `json:"id"`
 	Sealed *protect.Sealed `json:"sealed"`
+	// Signature is the signature of the author of a plan file, over what a signature of a
+	// stored plan covers. A stored plan has its signatures beside it.
+	Signature *PlanSignature `json:"signature,omitempty"`
 }
 
 // asSealedPlan returns the envelope in data, or false when data is not one, as
@@ -78,11 +81,20 @@ func errSealedPlan(id string) error {
 
 // sealPlan seals the plan file under the id that its digest gave.
 func sealPlan(sl state.Sealer, id string, plain []byte) ([]byte, error) {
+	env, err := envelope(sl, id, plain)
+	if err != nil {
+		return nil, err
+	}
+	return indentJSON(env)
+}
+
+// envelope is sealPlan before it is encoded.
+func envelope(sl state.Sealer, id string, plain []byte) (*sealedPlan, error) {
 	box, err := sl.Seal(protect.KindPlan, id, plain)
 	if err != nil {
 		return nil, err
 	}
-	return indentJSON(&sealedPlan{V: sealedPlanVersion, ID: id, Sealed: &box})
+	return &sealedPlan{V: sealedPlanVersion, ID: id, Sealed: &box}, nil
 }
 
 // openPlan returns the plan file of the plan object data, which is sealed or not.

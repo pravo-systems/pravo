@@ -1004,7 +1004,7 @@ func (ps *PlanStore) Pull(ctx context.Context, id, path string) error {
 		return err
 	}
 	if sl := ps.sealer(); sl != nil {
-		if data, err = sealPlanFile(sl, data); err != nil {
+		if data, err = sealPlanFile(sl, data, nil); err != nil {
 			return err
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/schema"
+	"github.com/pravo-systems/pravo/internal/sensitivity"
 )
 
 // The pen of the drawing board changes resources that the specification has: it sets and unsets fields of the struct a
@@ -44,7 +46,7 @@ type BoardEditable struct {
 	Base string `json:"base,omitempty"`
 	// Values are its fields as written: a text for a plain string, a wire for a reference to another resource, else CUE.
 	Values map[string]BoardValue `json:"values"`
-	// Withheld are the fields that hold a literal that the schema says is sensitive: their value is not sent.
+	// Withheld are the fields that hold a literal that the page masks in the code, at any depth: their value is not sent.
 	Withheld []string `json:"withheld"`
 	// Kept are the fields the form does not show, which a change leaves as they are: $import, $depends_on and the like.
 	Kept []string   `json:"kept"`
@@ -284,6 +286,10 @@ func (s *Server) boardEditable(m *model, addr string) *BoardEditable {
 	for _, f := range out.Form.Fields {
 		known[f.Name] = f
 	}
+	sens, secrets, repeats := s.sensitiveOf(m, t.kind, t.typ, t.provKey), m.literals(nil, addr), newSecretSet()
+	if f, err := parser.ParseFile(t.name, t.src); err == nil {
+		s.fileSecrets(m, f, repeats)
+	}
 	for _, e := range t.body.Elts {
 		g, ok := e.(*ast.Field)
 		if !ok {
@@ -297,7 +303,7 @@ func (s *Server) boardEditable(m *model, addr string) *BoardEditable {
 			}
 			continue
 		}
-		if (f.Sensitive || f.WriteOnly) && penLiteral(g.Value) {
+		if (f.Sensitive || f.WriteOnly) && penLiteral(g.Value) || len(penSecrets(g, sens, nil, secrets, repeats)) > 0 {
 			out.Withheld = append(out.Withheld, name)
 			continue
 		}
@@ -1017,8 +1023,96 @@ func (s *Server) boardShown(m *model, chk *BoardCheck) *BoardCheck {
 	return &out
 }
 
-// penMasked is the text of a file with the string literals that a sensitive attribute of a resource is given masked, and
-// their repeats in the file, and every sensitive value of the state. A resource is known by its type, $P.#Resource.T, so
+// sensitiveOf are the names, at any depth, of what the schema of a type says is sensitive; empty when the board has no
+// schema of it. provKey is the key of the provider in the specification.
+func (s *Server) sensitiveOf(m *model, kind, typ, provKey string) map[string]bool {
+	k, ok := schemaKindOf(kind)
+	if !ok || typ == "" {
+		return nil
+	}
+	label := ""
+	if p, ok := m.spec.root.ProviderPath(provKey); ok {
+		label = p.String()
+	}
+	return s.sensitiveNames(m, label, k, typ)
+}
+
+func (s *Server) sensitiveNames(m *model, label string, k boardSchemaKind, typ string) map[string]bool {
+	if _, block := s.boardSchema(m, label, k, typ); block != nil {
+		return sensitivity.SensitiveNames(block)
+	}
+	return nil
+}
+
+// penSecrets are the string literals below n that the page masks: those given to a field that is sensitive by its schema
+// or by its name, at any depth, and those that hold one of the known secrets. What a sensitive field is given is added to
+// repeats, when there is one.
+func penSecrets(n ast.Node, sens map[string]bool, repeats *secretSet, known ...*secretSet) []ast.Node {
+	var out []ast.Node
+	under := func(x ast.Node) {
+		ast.Walk(x, func(c ast.Node) bool {
+			switch l := c.(type) {
+			case *ast.BasicLit:
+				if l.Kind == token.STRING {
+					out = append(out, l)
+					if v, err := literal.Unquote(l.Value); err == nil && repeats != nil {
+						repeats.add(v)
+					}
+				}
+				return false
+			case *ast.Interpolation:
+				out = append(out, l)
+				return false
+			}
+			return true
+		}, nil)
+	}
+	ast.Walk(n, func(c ast.Node) bool {
+		switch x := c.(type) {
+		case *ast.Field:
+			if name, _, err := ast.LabelName(x.Label); err == nil && (sens[name] || guarded(name)) {
+				under(x.Value)
+				return false
+			}
+		case *ast.BasicLit:
+			if v, err := literal.Unquote(x.Value); x.Kind == token.STRING && err == nil && slices.ContainsFunc(known, func(k *secretSet) bool { return k.leaks(v) }) {
+				out = append(out, x)
+			}
+		}
+		return true
+	}, nil)
+	return out
+}
+
+// fileSecrets are the string literals of a file that a sensitive attribute of a resource is given, or a field beside the
+// resources whose name says that it is a secret. Their values are added to repeats.
+func (s *Server) fileSecrets(m *model, f *ast.File, repeats *secretSet) []ast.Node {
+	var out []ast.Node
+	ast.Walk(f, func(n ast.Node) bool {
+		g, ok := n.(*ast.Field)
+		if !ok {
+			return true
+		}
+		label, k, typ := penResourceType(g.Value)
+		if typ == "" {
+			// a struct is walked into: the name of a group or of a resource is not that of a value
+			if name, _, err := ast.LabelName(g.Label); err == nil && guarded(name) && len(penBodies(g.Value)) == 0 {
+				out = append(out, penSecrets(g, nil, repeats)...)
+			}
+			return true
+		}
+		sens := s.sensitiveNames(m, label, k, typ)
+		for _, body := range penBodies(g.Value) {
+			out = append(out, penSecrets(body, sens, repeats)...)
+		}
+		return true
+	}, nil)
+	return out
+}
+
+// penMasked is the text of a file with the string literals that a sensitive attribute of a resource is given masked, at any
+// depth, as the source of a node has them; those of a field beside the resources whose name says that it is a secret; their
+// repeats in the file; and every sensitive value of the state. A resource is known by its type, $P.#Resource.T, so
 // one in a definition is masked as one at the top.
 func (s *Server) penMasked(m *model, text string) string {
 	if text == "" {
@@ -1030,60 +1124,16 @@ func (s *Server) penMasked(m *model, text string) string {
 	}
 	type span struct{ from, to int }
 	var spans []span
-	repeats := map[string]bool{}
-	strs := func(x ast.Node, keep bool) {
-		ast.Walk(x, func(c ast.Node) bool {
-			switch l := c.(type) {
-			case *ast.BasicLit:
-				if l.Kind == token.STRING {
-					spans = append(spans, span{l.Pos().Offset(), l.End().Offset()})
-					if v, err := literal.Unquote(l.Value); err == nil && keep && len(v) >= 4 {
-						repeats[v] = true
-					}
-				}
-				return false
-			case *ast.Interpolation:
-				spans = append(spans, span{l.Pos().Offset(), l.End().Offset()})
-				return false
-			}
-			return true
-		}, nil)
+	add := func(n ast.Node) { spans = append(spans, span{n.Pos().Offset(), n.End().Offset()}) }
+	repeats := newSecretSet()
+	for _, l := range s.fileSecrets(m, f, repeats) {
+		add(l)
 	}
-	ast.Walk(f, func(n ast.Node) bool {
-		g, ok := n.(*ast.Field)
-		if !ok {
-			return true
-		}
-		label, k, typ := penResourceType(g.Value)
-		if typ == "" {
-			return true
-		}
-		sens := map[string]bool{}
-		if _, block := s.boardSchema(m, label, k, typ); block != nil {
-			for _, at := range block.Attributes {
-				sens[at.Name] = at.Sensitive || at.WriteOnly
-			}
-		}
-		for _, body := range penBodies(g.Value) {
-			for _, el := range body.Elts {
-				if h, ok := el.(*ast.Field); ok {
-					if name, _, err := ast.LabelName(h.Label); err == nil && (sens[name] || guarded(name)) {
-						strs(h.Value, true)
-					}
-				}
-			}
-		}
-		return true
-	}, nil)
-	if len(repeats) > 0 {
+	if len(repeats.list) > 0 {
 		ast.Walk(f, func(n ast.Node) bool {
 			if l, ok := n.(*ast.BasicLit); ok && l.Kind == token.STRING {
-				if v, err := literal.Unquote(l.Value); err == nil {
-					for r := range repeats {
-						if strings.Contains(v, r) {
-							spans = append(spans, span{l.Pos().Offset(), l.End().Offset()})
-						}
-					}
+				if v, err := literal.Unquote(l.Value); err == nil && repeats.leaks(v) {
+					add(l)
 				}
 			}
 			return true

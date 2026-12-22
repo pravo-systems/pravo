@@ -142,12 +142,13 @@ func rulesetFor(abi int) (rulesetAttr, uintptr) {
 	return attr, size
 }
 
-// addPath lets the ruleset reach path with access, as far as the ABI knows the rights. A path that is not there is
+// addPath lets the ruleset reach a grant with access, as far as the ABI knows the rights. A path that is not there is
 // skipped when it is optional.
-func addPath(ruleset int, handled uint64, path string, access uint64, optional bool) error {
-	pfd, err := unix.Open(path, unix.O_PATH|unix.O_CLOEXEC, 0)
+func addPath(ruleset int, handled uint64, g grant, access uint64) error {
+	path := g.path
+	pfd, err := g.open()
 	if err != nil {
-		if optional {
+		if g.optional && refusedBySystem(err) {
 			return nil
 		}
 		return fmt.Errorf("grant %s: %w", path, err)
@@ -167,6 +168,12 @@ func addPath(ruleset int, handled uint64, path string, access uint64, optional b
 	return nil
 }
 
+// refusedBySystem reports whether the system refused to open a path, as it does for one that is not there.
+func refusedBySystem(err error) bool {
+	var e syscall.Errno
+	return errors.As(err, &e)
+}
+
 // addGrants lets the ruleset reach every grant, and the process entry of the provider.
 func addGrants(c *config, ruleset int, handled uint64) error {
 	for _, g := range c.grants() {
@@ -181,7 +188,7 @@ func addGrants(c *config, ruleset int, handled uint64) error {
 		case kindDevRW:
 			access = fsReadFile | fsWriteFile
 		}
-		if err := addPath(ruleset, handled, g.path, access, g.optional); err != nil {
+		if err := addPath(ruleset, handled, g, access); err != nil {
 			return err
 		}
 	}
@@ -191,7 +198,7 @@ func addGrants(c *config, ruleset int, handled uint64) error {
 	if c.mode == "landlock" {
 		proc = "/proc/" + strconv.Itoa(os.Getpid())
 	}
-	return addPath(ruleset, handled, proc, fsRead, true)
+	return addPath(ruleset, handled, grant{path: proc, optional: true}, fsRead)
 }
 
 // addPorts lets the ruleset connect to the proxy and the granted ports, and to no other.

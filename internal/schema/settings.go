@@ -296,7 +296,7 @@ package pravo
 	// Whether providers run in a sandbox of the operating system, with only the
 	// files, variables of the environment and hosts that their $allow lists:
 	// "on" runs every provider in one and refuses to start one it cannot confine,
-	// "learn" confines nothing and prints the hosts each provider reached, and
+	// "learn" lets every host through and prints the ones each provider reached, and
 	// "off" (the default) runs them as pravo itself. PRAVO_SANDBOX overrides it.
 	sandbox?: "off" | "on" | "learn"
 }
