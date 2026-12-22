@@ -108,7 +108,7 @@ func (e *Engine) seedFills() []convert.PathFill {
 		if !wanted[r.Path.String()] || !plainPath(r.Path) {
 			continue
 		}
-		fills = append(fills, convert.PathFill{Path: r.Path, Value: map[string]any{}})
+		fills = append(fills, convert.PathFill{Path: r.Path, Value: map[string]any{}, Rank: e.rank(r)})
 	}
 	return fills
 }
@@ -479,10 +479,26 @@ func release(n *node, ready chan<- *node, closed bool) (queued int) {
 	return queued
 }
 
+// unfillLocked makes current the specification as it was loaded.
+func (e *Engine) unfillLocked() {
+	e.current, e.filled, e.seeded, e.settled = e.Value, false, false, nil
+}
+
+// rank is the place of a task among the declarations of the specification.
+func (e *Engine) rank(r *config.Resource) int {
+	if e.ranks == nil {
+		e.ranks = make(map[string]int, len(e.Root.Resources))
+		for i, r := range e.Root.Resources {
+			e.ranks[r.Address()] = i
+		}
+	}
+	return e.ranks[r.Address()]
+}
+
 // resetWalk puts the engine back to the specification as it was loaded, with
 // no value of a task in it, for the walk that starts.
 func (e *Engine) resetWalk() {
-	e.current, e.seeded = e.Value, false
+	e.unfillLocked()
 	e.pending, e.pendingOrder, e.refused = nil, nil, nil
 	e.memoRun()
 }
@@ -790,8 +806,13 @@ func (e *Engine) settleLocked(addrs []string) error {
 }
 
 // settleAllLocked unifies every pending fill into the configuration and checks
-// the result. If it does not hold, the fills are applied one at a time to find
-// the one that conflicts with the configuration; the others are kept.
+// the result. A fill that does not hold is left out and its error returned; the
+// others are kept.
+//
+// The configuration is made from the specification as loaded and all the fills of
+// the run so far, and not from the configuration that the step before this one
+// made. Each unification keeps the conjuncts of what it was made from, so a
+// chain of them cost more with every link.
 func (e *Engine) settleAllLocked() error {
 	if len(e.pending) == 0 {
 		return nil
@@ -799,43 +820,27 @@ func (e *Engine) settleAllLocked() error {
 	order, pending := e.pendingOrder, e.pending
 	e.pending, e.pendingOrder = nil, nil
 	e.settles++
-	var fills []convert.PathFill
 	if !e.seeded {
 		e.seeded = true
-		fills = e.seedFills()
+		e.settled = append(e.settled, e.seedFills()...)
 	}
-	for _, addr := range order {
-		for _, older := range pending[addr].older {
-			fills = append(fills, convert.PathFill{Path: pending[addr].res.Path, Value: older})
-		}
-		fills = append(fills, convert.PathFill{Path: pending[addr].res.Path, Value: pending[addr].fill})
-	}
-	v := convert.FillAll(e.current, fills)
-	if v.Validate() == nil {
-		e.current, e.filled = v, true
-		return nil
-	}
-	var first error
+	var fills []convert.PathFill
+	var tasks []*config.Resource // the task that each fill is of
 	for _, addr := range order {
 		p := pending[addr]
-		v := e.current
-		for _, older := range p.older {
-			v = v.FillPath(p.res.Path, older)
+		for _, fill := range append(p.older[:len(p.older):len(p.older)], p.fill) {
+			fills = append(fills, convert.PathFill{Path: p.res.Path, Value: fill, Rank: e.rank(p.res)})
+			tasks = append(tasks, p.res)
 		}
-		v = v.FillPath(p.res.Path, p.fill)
-		if err := v.Validate(); err != nil {
-			if first == nil {
-				first = fmt.Errorf("%s: filling values into the configuration: %w", addr, fillError(p.res, err))
-			}
-			continue
-		}
-		e.current, e.filled = v, true
 	}
-	if first == nil {
-		first = errors.New("filling values into the configuration: the configuration does not hold")
+	v, settled, refused := convert.FillHolding(e.Value, e.settled, fills)
+	e.current, e.filled, e.settled = v, true, settled
+	if len(refused) == 0 {
+		return nil
 	}
-	e.refused = first
-	return first
+	r := tasks[refused[0].Index]
+	e.refused = fmt.Errorf("%s: filling values into the configuration: %w", r.Address(), fillError(r, refused[0].Err))
+	return e.refused
 }
 
 // fillError is the error of a fill that does not fit the configuration. CUE says which values

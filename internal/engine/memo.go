@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -901,6 +902,7 @@ func (e *Engine) shadowCheck(r *config.Resource, p *resourcePlan, keep bool) str
 type savedCue struct {
 	current      cue.Value
 	filled       bool
+	settled      []convert.PathFill
 	pending      map[string]*pendingFill
 	pendingOrder []string
 	refused      error
@@ -913,7 +915,7 @@ type savedCue struct {
 
 // saveCue copies what restoreCue puts back. The caller holds cueMu.
 func (e *Engine) saveCue() savedCue {
-	s := savedCue{current: e.current, filled: e.filled, pendingOrder: append([]string(nil), e.pendingOrder...), refused: e.refused,
+	s := savedCue{current: e.current, filled: e.filled, settled: slices.Clip(e.settled), pendingOrder: append([]string(nil), e.pendingOrder...), refused: e.refused,
 		seeded: e.seeded, settles: e.settles, fastFills: e.fastFills, lazy: maps.Clone(e.lazy)}
 	if e.pending != nil {
 		s.pending = make(map[string]*pendingFill, len(e.pending))
@@ -930,6 +932,7 @@ func (e *Engine) saveCue() savedCue {
 
 func (e *Engine) restoreCue(s savedCue) {
 	e.current, e.filled, e.pending, e.pendingOrder, e.refused = s.current, s.filled, s.pending, s.pendingOrder, s.refused
+	e.settled = s.settled
 	e.seeded, e.settles, e.fastFills, e.lazy = s.seeded, s.settles, s.fastFills, s.lazy
 	e.iterMu.Lock()
 	e.iterated = s.iterated

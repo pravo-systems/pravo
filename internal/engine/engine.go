@@ -174,6 +174,11 @@ type cueState struct {
 	// filled says that current has had fills applied: it is no longer the
 	// specification as the root loaded it.
 	filled bool
+	// settled holds every fill that is in current: current is the specification
+	// with these unified into it in one step. See settleAllLocked.
+	settled []convert.PathFill
+	// ranks holds the place of each task among the declarations.
+	ranks map[string]int
 	// inert is the memo of the reference analysis during buildGraph.
 	inert        map[string]convert.InertField
 	pending      map[string]*pendingFill
@@ -410,7 +415,7 @@ func (e *Engine) checkReplace() error {
 // whose resource was removed from the specification has no lifecycle to read
 // and is destroyed.
 func (e *Engine) checkDestroy() error {
-	e.current, e.filled = e.Value, false
+	e.unfillLocked()
 	if _, err := e.buildGraph(); err != nil {
 		return err
 	}

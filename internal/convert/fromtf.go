@@ -102,37 +102,6 @@ func Fill(cfg cue.Value, blk *schema.Block, st tftypes.Value) map[string]any {
 	return out
 }
 
-// PathFill is a value to unify into a configuration at Path.
-type PathFill struct {
-	Path  cue.Path
-	Value any
-}
-
-// FillAll unifies every fill into v with one evaluation of v. Filling one path
-// at a time evaluates the whole configuration again for each fill, which makes
-// the cost of n fills grow with n times the size of the configuration. The
-// fills are combined with each other first, in a balanced tree of small
-// structs, and v is unified with the result once.
-func FillAll(v cue.Value, fills []PathFill) cue.Value {
-	if len(fills) == 0 {
-		return v
-	}
-	empty := v.Context().CompileString("{}")
-	vals := make([]cue.Value, len(fills))
-	for i, f := range fills {
-		vals[i] = empty.FillPath(f.Path, f.Value)
-	}
-	return v.Unify(unifyAll(vals))
-}
-
-func unifyAll(vals []cue.Value) cue.Value {
-	if len(vals) == 1 {
-		return vals[0]
-	}
-	mid := len(vals) / 2
-	return unifyAll(vals[:mid]).Unify(unifyAll(vals[mid:]))
-}
-
 func fillBlock(cfg cue.Value, blk *schema.Block, st tftypes.Value) (map[string]any, bool) {
 	if !st.IsKnown() || st.IsNull() {
 		return nil, false

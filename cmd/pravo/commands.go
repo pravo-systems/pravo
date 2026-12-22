@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1664,7 +1665,7 @@ that declares none, so it also serves to try out CUE.
 // recordedFills is what the state records of every resource, as values to unify.
 func recordedFills(s *session) []convert.PathFill {
 	var fills []convert.PathFill
-	for _, r := range s.root.Resources {
+	for i, r := range s.root.Resources {
 		sr := s.state.Get(r.Address())
 		if sr == nil {
 			continue
@@ -1684,7 +1685,7 @@ func recordedFills(s *session) []convert.PathFill {
 			continue
 		}
 		if fill := convert.Fill(s.value.LookupPath(r.Path), sch.Block, tv); fill != nil {
-			fills = append(fills, convert.PathFill{Path: r.Path, Value: fill})
+			fills = append(fills, convert.PathFill{Path: r.Path, Value: fill, Rank: i})
 		}
 	}
 	return fills
@@ -1695,34 +1696,24 @@ func recordedFills(s *session) []convert.PathFill {
 // since the apply, conflicts with what is recorded; the specification is what
 // eval shows, so that recorded value is left out and the rest is kept.
 func fillRecorded(v cue.Value, fills []convert.PathFill) cue.Value {
-	all := convert.FillAll(v, fills)
-	if all.Validate() == nil {
+	all, kept, refused := convert.FillHolding(v, nil, fills)
+	if len(refused) == 0 {
 		return all
 	}
-	cur := v
-	for _, f := range fills {
-		next := convert.FillAll(cur, []convert.PathFill{f})
-		if next.Validate() == nil {
-			cur = next
-			continue
-		}
+	// Of a record that conflicts, the attributes that do not are kept.
+	var parts []convert.PathFill
+	for _, r := range refused {
+		f := fills[r.Index]
 		attrs, ok := f.Value.(map[string]any)
 		if !ok {
 			continue
 		}
-		keys := make([]string, 0, len(attrs))
-		for k := range attrs {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			one := convert.FillAll(cur, []convert.PathFill{{Path: f.Path, Value: map[string]any{k: attrs[k]}}})
-			if one.Validate() == nil {
-				cur = one
-			}
+		for _, k := range slices.Sorted(maps.Keys(attrs)) {
+			parts = append(parts, convert.PathFill{Path: f.Path, Value: map[string]any{k: attrs[k]}, Rank: f.Rank})
 		}
 	}
-	return cur
+	all, _, _ = convert.FillHolding(v, kept, parts)
+	return all
 }
 
 func fmtCmd() *cobra.Command {
