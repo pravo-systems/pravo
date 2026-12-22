@@ -280,7 +280,7 @@ The viewer builds `Discovery` (`internal/serve/discovery.go`) for each model fro
 
 ## 5. Schema generator
 
-`schema.ProviderSchema` holds the provider block, resources, data sources, ephemeral resources and functions as returned by `GetProviderSchema`. Its JSON form is cached at `$PRAVO_HOME/schemas/<source>/<version>.json`; `CacheVersion` invalidates old caches.
+`schema.ProviderSchema` holds the provider block, resources, data sources, ephemeral resources and functions as returned by `GetProviderSchema`. It is cached as a pack at `$PRAVO_HOME/schemas/<source>/<version>.pack`, from which each type is read when it is first asked for; `CacheVersion` invalidates old caches. `Call` says whether a provider that starts has to be asked for its schema again (`Providers.asksSchema`): one that announces `get_provider_schema_optional` is not.
 
 `schema.GenerateCUE` writes one package per provider. `session.writeGenerated` places it at `cue.mod/gen/pravo.dev/providers/<namespace>/<type>/<package>_gen.cue` (a non-default host adds a path element before the namespace; `oci/<host>` precedes an OCI source) and writes `cue.mod/gen/pravo.dev/pravo/settings_gen.cue` from `schema.SettingsPackage`. The package exports `#Provider`. `#Resource`, `#Data`, `#Ephemeral` and `#Function` are members of it, which is how a resource built as `$p.#Resource.type & {...}` names its provider. Each definition of a resource, data source, ephemeral resource or function carries `$kind`, `$type` and `$source`; `#Provider` carries `$kind` and `$source`. `$from`, `$import`, `$depends_on` and `$lifecycle` come from constants in `cue.go`. Attribute mapping:
 

@@ -54,7 +54,6 @@ jq -r .Name trace.jsonl | grep -E '^(pravo|engine|resource|provider)'
 Output:
 
 ```text
-provider GetSchema
 provider ValidateProviderConfig
 provider ConfigureProvider
 provider ValidateResourceConfig
@@ -77,7 +76,7 @@ Output:
       1 engine
       9 phase
       1 pravo
-      5 provider
+      4 provider
       1 resource
      10 setup
       8 state

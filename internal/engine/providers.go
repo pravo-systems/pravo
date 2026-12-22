@@ -124,9 +124,10 @@ type Providers struct {
 	// ephemeral values.
 	ConfigConvert func(key string, blk *schema.Block) (tftypes.Value, error)
 
-	// CompareInstalled makes Resolve compare the executables with the lock file at
-	// once (pravo init) and not when the provider starts.
-	CompareInstalled bool
+	// Init is set by the commands that ready the providers for the others (pravo
+	// init). They compare each installed executable with the lock file at once, where
+	// the others do when the provider starts, and complete the cached schemas.
+	Init bool
 
 	// digests holds the reads of the executables by path (digestOf).
 	digests map[string]func() (string, error)
@@ -361,7 +362,7 @@ func (m *Providers) checkBinary(lock *Lock, rp *ResolvedProvider, install bool) 
 	}
 	rp.pinnedBinary = want
 	rp.digest = m.digestOf(rp.Path)
-	if m.CompareInstalled {
+	if m.Init {
 		if err := rp.verifyBinary(); err != nil {
 			return err
 		}
@@ -526,7 +527,9 @@ func (m *Providers) loadSchema(ctx context.Context, local string) (*schema.Provi
 		jsonPath := m.Registry.SchemaCachePath(rp.Req.Source, rp.Version)
 		began := time.Now()
 		// The pack is opened and its types are read when they are first asked for.
-		if s, err := schema.OpenPack(packPath); err == nil {
+		// A cache that does not say whether the provider needs the call when it starts
+		// is one of an earlier pravo: init, which readies the providers, asks again.
+		if s, err := schema.OpenPack(packPath); err == nil && (s.Call != "" || !m.Init) {
 			plog.Debug(ctx, "schema from the cache", "provider", local, "path", packPath, "took", time.Since(began).Round(time.Millisecond))
 			m.mu.Lock()
 			m.schemas[local] = s
@@ -536,7 +539,7 @@ func (m *Providers) loadSchema(ctx context.Context, local string) (*schema.Provi
 		// A cache that an earlier pravo wrote is a JSON file. It is read whole, and
 		// written as a pack so that the next run does not.
 		if data, err := os.ReadFile(jsonPath); err == nil {
-			if s, err := schema.Unmarshal(data); err == nil {
+			if s, err := schema.Unmarshal(data); err == nil && (s.Call != "" || !m.Init) {
 				plog.Debug(ctx, "schema from the cache", "provider", local, "path", jsonPath, "bytes", len(data), "took", time.Since(began).Round(time.Millisecond))
 				writePack(packPath, s)
 				m.mu.Lock()
@@ -605,10 +608,10 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 	}
 	plugin.SetInstance(p, m.instanceName(key))
 	if m.asksSchema(local, rp) {
-		// The reply is used only for whether the call was needed: a cache that was
-		// written before pravo kept that is written again.
+		// The reply is used only for whether the call was needed: a cache that does not
+		// say it is written again.
 		s, diags, err := p.GetSchema(ctx)
-		if err == nil && diags.Err() == nil && s.Optional && m.schemas[local] != nil && m.recording().Record == "" {
+		if known := m.schemas[local]; err == nil && diags.Err() == nil && known != nil && known.Call == "" && m.recording().Record == "" {
 			s.Sort()
 			writePack(m.Registry.SchemaPackPath(rp.Req.Source, rp.Version), s)
 		}
@@ -630,7 +633,7 @@ func (m *Providers) asksSchema(local string, rp *ResolvedProvider) bool {
 		return false
 	}
 	known := m.schemas[local]
-	return known == nil || !known.Optional
+	return known == nil || known.Call != schema.CallOptional
 }
 
 // guard returns p as a provider whose answers hold no write-only value.

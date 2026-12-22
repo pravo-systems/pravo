@@ -94,7 +94,7 @@ func TestAChangedExecutableIsRefused(t *testing.T) {
 	}
 	// init compares at once
 	first := NewProviders(m.Root, reg)
-	first.CompareInstalled = true
+	first.Init = true
 	if err := resolveWith(t, first, lock, true); !refused(err) {
 		t.Errorf("init: err = %v", err)
 	}
@@ -200,7 +200,8 @@ func TestAProviderThatDoesNotNeedTheSchemaCallIsSparedIt(t *testing.T) {
 	}{
 		"no schema":             {nil, true},
 		"does not say":          {&schema.ProviderSchema{}, true},
-		"says it is not needed": {&schema.ProviderSchema{Optional: true}, false},
+		"says it is needed":     {&schema.ProviderSchema{Call: schema.CallNeeded}, true},
+		"says it is not needed": {&schema.ProviderSchema{Call: schema.CallOptional}, false},
 	} {
 		if c.known != nil {
 			m.schemas["dev"] = c.known
