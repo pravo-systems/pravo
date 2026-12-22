@@ -74,7 +74,7 @@ type Schema struct {
 
 // CacheVersion changes whenever the cached JSON form gains fields that
 // older caches lack; stale caches are refetched from the provider.
-const CacheVersion = 5
+const CacheVersion = 4
 
 // ProviderSchema is everything pravo needs to know about a provider.
 type ProviderSchema struct {
@@ -92,7 +92,8 @@ type ProviderSchema struct {
 
 	// Optional says that the provider serves without having been asked for its schema
 	// first (the server capability get_provider_schema_optional). One that does not say
-	// so may only learn its types from that call.
+	// so may only learn its types from that call. A cache that an earlier pravo wrote
+	// does not say it either.
 	Optional bool `json:"optional,omitempty"`
 
 	// lazy is the pack that the types are read from when the schema was opened

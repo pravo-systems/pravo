@@ -609,8 +609,12 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 		// GetProviderSchema call on its own process. Without it "Resource Type
 		// Not Found" follows. A provider that does not need the call says so in
 		// its schema, and is spared it, as OpenTofu spares it: the reply of a
-		// large one is tens of megabytes. The reply is not used.
-		_, _, _ = p.GetSchema(ctx)
+		// large one is tens of megabytes. The reply is used for that word alone:
+		// a cache that was written before pravo kept it is written again.
+		if s, diags, err := p.GetSchema(ctx); err == nil && diags.Err() == nil && s.Optional && known != nil && m.recording().Record == "" {
+			s.Sort()
+			writePack(m.Registry.SchemaPackPath(rp.Req.Source, rp.Version), s)
+		}
 	}
 	plog.Debug(ctx, "provider started", "provider", key, "version", rp.Version, "path", rp.Path)
 	inst = &instance{p: m.guard(p, local), key: key, reattached: rp.Reattached()}
