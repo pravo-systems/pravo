@@ -411,7 +411,7 @@ The fields are listed in [The plan document](plan-document.md).
 | Facts | How many resources that do not change read one that does, the outputs and the policies that change, and for a stored plan who signed and who approved it. |
 | Command | With `--store`, the command that applies exactly these actions. |
 
-The comment never prints a value, because the readers of a pull request are not always the readers of the state. Text that comes from outside (a reason, the name of an author, the verdict of a policy) cannot mention anybody on GitHub, open a link or carry HTML. The plan is judged before it is printed, so a refusal is part of the comment, and the exit code is 5 as always. The comment is kept under 60000 bytes, a little less than GitHub accepts, and says how many changes it left out.
+The comment never prints a value, because the readers of a pull request are not always the readers of the state. Text that comes from outside (a reason, the name of an author, the verdict of a policy) cannot mention anybody on GitHub, hide a link behind other words or carry HTML. The plan is judged before it is printed, so a refusal is part of the comment, and the exit code is 5 as always. The comment is kept under 60000 bytes, a little less than GitHub accepts, and says how many changes it left out.
 
 ```sh run
 pravo plan --markdown 2>/dev/null

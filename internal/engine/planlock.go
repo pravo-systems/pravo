@@ -45,7 +45,9 @@ func updatePlanFile(path string, sl state.Sealer, edit func(*PlanFile) error) er
 		return err
 	}
 	if sealed {
-		if out, err = sealPlanFile(sl, out); err != nil {
+		// The file is no more what its author signed, and the key that applies does not vouch
+		// for the rest of it: the next apply of the file checks it as a plan of nobody.
+		if out, err = sealPlanFile(sl, out, nil); err != nil {
 			return err
 		}
 	}

@@ -88,9 +88,13 @@ func TestLandlockModeConfinesAProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := filepath.Join(tmp, "report.json")
-	cmd := exec.Command(exe, "__sandbox", "--mode", "landlock", "--tmp", tmp, "--ctl", ctl, "--proxy-port", "1",
-		"--rx", filepath.Dir(exe), "--rx", "/lib", "--rx", "/lib64", "--rx", "/usr/lib", "--ro", "/etc/ld.so.cache",
-		"--ro", filepath.Join(granted), "--rw", writable, "--", exe, "-test.run=NoSuchTest")
+	args := []string{"__sandbox", "--mode", "landlock", "--tmp", tmp, "--ctl", ctl, "--proxy-port", "1", "--rx", filepath.Dir(exe)}
+	for _, lib := range []string{"/lib", "/lib64", "/usr/lib"} {
+		if real, err := filepath.EvalSymlinks(lib); err == nil {
+			args = append(args, "--rx", real)
+		}
+	}
+	cmd := exec.Command(exe, append(args, "--ro", "/etc/ld.so.cache", "--ro", granted, "--rw", writable, "--", exe, "-test.run=NoSuchTest")...)
 	cmd.Env = append(os.Environ(), "SANDBOX_PROBE=1", "PROBE_REPORT="+report, "PROBE_GRANTED="+filepath.Join(granted, "f"),
 		"PROBE_OUTSIDE="+filepath.Join(outside, "f"), "PROBE_WRITABLE="+writable, "PROBE_ADDR="+ln.Addr().String())
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -128,6 +132,80 @@ func TestLauncherRefusesWhatItCannotConfine(t *testing.T) {
 		var ee *exec.ExitError
 		if !errors.As(err, &ee) || ee.ExitCode() != 111 {
 			t.Errorf("%s: %v, want exit 111", name, err)
+		}
+	}
+}
+
+// A grant is a real path: a link that is there when the launcher opens it was made by a provider that runs already.
+func TestAGrantThatBecameALinkIsRefused(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, link := filepath.Join(base, "dir"), filepath.Join(base, "link")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	if fd, err := (grant{path: dir, real: true}).open(); err != nil {
+		t.Errorf("a directory: %v", err)
+	} else {
+		syscall.Close(fd)
+	}
+	for _, p := range []string{link, filepath.Join(link, ".")} {
+		if fd, err := (grant{path: p, real: true}).open(); err == nil {
+			syscall.Close(fd)
+			t.Errorf("%s is opened through a link", p)
+		} else if refusedBySystem(err) {
+			t.Errorf("%s: %v reads as a path that is not there, which is skipped", p, err)
+		}
+	}
+}
+
+// What is mounted below a directory that a provider may read is read-only for it too.
+func TestAMountBelowAGrantIsReadOnly(t *testing.T) {
+	if os.Getenv("SANDBOX_MOUNTS") == "" {
+		exe, _ := os.Executable()
+		cmd := exec.Command(exe, "-test.run=^TestAMountBelowAGrantIsReadOnly$", "-test.v")
+		cmd.Env = append(os.Environ(), "SANDBOX_MOUNTS=1")
+		cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWNS | syscall.CLONE_NEWUSER,
+			UidMappings: []syscall.SysProcIDMap{{ContainerID: 0, HostID: os.Getuid(), Size: 1}}, GidMappings: []syscall.SysProcIDMap{{ContainerID: 0, HostID: os.Getgid(), Size: 1}}}
+		out, err := cmd.CombinedOutput()
+		if len(out) == 0 && err != nil {
+			t.Skipf("no user namespaces here: %v", err)
+		}
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return
+	}
+	base := t.TempDir()
+	src, below, dst := filepath.Join(base, "src"), filepath.Join(base, "src", "below"), filepath.Join(base, "dst")
+	for _, d := range []string{src, below, dst} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""); err != nil {
+		t.Skipf("no mounts here: %v", err)
+	}
+	if err := syscall.Mount("tmpfs", below, "tmpfs", 0, ""); err != nil {
+		t.Skipf("no mounts here: %v", err)
+	}
+	defer syscall.Unmount(below, syscall.MNT_DETACH)
+	if err := syscall.Mount(src, dst, "", syscall.MS_BIND|syscall.MS_REC, ""); err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Unmount(dst, syscall.MNT_DETACH)
+	if err := bindAt(dst, dst, kindRO); err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Unmount(dst, syscall.MNT_DETACH)
+	for _, f := range []string{filepath.Join(dst, "f"), filepath.Join(dst, "below", "f")} {
+		if err := os.WriteFile(f, nil, 0o644); err == nil {
+			t.Errorf("%s can be written", f)
 		}
 	}
 }

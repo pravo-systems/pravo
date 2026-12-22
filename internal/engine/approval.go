@@ -198,8 +198,13 @@ func (n *ApprovalNeed) Standing(approvals []Approval, storers []string) (have in
 
 // Counted reports which approvals count toward need, by the key that signed: verified,
 // of a role that suffices, and not the key that stored the plan unless need allows it.
-// storers are the keys whose signature of the storing verified.
+// storers are the keys whose signature of the storing verified. When there is none, nobody
+// can say that an approval is not the author's own, and none counts: the author can delete
+// the signature from the store.
 func (n *ApprovalNeed) Counted(approvals []Approval, storers []string) (counted []Approval) {
+	if n.authorless(storers) {
+		return nil
+	}
 	seen := map[string]bool{}
 	for _, a := range approvals {
 		if a.Status != protect.SigVerified || seen[a.Key] || !a.Role.Allows(n.Role) {
@@ -214,6 +219,9 @@ func (n *ApprovalNeed) Counted(approvals []Approval, storers []string) (counted 
 	return counted
 }
 
+// authorless reports whether the need asks who stored the plan and no signature says it.
+func (n *ApprovalNeed) authorless(storers []string) bool { return !n.Self && len(storers) == 0 }
+
 // Why says why an approval does not count toward need, or "" when it does. storers are as
 // for Counted. An approval that is not verified is reported by its own status.
 func (n *ApprovalNeed) Why(a Approval, storers []string) string {
@@ -222,6 +230,8 @@ func (n *ApprovalNeed) Why(a Approval, storers []string) string {
 		return "its key is not in the readers file or its signature does not verify"
 	case !a.Role.Allows(n.Role):
 		return fmt.Sprintf("the policy needs %s and %s is %s", roleWords(n.Role), a.Signer, withArticle(a.Role))
+	case n.authorless(storers):
+		return "no valid signature says who stored this plan, and the policy does not let the key that stored it approve"
 	case !n.Self && slices.Contains(storers, a.Key):
 		return a.Signer + " stored this plan, and the policy does not let the key that stored it approve"
 	}
@@ -284,10 +294,8 @@ func (e *Engine) checkApprovals(ctx context.Context, need *ApprovalNeed) error {
 		return refused("the plan needs %s, and approvals are signatures: the state must be sealed with a readers file", ask)
 	}
 	ps := NewPlanStoreFor(e.State)
-	digest, err := ps.PlanDigest(ctx, e.planID)
-	if err != nil {
-		return err
-	}
+	// The approvals are of the plan that was loaded, not of what the store holds by now.
+	digest := e.planDigest
 	storers, err := ps.Storers(ctx, e.planID, digest, readers)
 	if err != nil {
 		return err
@@ -307,6 +315,9 @@ func (e *Engine) checkApprovals(ctx context.Context, need *ApprovalNeed) error {
 	msg := fmt.Sprintf("the plan %s needs %s and has %d", e.planID, ask, len(counted))
 	if len(have) > 0 {
 		msg += ": " + strings.Join(have, ", ")
+	}
+	if need.authorless(storers) {
+		return refused("%s. No valid signature says who stored the plan, so no approval counts: the key that stored it may not approve it. Store it again with pravo plan --store and have that plan approved.", msg)
 	}
 	if !need.Self {
 		msg += ". The key that stored the plan does not count."

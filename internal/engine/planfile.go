@@ -42,6 +42,8 @@ type PlanFile struct {
 	// Digest is the SHA-256 in hex of the bytes that this plan was parsed from, set by
 	// ReadPlanFile and by a PlanStore. An apply records it, so it is the plan that was run.
 	Digest string `json:"-"`
+	// signature is the signature of its author that a sealed plan file carries.
+	signature *PlanSignature
 	// Lineage of the state graph the plan was made against.
 	Lineage string `json:"lineage"`
 	// ConfigFingerprint digests every CUE file of the root.
@@ -271,18 +273,33 @@ func (e *Engine) SavePlan(path string, plan *Plan, tags []string, sysTags bool) 
 		return err
 	}
 	// A sealed state seals its plan files: they hold the values that the state seals.
+	// With roles the author signs the file, so that an apply can tell the plan of a writer.
 	if sl := e.State.Sealer(); sl != nil {
-		if data, err = sealPlanFile(sl, data); err != nil {
+		var sig *PlanSignature
+		if protect.RolesOn(e.Opts.Readers) {
+			if sig, err = NewPlanStoreFor(e.State).signPlan(data); err != nil {
+				return err
+			}
+		}
+		if data, err = sealPlanFile(sl, data, sig); err != nil {
 			return fmt.Errorf("sealing the plan file: %w", err)
 		}
 	}
 	return writeFile0600(path, data)
 }
 
-// sealPlanFile seals the plan file data in the envelope of a stored plan. The id is
-// the digest of the plan file, as it is for a stored plan.
-func sealPlanFile(sl state.Sealer, data []byte) ([]byte, error) {
-	return sealPlan(sl, digestID(data, planIDHex), data)
+// sealPlanFile seals the plan file data in the envelope of a stored plan, with the signature
+// of its author when sig is not nil. The id is the digest of the plan file, as it is for a
+// stored plan.
+func sealPlanFile(sl state.Sealer, data []byte, sig *PlanSignature) ([]byte, error) {
+	env, err := envelope(sl, digestID(data, planIDHex), data)
+	if err != nil {
+		return nil, err
+	}
+	if env.Signature = sig; sig != nil {
+		sig.ID = env.ID
+	}
+	return indentJSON(env)
 }
 
 // writeFile0600 writes a plan to a file that only its owner can read: it holds
@@ -365,6 +382,9 @@ func ReadPlanBytes(name string, data []byte, sl state.Sealer) (*PlanFile, error)
 	}
 	pf.Digest, pf.Sealed = PlanDigest(plain), sealed
 	if sealed {
+		if env, ok := asSealedPlan(data); ok {
+			pf.signature = env.Signature
+		}
 		pf.sealer = sl
 	}
 	return pf, nil

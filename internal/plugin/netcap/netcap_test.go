@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -240,5 +242,53 @@ func TestACallerWithoutTheTokenIsRefused(t *testing.T) {
 		if strings.HasPrefix(s.Name(), "network ") {
 			t.Errorf("a refused caller left the span %q", s.Name())
 		}
+	}
+}
+
+// With pins, a connection that is not opened goes on only when it is TLS to the host it was opened to: a provider that
+// refuses the certificate of the proxy does not get a pipe to whatever answers at that address.
+func TestASealedConnectionIsForItsHost(t *testing.T) {
+	c, _, up, _ := setup(t)
+	host := strings.TrimPrefix(up.URL, "https://")
+	c.Allow = func(h string) bool { return h == Pin(host) }
+	var told []string
+	c.OnSealed = func(h string) { told = append(told, h) }
+	c.mu.Lock()
+	c.blind[host] = true
+	c.mu.Unlock()
+	proxy, _ := url.Parse(strings.TrimPrefix(c.Env()[0], "HTTPS_PROXY="))
+	get := func(name string) error {
+		cl := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true,
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: name}}}
+		r, err := cl.Get(up.URL + "/x")
+		if err == nil {
+			r.Body.Close()
+		}
+		return err
+	}
+	if err := get(""); err != nil {
+		t.Errorf("the host itself: %v", err)
+	}
+	if err := get("other.example"); err == nil {
+		t.Error("the connection named another host and went through")
+	}
+	conn, err := net.Dial("tcp", proxy.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	pw, _ := proxy.User.Password()
+	cred := base64.StdEncoding.EncodeToString([]byte(proxy.User.Username() + ":" + pw))
+	_, _ = io.WriteString(conn, "CONNECT "+host+" HTTP/1.1\r\nHost: "+host+"\r\nProxy-Authorization: Basic "+cred+"\r\n\r\nGET / HTTP/1.1\r\nHost: other.example\r\n\r\n")
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	got, _ := io.ReadAll(conn)
+	if n := strings.Count(string(got), "HTTP/1."); n != 1 {
+		t.Errorf("plain text reached the host: %q", got)
+	}
+	if refused := c.Refused(); len(refused) != 2 {
+		t.Errorf("refused %v, want the other name and the connection without TLS", refused)
+	}
+	if len(told) != 0 {
+		t.Errorf("told again of %v", told)
 	}
 }

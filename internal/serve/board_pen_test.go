@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -47,9 +48,14 @@ log: $fake.#Resource.fake_file & {
 // penProject is the project of the board tests with cache.cue beside main.cue.
 func penProject(t *testing.T, board *BoardOptions) *project {
 	t.Helper()
+	return penProjectOf(t, cacheCUE, board)
+}
+
+func penProjectOf(t *testing.T, code string, board *BoardOptions) *project {
+	t.Helper()
 	dir := t.TempDir()
 	writeSpec(t, dir, specCUE)
-	if err := os.WriteFile(filepath.Join(dir, "cache.cue"), []byte(cacheCUE), 0o640); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "cache.cue"), []byte(code), 0o640); err != nil {
 		t.Fatal(err)
 	}
 	st, err := state.Open(filepath.Join(dir, "pravo.state"))
@@ -265,5 +271,59 @@ func TestBoardWritesNoChangeWithoutEdit(t *testing.T) {
 	}
 	if digestTree(t, p.dir) != before {
 		t.Fatal("the board changed the project directory without --edit")
+	}
+}
+
+// What the source of a node masks, the board masks too: a secret in a block or a nested attribute, one that only its name
+// tells, and one beside the resources.
+func TestBoardMasksASecretAtAnyDepth(t *testing.T) {
+	p := penProjectOf(t, cacheCUE+`
+_password: "pw-beside-it"
+
+deep: $fake.#Resource.fake_db & {
+	name:      "deep"
+	api_token: "tok-by-name"
+	settings: {region: "eu", key: "key-nested"}
+	rule: [{cidr: "10.0.0.0/8", pin: "pin-in-a-block"}]
+	zones: ["repeats pw-beside-it"]
+}
+`, &BoardOptions{Actor: "ada"})
+	secrets := []string{"pw-beside-it", "tok-by-name", "key-nested", "pin-in-a-block", "s3cret"}
+	clean := func(what, text string) {
+		t.Helper()
+		for _, s := range secrets {
+			if strings.Contains(text, s) {
+				t.Errorf("%s holds %s:\n%s", what, s, text)
+			}
+		}
+	}
+	e := editableOf(t, p, "deep")
+	raw, _ := json.Marshal(e)
+	clean("the form", string(raw))
+	if sort.Strings(e.Withheld); strings.Join(e.Withheld, ",") != "api_token,rule,settings,zones" {
+		t.Errorf("withheld %v", e.Withheld)
+	}
+	chk := boardCheckOf(t, p, BoardDraft{Edits: []BoardEdit{{Addr: "deep", Base: e.Base, Set: map[string]BoardValue{"name": {Text: strp("deeper")}}}}})
+	if chk.State != "valid" || len(chk.Files) != 1 || !strings.Contains(chk.Files[0].Text, `region: "eu"`) || !strings.Contains(chk.Files[0].Text, `"10.0.0.0/8"`) {
+		t.Fatalf("check: %+v", chk)
+	}
+	raw, _ = json.Marshal(chk)
+	clean("the check", string(raw))
+
+	m, err := p.srv.current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := BoardValue{Expr: `{region: "eu", key: "key-nested"}`}
+	told, err := p.srv.boardContext(m, &ChatBoard{Draft: BoardDraft{
+		Items: []BoardItem{{Label: "drawn", Type: "fake_db", Provider: "$fake", Values: map[string]BoardValue{"name": {Text: strp("drawn")}, "blob": {Text: strp("s3cret")}, "settings": block}}},
+		Edits: []BoardEdit{{Addr: "deep", Base: e.Base, Set: map[string]BoardValue{"settings": block, "port": {Expr: "1"}}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clean("the question", told)
+	if !strings.Contains(told, `"text":"drawn"`) || !strings.Contains(told, `"expr":"1"`) {
+		t.Errorf("the question lost what is not a secret: %s", told)
 	}
 }
