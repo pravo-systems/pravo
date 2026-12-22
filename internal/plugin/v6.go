@@ -168,6 +168,7 @@ func (p *v6) GetSchema(ctx context.Context) (*schema.ProviderSchema, Diagnostics
 	ps := &schema.ProviderSchema{
 		Provider: schema6(resp.Provider), ProviderMeta: schema6(resp.ProviderMeta),
 		Resources: map[string]*schema.Schema{}, DataSources: map[string]*schema.Schema{},
+		Optional: resp.ServerCapabilities.GetGetProviderSchemaOptional(),
 	}
 	if ps.Provider == nil {
 		ps.Provider = &schema.Schema{Block: &schema.Block{}}

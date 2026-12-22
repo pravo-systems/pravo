@@ -44,6 +44,7 @@ type ResolvedProvider struct {
 	// the executable is still to be compared with it: verifyBinary does, before the
 	// provider is started.
 	pinnedBinary string
+	digest       func() (string, error)
 	// Signer is the fingerprint of the key that signed the checksum list of the
 	// archive that was downloaded, and recordSigner says that the lock file may take it.
 	Signer       string
@@ -127,6 +128,9 @@ type Providers struct {
 	// once (pravo init) and not when the provider starts.
 	CompareInstalled bool
 
+	// digests holds the reads of the executables by path (digestOf).
+	digests map[string]func() (string, error)
+
 	// launch, when set, starts every provider in place of the binary on disk.
 	launch func(local string, rp *ResolvedProvider) (plugin.Provider, error)
 }
@@ -150,7 +154,7 @@ func NewProviders(root *config.Root, reg *registry.Client) *Providers {
 	return &Providers{
 		Root: root, Registry: reg, Resolved: map[string]*ResolvedProvider{},
 		schemas: map[string]*schema.ProviderSchema{}, instances: map[string]*instance{},
-		configured: map[string]error{}, Log: func(string) {},
+		configured: map[string]error{}, digests: map[string]func() (string, error){}, Log: func(string) {},
 	}
 }
 
@@ -356,19 +360,51 @@ func (m *Providers) checkBinary(lock *Lock, rp *ResolvedProvider, install bool) 
 		want = e.Hashes[BinaryHashKey(plat)]
 	}
 	rp.pinnedBinary = want
+	rp.digest = m.digestOf(rp.Path)
 	if m.CompareInstalled {
 		if err := rp.verifyBinary(); err != nil {
 			return err
 		}
 	}
 	if install && want == "" {
-		sum, err := hashFile(rp.Path)
+		sum, err := rp.digest()
 		if err != nil {
 			return fmt.Errorf("provider %s v%s: reading %s: %w", rp.Req.Source.Display(), rp.Version, rp.Path, err)
 		}
 		rp.BinaryHash, rp.recordBinary = sum, true
 	}
 	return nil
+}
+
+// digestOf returns what gives the digest of the executable at path. The file is
+// read once, by whoever asks first; the others wait for the answer.
+func (m *Providers) digestOf(path string) func() (string, error) {
+	d, ok := m.digests[path]
+	if !ok {
+		d = sync.OnceValues(func() (string, error) { return hashFile(path) })
+		m.digests[path] = d
+	}
+	return d
+}
+
+// ReadAhead starts reading the installed executables that lock pins, for a command
+// that is about to load the state and will then most likely start the providers.
+// An executable is still compared before it is run (verifyBinary), which waits for
+// the read. It is called before Resolve.
+func (m *Providers) ReadAhead(lock *Lock) {
+	if m.recording().Replaying() {
+		return
+	}
+	key := BinaryHashKey(registry.CurrentPlatform().String())
+	for _, req := range m.Root.Providers {
+		e, ok := lock.Providers[req.Source.String()]
+		if !ok || e.Hashes[key] == "" || req.Path != "" {
+			continue
+		}
+		if p, ok := m.Registry.FindInstalled(req.Source, e.Version); ok {
+			go m.digestOf(p)()
+		}
+	}
 }
 
 // verifyBinary compares the executable of r with the digest that the lock file
@@ -378,7 +414,7 @@ func (r *ResolvedProvider) verifyBinary() error {
 	if want == "" {
 		return nil
 	}
-	sum, err := hashFile(r.Path)
+	sum, err := r.digest()
 	if err != nil {
 		return fmt.Errorf("provider %s v%s: reading %s: %w", r.Req.Source.Display(), r.Version, r.Path, err)
 	}
@@ -567,11 +603,13 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 		return nil, err
 	}
 	plugin.SetInstance(p, m.instanceName(key))
-	if m.launch == nil && !rp.Reattached() && !m.recording().Replaying() {
+	if known := m.schemas[local]; m.launch == nil && !rp.Reattached() && !m.recording().Replaying() && (known == nil || !known.Optional) {
 		// The schema comes from the pack cache, but a provider built on the
 		// older plugin framework only learns its resource types from a
-		// GetProviderSchema call on its own process, as OpenTofu always makes.
-		// Without it "Resource Type Not Found" follows. The reply is not used.
+		// GetProviderSchema call on its own process. Without it "Resource Type
+		// Not Found" follows. A provider that does not need the call says so in
+		// its schema, and is spared it, as OpenTofu spares it: the reply of a
+		// large one is tens of megabytes. The reply is not used.
 		_, _, _ = p.GetSchema(ctx)
 	}
 	plog.Debug(ctx, "provider started", "provider", key, "version", rp.Version, "path", rp.Path)

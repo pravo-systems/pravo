@@ -173,6 +173,11 @@ func (w *Workspace) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	w.providers = engine.NewProviders(root, w.reg)
+	w.providers.Env = cfg.Env
+	if cfg.State == StateWrite && cfg.Schemas {
+		w.providers.ReadAhead(w.lock)
+	}
 	if cfg.State != StateNone {
 		if err := root.RequireState(); err != nil {
 			return engine.WithCode(engine.ExitInvalid, err)
@@ -205,8 +210,6 @@ func (w *Workspace) open(ctx context.Context) error {
 			}
 		}
 	}
-	w.providers = engine.NewProviders(root, w.reg)
-	w.providers.Env = cfg.Env
 	w.providers.Event = cfg.Event
 	w.providers.CompareInstalled = cfg.CompareInstalled
 	if cfg.Event != nil && cfg.Install {
