@@ -11,6 +11,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/token"
+	"github.com/cockroachdb/apd/v3"
 )
 
 // PathFill is a value to unify into a configuration at Path.
@@ -202,6 +203,11 @@ func goLiteral(x any) (e ast.Expr, ok bool) {
 			return nil, false
 		}
 		return numberLiteral(token.INT, x.String()), true
+	case *apd.Decimal:
+		if x == nil {
+			return nil, false
+		}
+		return numberLiteral(token.FLOAT, x.Text('G')), true
 	case []any:
 		l := &ast.ListLit{}
 		for _, v := range x {

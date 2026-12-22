@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/cockroachdb/apd/v3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/pravo-systems/pravo/internal/convert"
@@ -158,8 +159,10 @@ func ToData(v tftypes.Value) any {
 	if err != nil {
 		return Unknown
 	}
-	if n, ok := g.(json.Number); ok {
-		return n
+	if d, ok := g.(*apd.Decimal); ok {
+		// A number in the document as well, which a big.Float or a decimal is not: they
+		// are written as strings.
+		return json.Number(d.Text('G'))
 	}
 	return g
 }

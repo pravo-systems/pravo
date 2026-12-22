@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"github.com/cockroachdb/apd/v3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/pravo-systems/pravo/internal/schema"
@@ -20,8 +21,9 @@ import (
 var ErrUnknown = errors.New("value contains unknowns")
 
 // ToGo converts a fully known tftypes value to plain Go data suitable for
-// filling into CUE (nil for null, string, *big.Int or *big.Float, bool,
-// []any, map[string]any).
+// filling into CUE (nil for null, string, *big.Int, *apd.Decimal for a number
+// with a fraction, bool, []any, map[string]any). CUE keeps every digit of a
+// decimal, and ten of a big.Float.
 func ToGo(v tftypes.Value) (any, error) { return toGo(v, false) }
 
 func toGo(v tftypes.Value, jsonNumbers bool) (any, error) {
@@ -51,7 +53,8 @@ func toGo(v tftypes.Value, jsonNumbers bool) (any, error) {
 			i, _ := f.Int(nil)
 			return i, nil
 		}
-		return &f, nil
+		d, _, err := apd.NewFromString(f.Text('g', -1))
+		return d, err
 	case t.Is(tftypes.List{}), t.Is(tftypes.Set{}), t.Is(tftypes.Tuple{}):
 		var elems []tftypes.Value
 		if err := v.As(&elems); err != nil {
@@ -270,17 +273,33 @@ func alignSet(cfg []cue.Value, st []tftypes.Value) []tftypes.Value {
 	return out
 }
 
+// sameScalar reports whether the concrete value c is what the provider returned as
+// e. Numbers are compared as numbers, whatever they are written as.
+func sameScalar(c cue.Value, e tftypes.Value) bool {
+	sg, err := ToGo(e)
+	if err != nil {
+		return false
+	}
+	if _, ok := sg.(*apd.Decimal); ok && c.Kind()&cue.NumberKind != 0 {
+		// The provider was sent the number of the specification as a float64 (Converter).
+		var f big.Float
+		n, err := c.Float64()
+		if err != nil || e.As(&f) != nil {
+			return false
+		}
+		returned, _ := f.Float64()
+		return n == returned
+	}
+	var g any
+	return c.Decode(&g) == nil && fmt.Sprint(g) == fmt.Sprint(sg)
+}
+
 func setElemMatches(c cue.Value, e tftypes.Value) bool {
 	if c.Kind() != cue.StructKind {
 		if !IsConcrete(c) {
 			return false
 		}
-		var g any
-		if c.Decode(&g) != nil {
-			return false
-		}
-		sg, err := ToGo(e)
-		return err == nil && fmt.Sprint(g) == fmt.Sprint(sg)
+		return sameScalar(c, e)
 	}
 	var m map[string]tftypes.Value
 	if e.As(&m) != nil {
@@ -303,9 +322,7 @@ func setElemMatches(c cue.Value, e tftypes.Value) bool {
 		if !ok || sv.IsNull() || !sv.IsKnown() {
 			return false
 		}
-		var g any
-		sg, err := ToGo(sv)
-		if f.Decode(&g) != nil || err != nil || fmt.Sprint(g) != fmt.Sprint(sg) {
+		if !sameScalar(f, sv) {
 			return false
 		}
 		matched = true
