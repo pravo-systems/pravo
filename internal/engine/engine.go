@@ -174,6 +174,11 @@ type cueState struct {
 	// filled says that current has had fills applied: it is no longer the
 	// specification as the root loaded it.
 	filled bool
+	// settled holds every fill that is in current: current is the specification
+	// with these unified into it in one step. See settleAllLocked.
+	settled []convert.PathFill
+	// ranks holds the place of each task among the declarations.
+	ranks map[string]int
 	// inert is the memo of the reference analysis during buildGraph.
 	inert        map[string]convert.InertField
 	pending      map[string]*pendingFill
@@ -192,6 +197,9 @@ type cueState struct {
 	// fastFills counts the task bodies that were made from pending fills leaf by
 	// leaf; see fromPending.
 	fastFills int
+	// worked holds the bodies that were made for a check and that no task has
+	// taken yet; see bodyWith.
+	worked map[string]workedBody
 	// fieldSrc holds the declaration of each task as the specification wrote it,
 	// before any fill was unified; externalReads, readersOf and nameTasks are
 	// worked out from the specification once. See fastfill.go.
@@ -413,7 +421,7 @@ func (e *Engine) checkReplace() error {
 // whose resource was removed from the specification has no lifecycle to read
 // and is destroyed.
 func (e *Engine) checkDestroy() error {
-	e.current, e.filled = e.Value, false
+	e.unfillLocked()
 	if _, err := e.buildGraph(); err != nil {
 		return err
 	}

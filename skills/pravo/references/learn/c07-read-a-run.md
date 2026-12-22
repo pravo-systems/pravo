@@ -73,7 +73,7 @@ pravo apply
       2 engine
      17 phase
       1 pravo
-     18 provider
+     16 provider
       4 resource
      15 setup
      31 state
@@ -93,7 +93,6 @@ Output:
       2 resource note
       2 provider ApplyResourceChange
       2 provider ConfigureProvider
-      2 provider GetSchema
       4 provider PlanResourceChange
       1 provider ReadResource
       1 provider UpgradeResourceState

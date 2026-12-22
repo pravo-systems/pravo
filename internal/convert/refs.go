@@ -139,15 +139,31 @@ func AnalyseWith(v cue.Value, resolve Resolver, self *cue.Path) RefInfo {
 // values, a field built from it is concrete, and only the chain of references
 // still says where the value came from.
 func analyse(v cue.Value, resolve Resolver, self *cue.Path, deep bool) RefInfo {
+	if AuditAnalysis != nil {
+		short, full := analyseValue(v, resolve, self, deep, false), analyseValue(v, resolve, self, deep, true)
+		AuditAnalysis(v, short, full)
+		return short
+	}
+	return analyseValue(v, resolve, self, deep, false)
+}
+
+// AuditAnalysis, when a test sets it, is given what every analysis finds with its
+// shortcuts and what the same analysis finds without them. The two are equal.
+var AuditAnalysis func(v cue.Value, short, full RefInfo)
+
+func analyseValue(v cue.Value, resolve Resolver, self *cue.Path, deep, full bool) RefInfo {
+	if !full && inert(v) {
+		return RefInfo{}
+	}
 	if resolve == nil {
 		resolve = ResolverFunc(func(cue.Path) (cue.Path, cue.Path, bool) { return cue.Path{}, cue.Path{}, false })
 	}
 	a := &analysis{
-		resolve: resolve, self: self, deep: deep,
+		resolve: resolve, self: self, deep: deep, full: full,
 		seen: map[string]bool{}, tasks: map[string]bool{}, aliasSeen: map[string]bool{},
 		scanned: map[ast.Node]bool{}, letSeen: map[letRead]bool{}, loopSeen: map[*ast.ForClause]bool{},
 	}
-	if m, ok := resolve.(Memo); ok {
+	if m, ok := resolve.(Memo); ok && !full {
 		a.inert = m.InertFields()
 	}
 	a.loops, _ = resolve.(LoopReader)
@@ -155,11 +171,76 @@ func analyse(v cue.Value, resolve Resolver, self *cue.Path, deep bool) RefInfo {
 	return a.info
 }
 
+// inert reports whether v is one field written with nothing in it that can refer
+// to anything: arn: __string | null, tags_all: {[string]: __string} | null. Most
+// attributes of a body are left as the generated package declares them, and a
+// value like that names no task and no other field, so no walk of it finds one.
+//
+// The source of a value that several fields make is that of its result, which is
+// a field when the result is an error; such a value is never inert.
+func inert(v cue.Value) bool {
+	f, ok := v.Source().(*ast.Field)
+	return ok && inertLabel(f.Label) && inertSyntax(f.Value) && v.Err() == nil
+}
+
+// inertSyntax reports whether n is built from literals and from the names that
+// CUE predeclares and nothing can shadow (__string, not string).
+func inertSyntax(n ast.Node) bool {
+	switch x := n.(type) {
+	case *ast.BasicLit:
+		return true
+	case *ast.Ident:
+		return x.Node == nil && x.Scope == nil && strings.HasPrefix(x.Name, "__")
+	case *ast.ParenExpr:
+		return inertSyntax(x.X)
+	case *ast.UnaryExpr:
+		return inertSyntax(x.X)
+	case *ast.BinaryExpr:
+		return inertSyntax(x.X) && inertSyntax(x.Y)
+	case *ast.Ellipsis:
+		return x.Type == nil || inertSyntax(x.Type)
+	case *ast.ListLit:
+		for _, e := range x.Elts {
+			if !inertSyntax(e) {
+				return false
+			}
+		}
+		return true
+	case *ast.StructLit:
+		for _, d := range x.Elts {
+			f, ok := d.(*ast.Field)
+			if !ok || !inertLabel(f.Label) || !inertSyntax(f.Value) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// inertLabel is inertSyntax for the label of a field.
+func inertLabel(l ast.Label) bool {
+	switch x := l.(type) {
+	case *ast.Ident, *ast.BasicLit:
+		return true
+	case *ast.ListLit:
+		// The pattern of {[string]: __string}, as the generated packages write it.
+		if len(x.Elts) != 1 {
+			return false
+		}
+		id, ok := x.Elts[0].(*ast.Ident)
+		return ok && id.Name == "string" && id.Node == nil && id.Scope == nil || inertSyntax(x.Elts[0])
+	}
+	return false
+}
+
 // analysis is one walk of analyse: what it found, and what it has visited.
 type analysis struct {
 	resolve Resolver
 	self    *cue.Path
 	deep    bool
+	// full takes no shortcut (AuditAnalysis).
+	full bool
 
 	info RefInfo
 	// seen holds the references and the followed fields that were read, tasks and
@@ -302,7 +383,7 @@ func (a *analysis) scanLetAt(lc *ast.LetClause, sels []cue.Selector) {
 // them, so that a container among them is not a reference to all of its
 // tasks.
 func (a *analysis) walk(v cue.Value, depth int, nav bool) {
-	if depth > 64 {
+	if depth > 64 || !a.full && inert(v) {
 		return
 	}
 	// A name bound by a let is not a path in the specification: the value
@@ -339,6 +420,11 @@ func (a *analysis) walk(v cue.Value, depth int, nav bool) {
 	isRef := root.Exists() && len(p.Selectors()) > 0
 	if isRef {
 		a.reference(root, p, depth, nav)
+		// The operands of net.id or of ports["z"] are net and ports, which name no
+		// task that the whole path does not name.
+		if !a.full && staticReference(v.Source()) {
+			return
+		}
 	}
 	op, args := v.Expr()
 	if op == cue.NoOp {
@@ -364,6 +450,21 @@ func (a *analysis) walk(v cue.Value, depth int, nav bool) {
 	for _, arg := range args {
 		a.walk(arg, depth+1, isRef)
 	}
+}
+
+// staticReference reports whether src is a name followed by selectors that are all
+// names or literals, or the value of a field that is one. A name that a for clause
+// binds is none: the tasks that the variable stands for are found where it is bound.
+func staticReference(src ast.Node) bool {
+	if f, ok := src.(*ast.Field); ok {
+		src = f.Value
+	}
+	e, ok := src.(ast.Expr)
+	if !ok {
+		return false
+	}
+	head, _, dyn := refChain(e)
+	return head != nil && len(dyn) == 0 && forClauseOf(head) == nil
 }
 
 // reference reads the reference to p under root, once: a task, or a plain field.
@@ -475,7 +576,7 @@ func dependencies(v cue.Value, self cue.Path, resolve Resolver, deep bool) (deps
 	}
 	var visit func(v cue.Value, depth int)
 	visit = func(v cue.Value, depth int) {
-		if depth > 32 {
+		if depth > 32 || inert(v) {
 			return
 		}
 		info := analyse(v, resolve, &self, deep)

@@ -49,7 +49,8 @@ type packIndex struct {
 	ListResources map[string]packRange `json:"list_resources,omitempty"`
 	// ShadowsBuiltins is what shadowsBuiltins says of the whole schema, which the
 	// generated CUE depends on and which would otherwise need every type.
-	ShadowsBuiltins bool `json:"shadows_builtins,omitempty"`
+	ShadowsBuiltins bool   `json:"shadows_builtins,omitempty"`
+	Call            string `json:"call,omitempty"`
 }
 
 // kind says which set of types a name is in.
@@ -206,6 +207,7 @@ func (p *ProviderSchema) MarshalPack() ([]byte, error) {
 		}
 	}
 	idx.ShadowsBuiltins = shadowsBuiltins(p)
+	idx.Call = p.Call
 	head, err := json.Marshal(idx)
 	if err != nil {
 		return nil, err
@@ -263,6 +265,7 @@ func OpenPack(path string) (*ProviderSchema, error) {
 	}
 	p := &ProviderSchema{
 		CacheVersion: l.index.CacheVersion,
+		Call:         l.index.Call,
 		Resources:    map[string]*Schema{}, DataSources: map[string]*Schema{},
 		Ephemerals: map[string]*Schema{}, Functions: map[string]*Function{},
 		ListResources: map[string]*Schema{},

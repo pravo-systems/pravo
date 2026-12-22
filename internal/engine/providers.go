@@ -44,6 +44,7 @@ type ResolvedProvider struct {
 	// the executable is still to be compared with it: verifyBinary does, before the
 	// provider is started.
 	pinnedBinary string
+	digest       func() (string, error)
 	// Signer is the fingerprint of the key that signed the checksum list of the
 	// archive that was downloaded, and recordSigner says that the lock file may take it.
 	Signer       string
@@ -123,6 +124,14 @@ type Providers struct {
 	// ephemeral values.
 	ConfigConvert func(key string, blk *schema.Block) (tftypes.Value, error)
 
+	// Init is set by the commands that ready the providers for the others (pravo
+	// init). They compare each installed executable with the lock file at once, where
+	// the others do when the provider starts, and complete the cached schemas.
+	Init bool
+
+	// digests holds the reads of the executables by path (digestOf).
+	digests map[string]func() (string, error)
+
 	// launch, when set, starts every provider in place of the binary on disk.
 	launch func(local string, rp *ResolvedProvider) (plugin.Provider, error)
 }
@@ -146,7 +155,7 @@ func NewProviders(root *config.Root, reg *registry.Client) *Providers {
 	return &Providers{
 		Root: root, Registry: reg, Resolved: map[string]*ResolvedProvider{},
 		schemas: map[string]*schema.ProviderSchema{}, instances: map[string]*instance{},
-		configured: map[string]error{}, Log: func(string) {},
+		configured: map[string]error{}, digests: map[string]func() (string, error){}, Log: func(string) {},
 	}
 }
 
@@ -337,7 +346,7 @@ func BinaryHashKey(plat string) string { return "binary:" + plat }
 
 // checkBinary compares the executable of rp with the digest that the lock file
 // holds for it, and takes the digest for the lock when it holds none and the
-// command may write it (init). A command that installs nothing leaves the
+// command may write it (one that installs). A command other than init leaves the
 // comparison to verifyBinary, which runs before the provider is started: the
 // executable of a large provider is most of a gigabyte, and a command that
 // starts no provider (one that takes the schema from the cache and reads no
@@ -352,20 +361,52 @@ func (m *Providers) checkBinary(lock *Lock, rp *ResolvedProvider, install bool) 
 		want = e.Hashes[BinaryHashKey(plat)]
 	}
 	rp.pinnedBinary = want
-	if !install {
-		return nil
+	rp.digest = m.digestOf(rp.Path)
+	if m.Init {
+		if err := rp.verifyBinary(); err != nil {
+			return err
+		}
 	}
-	if err := rp.verifyBinary(); err != nil {
-		return err
-	}
-	if want == "" {
-		sum, err := hashFile(rp.Path)
+	if install && want == "" {
+		sum, err := rp.digest()
 		if err != nil {
 			return fmt.Errorf("provider %s v%s: reading %s: %w", rp.Req.Source.Display(), rp.Version, rp.Path, err)
 		}
 		rp.BinaryHash, rp.recordBinary = sum, true
 	}
 	return nil
+}
+
+// digestOf returns what gives the digest of the executable at path. The file is
+// read once, by whoever asks first; the others wait for the answer.
+func (m *Providers) digestOf(path string) func() (string, error) {
+	d, ok := m.digests[path]
+	if !ok {
+		d = sync.OnceValues(func() (string, error) { return hashFile(path) })
+		m.digests[path] = d
+	}
+	return d
+}
+
+// ReadAhead starts reading the installed executables that lock pins, for a command
+// that is about to load the state and will then most likely start the providers.
+// An executable is still compared before it is run (verifyBinary), which waits for
+// the read. It is called before Resolve.
+func (m *Providers) ReadAhead(lock *Lock) {
+	if m.recording().Replaying() {
+		return
+	}
+	key := BinaryHashKey(registry.CurrentPlatform().String())
+	for _, req := range m.Root.Providers {
+		e, ok := lock.Providers[req.Source.String()]
+		if !ok || e.Hashes[key] == "" || req.Path != "" {
+			continue
+		}
+		if p, ok := m.Registry.FindInstalled(req.Source, e.Version); ok {
+			read := m.digestOf(p)
+			go func() { _, _ = read() }()
+		}
+	}
 }
 
 // verifyBinary compares the executable of r with the digest that the lock file
@@ -375,7 +416,7 @@ func (r *ResolvedProvider) verifyBinary() error {
 	if want == "" {
 		return nil
 	}
-	sum, err := hashFile(r.Path)
+	sum, err := r.digest()
 	if err != nil {
 		return fmt.Errorf("provider %s v%s: reading %s: %w", r.Req.Source.Display(), r.Version, r.Path, err)
 	}
@@ -486,7 +527,9 @@ func (m *Providers) loadSchema(ctx context.Context, local string) (*schema.Provi
 		jsonPath := m.Registry.SchemaCachePath(rp.Req.Source, rp.Version)
 		began := time.Now()
 		// The pack is opened and its types are read when they are first asked for.
-		if s, err := schema.OpenPack(packPath); err == nil {
+		// A cache that does not say whether the provider needs the call when it starts
+		// is one of an earlier pravo: init, which readies the providers, asks again.
+		if s, err := schema.OpenPack(packPath); err == nil && (s.Call != "" || !m.Init) {
 			plog.Debug(ctx, "schema from the cache", "provider", local, "path", packPath, "took", time.Since(began).Round(time.Millisecond))
 			m.mu.Lock()
 			m.schemas[local] = s
@@ -496,7 +539,7 @@ func (m *Providers) loadSchema(ctx context.Context, local string) (*schema.Provi
 		// A cache that an earlier pravo wrote is a JSON file. It is read whole, and
 		// written as a pack so that the next run does not.
 		if data, err := os.ReadFile(jsonPath); err == nil {
-			if s, err := schema.Unmarshal(data); err == nil {
+			if s, err := schema.Unmarshal(data); err == nil && (s.Call != "" || !m.Init) {
 				plog.Debug(ctx, "schema from the cache", "provider", local, "path", jsonPath, "bytes", len(data), "took", time.Since(began).Round(time.Millisecond))
 				writePack(packPath, s)
 				m.mu.Lock()
@@ -564,17 +607,33 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 		return nil, err
 	}
 	plugin.SetInstance(p, m.instanceName(key))
-	if m.launch == nil && !rp.Reattached() && !m.recording().Replaying() {
-		// The schema comes from the pack cache, but a provider built on the
-		// older plugin framework only learns its resource types from a
-		// GetProviderSchema call on its own process, as OpenTofu always makes.
-		// Without it "Resource Type Not Found" follows. The reply is not used.
-		_, _, _ = p.GetSchema(ctx)
+	if m.asksSchema(local, rp) {
+		// The reply is used only for whether the call was needed: a cache that does not
+		// say it is written again.
+		s, diags, err := p.GetSchema(ctx)
+		if known := m.schemas[local]; err == nil && diags.Err() == nil && known != nil && known.Call == "" && m.recording().Record == "" {
+			s.Sort()
+			writePack(m.Registry.SchemaPackPath(rp.Req.Source, rp.Version), s)
+		}
 	}
 	plog.Debug(ctx, "provider started", "provider", key, "version", rp.Version, "path", rp.Path)
 	inst = &instance{p: m.guard(p, local), key: key, reattached: rp.Reattached()}
 	m.instances[key] = inst
 	return inst, nil
+}
+
+// asksSchema reports whether a provider that was just started is asked for its
+// schema although pravo has it. One built on the older plugin framework only learns
+// its resource types from a GetProviderSchema call on its own process, and without
+// it "Resource Type Not Found" follows. A provider that does not need the call says
+// so in its schema and is spared it, as OpenTofu spares it: the reply of a large one
+// is tens of megabytes. m.mu is held.
+func (m *Providers) asksSchema(local string, rp *ResolvedProvider) bool {
+	if m.launch != nil || rp.Reattached() || m.recording().Replaying() {
+		return false
+	}
+	known := m.schemas[local]
+	return known == nil || known.Call != schema.CallOptional
 }
 
 // guard returns p as a provider whose answers hold no write-only value.

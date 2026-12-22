@@ -231,7 +231,7 @@ func (e *Engine) prepareProvider(ctx context.Context, key string) (func(), error
 
 func (e *Engine) fillInputsOf(ctx context.Context, keys map[string]bool) error {
 	e.cueMu.Lock()
-	e.current, e.seeded = e.Value, false
+	e.unfillLocked()
 	e.providerDeps = e.providerDepsOf()
 	e.cueMu.Unlock()
 	reads := false

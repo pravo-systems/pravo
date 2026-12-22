@@ -76,6 +76,22 @@ type Schema struct {
 // older caches lack; stale caches are refetched from the provider.
 const CacheVersion = 4
 
+// What ProviderSchema.Call holds. A provider that serves without having been asked
+// for its schema first announces the server capability get_provider_schema_optional.
+// One that does not may learn its types only from that call.
+const (
+	CallOptional = "optional"
+	CallNeeded   = "needed"
+)
+
+// CallOf is what ProviderSchema.Call holds for a provider that announces optional.
+func CallOf(optional bool) string {
+	if optional {
+		return CallOptional
+	}
+	return CallNeeded
+}
+
 // ProviderSchema is everything pravo needs to know about a provider.
 type ProviderSchema struct {
 	CacheVersion int                  `json:"cache_version,omitempty"`
@@ -89,6 +105,11 @@ type ProviderSchema struct {
 	// discovery asks to list. The schema of one is the scope that a discovery of
 	// it can set.
 	ListResources map[string]*Schema `json:"list_resources,omitempty"`
+
+	// Call says whether the provider has to be asked for its schema each time it
+	// starts: CallOptional or CallNeeded. It is empty in a cache that an earlier
+	// pravo wrote.
+	Call string `json:"call,omitempty"`
 
 	// lazy is the pack that the types are read from when the schema was opened
 	// with OpenPack; the maps then hold the types that were asked for. Read the

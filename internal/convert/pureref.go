@@ -82,6 +82,9 @@ func (w *pureWalk) hit(info RefInfo) bool {
 // walk visits the value at rel in the body. It is false when the value depends
 // on a pending task in a way that is not a plain reference.
 func (w *pureWalk) walk(v cue.Value, rel []cue.Selector) bool {
+	if inert(v) {
+		return true
+	}
 	switch v.IncompleteKind() {
 	case cue.StructKind:
 		if !containerFree(v, w.self, w.resolve, w.pending, w.hit) {
@@ -130,8 +133,10 @@ func (w *pureWalk) leaf(v cue.Value, rel []cue.Selector) bool {
 	}
 	var item cue.Value
 	count := 0
-	for _, c := range conjuncts(v) {
-		if !w.hit(analyse(c, w.resolve, &w.self, true)) {
+	cs := conjuncts(v)
+	for _, cj := range cs {
+		c := cj.Value
+		if len(cs) > 1 && !w.hit(analyse(c, w.resolve, &w.self, true)) {
 			continue
 		}
 		if w.keys != nil && !w.hit(analyse(c, w.keys, &w.self, true)) {
@@ -214,14 +219,21 @@ func loopLeaf(item cue.Value, self cue.Path, resolve Resolver) (LeafRef, bool) {
 	return LeafRef{Task: tasks[0], Attr: sels}, true
 }
 
+// conjunct is one of the values that a value is the unification of, with the
+// operator of its expression.
+type conjunct struct {
+	cue.Value
+	op cue.Op
+}
+
 // conjuncts lists what a value is the unification of: the arguments of &,
 // at any depth, or the value itself.
-func conjuncts(v cue.Value) []cue.Value {
+func conjuncts(v cue.Value) []conjunct {
 	op, args := v.Expr()
 	if op != cue.AndOp {
-		return []cue.Value{v}
+		return []conjunct{{v, op}}
 	}
-	var out []cue.Value
+	var out []conjunct
 	for _, a := range args {
 		out = append(out, conjuncts(a)...)
 	}
@@ -233,7 +245,8 @@ func conjuncts(v cue.Value) []cue.Value {
 // comprehension or a condition that reads one, and not by embedding anything. The
 // fields of it are looked at on their own.
 func containerFree(v cue.Value, self cue.Path, resolve Resolver, pending func(cue.Path) bool, hit func(RefInfo) bool) bool {
-	for _, c := range conjuncts(v) {
+	for _, cj := range conjuncts(v) {
+		c := cj.Value
 		if root, p := c.ReferencePath(); root.Exists() && len(p.Selectors()) > 0 {
 			// A struct that is a reference stands for what it refers to.
 			if hit(analyse(c, resolve, &self, true)) {
@@ -241,8 +254,7 @@ func containerFree(v cue.Value, self cue.Path, resolve Resolver, pending func(cu
 			}
 			continue
 		}
-		op, _ := c.Expr()
-		if op != cue.NoOp {
+		if cj.op != cue.NoOp {
 			// A call, a disjunction, an operator: any of them may be built from
 			// a task.
 			if hit(analyse(c, resolve, &self, true)) {
@@ -322,7 +334,7 @@ func ExternalReads(root cue.Value, isTask, holdsTask func(cue.Path) bool, resolv
 			}
 			for _, c := range conjuncts(v) {
 				if r, rp := c.ReferencePath(); r.Exists() && len(rp.Selectors()) > 0 {
-					for _, t := range SourceTasks(c, cue.Path{}, resolve) {
+					for _, t := range SourceTasks(c.Value, cue.Path{}, resolve) {
 						reads[t.String()] = true
 					}
 				}

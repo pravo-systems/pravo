@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -150,8 +151,9 @@ type memoState struct {
 	lazy      map[string]*lazyFill
 	// lazyAll is set while fillLazyAllLocked runs.
 	lazyAll bool
-	// shapeInert is the memo of the analysis of the shapes (shapeResolver).
-	// cueMu guards it.
+	// leaves is the memo of bodyRefsLocked, and shapeInert the one of its
+	// analysis (shapeResolver). cueMu guards both.
+	leaves     map[string]leafRefs
 	shapeInert map[string]convert.InertField
 	// shadowing is set while a body is worked out to check the memo, with
 	// everything it changes put back after. cueMu guards it.
@@ -342,10 +344,7 @@ func (e *Engine) shapeLocked(r *config.Resource) *bodyShape {
 	if !v.Exists() {
 		return s
 	}
-	if e.shapeInert == nil {
-		e.shapeInert = map[string]convert.InertField{}
-	}
-	refs, ok := convert.BodyRefs(v, r.Path, shapeResolver{taskResolver{e}})
+	refs, ok := e.bodyRefsLocked(r)
 	if !ok {
 		return s
 	}
@@ -382,6 +381,34 @@ func (e *Engine) shapeLocked(r *config.Resource) *bodyShape {
 	s.fp = e.hk(append(parts, raw, s.static)...)
 	s.ok = true
 	return s
+}
+
+// leafRefs is what convert.BodyRefs says of the body of a task as loaded.
+type leafRefs struct {
+	refs []convert.LeafRef
+	ok   bool
+}
+
+// bodyRefsLocked is convert.BodyRefs for the body of r as the specification
+// gives it. What it says holds whatever the tasks compute, so it is worked out
+// once for the engine. The caller holds cueMu.
+func (e *Engine) bodyRefsLocked(r *config.Resource) ([]convert.LeafRef, bool) {
+	addr := r.Address()
+	if l, done := e.leaves[addr]; done {
+		return l.refs, l.ok
+	}
+	if e.leaves == nil {
+		e.leaves = map[string]leafRefs{}
+	}
+	if e.shapeInert == nil {
+		e.shapeInert = map[string]convert.InertField{}
+	}
+	var l leafRefs
+	if v := e.atRoot(r.Path); v.Exists() {
+		l.refs, l.ok = convert.BodyRefs(v, r.Path, shapeResolver{taskResolver{e}})
+	}
+	e.leaves[addr] = l
+	return l.refs, l.ok
 }
 
 // shapeResolver is the resolver of the engine with a memo of its own for the
@@ -901,6 +928,7 @@ func (e *Engine) shadowCheck(r *config.Resource, p *resourcePlan, keep bool) str
 type savedCue struct {
 	current      cue.Value
 	filled       bool
+	settled      []convert.PathFill
 	pending      map[string]*pendingFill
 	pendingOrder []string
 	refused      error
@@ -913,7 +941,7 @@ type savedCue struct {
 
 // saveCue copies what restoreCue puts back. The caller holds cueMu.
 func (e *Engine) saveCue() savedCue {
-	s := savedCue{current: e.current, filled: e.filled, pendingOrder: append([]string(nil), e.pendingOrder...), refused: e.refused,
+	s := savedCue{current: e.current, filled: e.filled, settled: slices.Clip(e.settled), pendingOrder: append([]string(nil), e.pendingOrder...), refused: e.refused,
 		seeded: e.seeded, settles: e.settles, fastFills: e.fastFills, lazy: maps.Clone(e.lazy)}
 	if e.pending != nil {
 		s.pending = make(map[string]*pendingFill, len(e.pending))
@@ -930,6 +958,7 @@ func (e *Engine) saveCue() savedCue {
 
 func (e *Engine) restoreCue(s savedCue) {
 	e.current, e.filled, e.pending, e.pendingOrder, e.refused = s.current, s.filled, s.pending, s.pendingOrder, s.refused
+	e.settled, e.worked = s.settled, nil
 	e.seeded, e.settles, e.fastFills, e.lazy = s.seeded, s.settles, s.fastFills, s.lazy
 	e.iterMu.Lock()
 	e.iterated = s.iterated

@@ -60,6 +60,11 @@ type Config struct {
 
 	// Install allows downloading providers that are missing.
 	Install bool
+	// Init readies the providers for later commands, as pravo init does: every
+	// installed executable is compared with the lock file when the workspace opens, and
+	// a cached schema that an earlier pravo wrote is completed. Without it a provider
+	// is compared before it is started, and one that is never started is not read.
+	Init bool
 	// Upgrade ignores the lock file when choosing provider versions.
 	Upgrade bool
 	// Schemas fetches the schemas of the providers and unifies them into the
@@ -169,6 +174,11 @@ func (w *Workspace) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	w.providers = engine.NewProviders(root, w.reg)
+	w.providers.Env = cfg.Env
+	if cfg.State == StateWrite && cfg.Schemas {
+		w.providers.ReadAhead(w.lock)
+	}
 	if cfg.State != StateNone {
 		if err := root.RequireState(); err != nil {
 			return engine.WithCode(engine.ExitInvalid, err)
@@ -201,9 +211,8 @@ func (w *Workspace) open(ctx context.Context) error {
 			}
 		}
 	}
-	w.providers = engine.NewProviders(root, w.reg)
-	w.providers.Env = cfg.Env
 	w.providers.Event = cfg.Event
+	w.providers.Init = cfg.Init
 	if cfg.Event != nil && cfg.Install {
 		cfg.Event(Event{Kind: "init", Phase: "start", Total: len(root.Providers), View: true})
 	}

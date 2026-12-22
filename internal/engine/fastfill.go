@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -60,6 +62,7 @@ func (e *Engine) fromPending(r *config.Resource, deps []string) (cue.Value, bool
 	if !ok {
 		return cue.Value{}, false
 	}
+	delete(e.worked, r.Address())
 	e.fastFills++
 	return v, true
 }
@@ -187,12 +190,20 @@ func (e *Engine) bodyWith(r *config.Resource) (cue.Value, bool) {
 		_, ok = e.pending[t.Address()]
 		return ok
 	}
-	refs, ok := convert.PureRefs(body, r.Path, e.resolver(), isPending)
+	refs, ok := e.pureRefs(r, body, isPending)
 	if !ok {
 		return e.scopeEval(r, isPending)
 	}
-	for _, ref := range refs {
-		pf := e.pending[e.byPath[ref.Task.String()].Address()]
+	reads := make([]*pendingFill, len(refs))
+	for i, ref := range refs {
+		reads[i] = e.pending[e.byPath[ref.Task.String()].Address()]
+	}
+	addr := r.Address()
+	if w, ok := e.worked[addr]; ok && w.settles == e.settles && slices.Equal(w.reads, reads) {
+		return w.body, true
+	}
+	for i, ref := range refs {
+		pf := reads[i]
 		if !pf.body.Exists() {
 			return cue.Value{}, false
 		}
@@ -205,7 +216,82 @@ func (e *Engine) bodyWith(r *config.Resource) (cue.Value, bool) {
 	if body.Validate() != nil {
 		return cue.Value{}, false
 	}
+	if e.worked == nil {
+		e.worked = map[string]workedBody{}
+	}
+	e.worked[addr] = workedBody{body: body, reads: reads, settles: e.settles}
 	return body, true
+}
+
+// workedBody is a body that bodyWith made leaf by leaf: from the fills reads,
+// one for each leaf, on the configuration after settles steps. The check of a
+// fill makes the body of every task that reads it, and the task that starts next
+// is most often one of them.
+type workedBody struct {
+	body    cue.Value
+	reads   []*pendingFill
+	settles int
+}
+
+// pureRefsAudit, when it is set, is told of every body that pureRefs answers for
+// without an analysis, and how the answer differs from the one of
+// convert.PureRefs, "" when it does not. The tests set it.
+var pureRefsAudit func(e *Engine, problem string)
+
+// pureRefs is convert.PureRefs for the body of r. Where the specification alone
+// says that every read of a task in the body is a plain reference
+// (bodyRefsLocked), the leaves are the ones of these that read a pending task,
+// and the body is not analysed again.
+func (e *Engine) pureRefs(r *config.Resource, body cue.Value, isPending func(cue.Path) bool) ([]convert.LeafRef, bool) {
+	all, ok := e.bodyRefsLocked(r)
+	if !ok {
+		return convert.PureRefs(body, r.Path, e.resolver(), isPending)
+	}
+	self := r.Path.String()
+	var refs []convert.LeafRef
+	for _, ref := range all {
+		if ref.Task.String() == self {
+			// The body reads a field of its own, which may be built from a task.
+			return convert.PureRefs(body, r.Path, e.resolver(), isPending)
+		}
+		// PureRefs does not look at hidden fields and definitions: no attribute is
+		// read from them.
+		if isPending(ref.Task) && regularPath(ref.Path) {
+			refs = append(refs, ref)
+		}
+	}
+	if pureRefsAudit != nil {
+		pureRefsAudit(e, diffRefs(refs, body, r.Path, e.resolver(), isPending))
+	}
+	return refs, true
+}
+
+// regularPath reports whether p names regular fields and list elements only.
+func regularPath(p cue.Path) bool {
+	for _, s := range p.Selectors() {
+		if t := s.Type(); t != cue.StringLabel && t != cue.IndexLabel {
+			return false
+		}
+	}
+	return true
+}
+
+// diffRefs says how the leaves differ from the ones that an analysis of the body
+// finds, "" when they do not.
+func diffRefs(refs []convert.LeafRef, body cue.Value, self cue.Path, res convert.Resolver, isPending func(cue.Path) bool) string {
+	found, ok := convert.PureRefs(body, self, res, isPending)
+	list := func(refs []convert.LeafRef) string {
+		var lines []string
+		for _, ref := range refs {
+			lines = append(lines, fmt.Sprintf("%s: %s %s", ref.Path, ref.Task, cue.MakePath(ref.Attr...)))
+		}
+		sort.Strings(lines)
+		return strings.Join(lines, "; ")
+	}
+	if a, b := list(refs), list(found); !ok || a != b {
+		return fmt.Sprintf("%s: the specification gives the leaves [%s], and an analysis of the body gives [%s] (%v)", self, a, b, ok)
+	}
+	return ""
 }
 
 // hiddenPending reports whether one of deps, which has no fill of its own waiting,

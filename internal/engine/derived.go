@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"slices"
+
 	"cuelang.org/go/cue"
 
 	"github.com/pravo-systems/pravo/internal/sensitivity"
@@ -19,6 +21,10 @@ import (
 // marks nothing for that resource beyond what its schema says.
 func (e *Engine) markDerived(changes []*Change) {
 	if e == nil || !e.current.Exists() {
+		return
+	}
+	// A plan that leaves every node as it is prints and records no value.
+	if !slices.ContainsFunc(changes, func(ch *Change) bool { return !ch.leftAlone() }) {
 		return
 	}
 	d := e.derivedFields()

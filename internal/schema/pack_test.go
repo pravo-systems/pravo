@@ -21,6 +21,7 @@ func packFixture() *ProviderSchema {
 		return &Schema{Version: 1, Block: b}
 	}
 	return &ProviderSchema{
+		Call:     CallOptional,
 		Provider: block("region"),
 		Resources: map[string]*Schema{
 			"x_alpha": block("name", "arn"),
@@ -65,6 +66,9 @@ func TestPackReadsATypeWhenItIsAskedFor(t *testing.T) {
 	}
 	if p.Provider == nil || len(p.Provider.Block.Attributes) != 1 {
 		t.Fatalf("the provider block is read when the pack is opened: %+v", p.Provider)
+	}
+	if p.Call != CallOptional {
+		t.Errorf("call = %q in the pack", p.Call)
 	}
 	if len(p.Resources) != 0 {
 		t.Fatalf("no type is decoded before it is asked for: %d", len(p.Resources))

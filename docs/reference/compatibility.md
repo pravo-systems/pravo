@@ -45,7 +45,7 @@ pravo calls these operations of the protocol:
 
 | Operation | Used for |
 |---|---|
-| `GetProviderSchema` | The generated packages and the validation of a specification. `pravo init` calls it, and so does any command that finds no cached schema. |
+| `GetProviderSchema` | The generated packages and the validation of a specification. `pravo init` calls it, and so does any command that finds no cached schema. A provider that does not announce `get_provider_schema_optional` is also asked each time it starts, because an older one learns its resource types from the call. |
 | The validation of the provider configuration, of resources, of data sources and of ephemeral resources | The start of every plan. |
 | `ConfigureProvider`, `StopProvider` | The life of a provider process. |
 | `UpgradeResourceState` | A record written under an older schema version of a type. |
