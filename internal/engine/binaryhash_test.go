@@ -14,6 +14,7 @@ import (
 	"github.com/pravo-systems/pravo/internal/env"
 	"github.com/pravo-systems/pravo/internal/plugin"
 	"github.com/pravo-systems/pravo/internal/registry"
+	"github.com/pravo-systems/pravo/internal/schema"
 )
 
 // installedProvider puts an executable where the store keeps provider acme/dev 1.0.0.
@@ -147,6 +148,68 @@ func TestTheExecutableIsReadWhenTheProviderStarts(t *testing.T) {
 	}
 	if reads != 1 {
 		t.Errorf("the executable was read %d times before the provider started twice; want once", reads)
+	}
+}
+
+// A command that will start the providers reads their executables while it loads
+// the state, once, and still refuses one that differs.
+func TestReadAheadReadsAnExecutableOnce(t *testing.T) {
+	m, reg, src := installedProvider(t, "one")
+	plat := registry.CurrentPlatform().String()
+	key := BinaryHashKey(plat)
+	lock := &Lock{Providers: map[string]*LockEntry{src: {Version: "1.0.0", Hashes: map[string]string{plat: "sha256:archive", key: "sha256:other"}}}}
+	read := make(chan struct{}, 8)
+	old := hashFile
+	defer func() { hashFile = old }()
+	hashFile = func(path string) (string, error) {
+		read <- struct{}{}
+		return old(path)
+	}
+	m2 := NewProviders(m.Root, reg)
+	m2.ReadAhead(lock)
+	<-read
+	if err := resolveWith(t, m2, lock, true); err != nil {
+		t.Fatal(err)
+	}
+	m2.launch = func(string, *ResolvedProvider) (plugin.Provider, error) {
+		t.Error("a provider that differs from the lock file was started")
+		return nil, errors.New("started")
+	}
+	if _, err := m2.start(context.Background(), "dev", m2.Resolved["dev"]); err == nil || !strings.Contains(err.Error(), "pins sha256:other") {
+		t.Errorf("start: %v", err)
+	}
+	if len(read) != 0 {
+		t.Errorf("the executable was read %d times more", len(read))
+	}
+	// Nothing is read for a provider that the lock file does not pin.
+	delete(lock.Providers[src].Hashes, key)
+	NewProviders(m.Root, reg).ReadAhead(lock)
+	if len(read) != 0 {
+		t.Error("an executable with no digest to compare it with was read")
+	}
+}
+
+// A started provider is asked for the schema that pravo has already only when it
+// may need the call.
+func TestAProviderThatDoesNotNeedTheSchemaCallIsSparedIt(t *testing.T) {
+	m, _, _ := installedProvider(t, "one")
+	rp := &ResolvedProvider{Req: m.Root.Providers["dev"], Version: "1.0.0", Protocol: config.ProtocolTfplugin}
+	for name, c := range map[string]struct {
+		known *schema.ProviderSchema
+		want  bool
+	}{
+		"no schema":             {nil, true},
+		"does not say":          {&schema.ProviderSchema{}, true},
+		"says it is not needed": {&schema.ProviderSchema{Optional: true}, false},
+	} {
+		if c.known != nil {
+			m.schemas["dev"] = c.known
+		} else {
+			delete(m.schemas, "dev")
+		}
+		if got := m.asksSchema("dev", rp); got != c.want {
+			t.Errorf("%s: asks = %v, want %v", name, got, c.want)
+		}
 	}
 }
 

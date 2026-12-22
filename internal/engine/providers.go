@@ -603,15 +603,11 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 		return nil, err
 	}
 	plugin.SetInstance(p, m.instanceName(key))
-	if known := m.schemas[local]; m.launch == nil && !rp.Reattached() && !m.recording().Replaying() && (known == nil || !known.Optional) {
-		// The schema comes from the pack cache, but a provider built on the
-		// older plugin framework only learns its resource types from a
-		// GetProviderSchema call on its own process. Without it "Resource Type
-		// Not Found" follows. A provider that does not need the call says so in
-		// its schema, and is spared it, as OpenTofu spares it: the reply of a
-		// large one is tens of megabytes. The reply is used for that word alone:
-		// a cache that was written before pravo kept it is written again.
-		if s, diags, err := p.GetSchema(ctx); err == nil && diags.Err() == nil && s.Optional && known != nil && m.recording().Record == "" {
+	if m.asksSchema(local, rp) {
+		// The reply is used only for whether the call was needed: a cache that was
+		// written before pravo kept that is written again.
+		s, diags, err := p.GetSchema(ctx)
+		if err == nil && diags.Err() == nil && s.Optional && m.schemas[local] != nil && m.recording().Record == "" {
 			s.Sort()
 			writePack(m.Registry.SchemaPackPath(rp.Req.Source, rp.Version), s)
 		}
@@ -620,6 +616,20 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 	inst = &instance{p: m.guard(p, local), key: key, reattached: rp.Reattached()}
 	m.instances[key] = inst
 	return inst, nil
+}
+
+// asksSchema reports whether a provider that was just started is asked for its
+// schema although pravo has it. One built on the older plugin framework only learns
+// its resource types from a GetProviderSchema call on its own process, and without
+// it "Resource Type Not Found" follows. A provider that does not need the call says
+// so in its schema and is spared it, as OpenTofu spares it: the reply of a large one
+// is tens of megabytes. m.mu is held.
+func (m *Providers) asksSchema(local string, rp *ResolvedProvider) bool {
+	if m.launch != nil || rp.Reattached() || m.recording().Replaying() {
+		return false
+	}
+	known := m.schemas[local]
+	return known == nil || !known.Optional
 }
 
 // guard returns p as a provider whose answers hold no write-only value.

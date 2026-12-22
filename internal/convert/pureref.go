@@ -133,9 +133,10 @@ func (w *pureWalk) leaf(v cue.Value, rel []cue.Selector) bool {
 	}
 	var item cue.Value
 	count := 0
-	for _, cj := range conjuncts(v) {
+	cs := conjuncts(v)
+	for _, cj := range cs {
 		c := cj.Value
-		if !w.hit(analyse(c, w.resolve, &w.self, true)) {
+		if len(cs) > 1 && !w.hit(analyse(c, w.resolve, &w.self, true)) {
 			continue
 		}
 		if w.keys != nil && !w.hit(analyse(c, w.keys, &w.self, true)) {
