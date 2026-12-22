@@ -380,19 +380,24 @@ $aws: aws.#Provider & {
 	}
 }
 
-$local: loc.#Provider & {$allow: write: ["."]}
+$local: loc.#Provider & {$allow: write: ["./out/"]}
 ```
 
 | Key | Lists | Notes |
 |---|---|---|
 | `env` | Variables of the environment that the provider is given. | A trailing `*` stands for any run of characters: `AWS_*`. A provider is also given `LANG`, `LC_*`, `TZ` and `TF_LOG*`, and never the variables that hold an identity or its passphrase. |
 | `read` | Files and directories it may read. | `~` is your home directory. A relative path is relative to the root. A path that does not exist is skipped. |
-| `write` | Files and directories it may read and write. | A provider that writes files, such as `hashicorp/local`, needs the directory here. |
+| `write` | Files and directories it may read and write. | A provider that writes files, such as `hashicorp/local`, needs a directory of its own here. Pravo makes a directory that ends with `/` when it does not exist. |
 | `run` | Directories whose programs it may start. | The directory of the provider itself is always allowed. |
 | `net` | Hosts it may reach. | `name` means port 443, `name:port` any other port, and `*.example.com` every name below `example.com`. |
 | `connect` | Ports of `localhost` it may connect to. | For an emulator of a cloud on your machine, such as LocalStack on port 4566. |
 
-A provider also gets a private temporary directory, which is its `TMPDIR` and `HOME`, and the directory of its own binary.
+A provider also gets a private temporary directory, which is its `TMPDIR` and `HOME`, and the directory of its own binary. Two providers of one source have an `$allow` each.
+
+A provider must not be able to change its own `$allow`, so pravo refuses to start it when:
+
+- a path in `write` holds, or lies in, the specification's files, `cue.mod`, `.git`, a local state, the providers or the keys of pravo. That includes the root itself, `"."`: give the provider a directory below it;
+- a path goes through a symbolic link that lies in a directory some provider may write, and the link leads out of that directory. A link of your own elsewhere is followed.
 
 ### What the sandbox does
 
@@ -402,7 +407,9 @@ All network traffic of a sandboxed provider goes through pravo, which lets throu
 sandbox: provider aws tried to reach example.com and was refused. To allow it, add "example.com" to $allow.net of the provider.
 ```
 
-With `$settings.sandbox` set to `"learn"`, nothing is refused, and pravo prints the `net` list that the run needed. A path outside `read` and `write` answers "permission denied", which a provider reports as an error.
+Pravo reads these connections with a certificate authority that it makes for the run. A provider that does not trust it for a host, because it brings a certificate authority of its own as `hashicorp/kubernetes` does or because it is a Go program on macOS, is connected without pravo reading the requests: pravo then checks that the connection is TLS and names a host of `net`, and prints a line that says so.
+
+With `$settings.sandbox` set to `"learn"`, no host is refused, and pravo prints the `net` list that the run needed. The files and the variables are confined as with `"on"`. A path outside `read` and `write` answers "permission denied", which a provider reports as an error.
 
 | System | What confines the provider |
 |---|---|

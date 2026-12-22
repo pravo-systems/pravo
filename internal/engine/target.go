@@ -330,6 +330,9 @@ func (e *Engine) readReason(sr *state.Resource) string {
 	if l, ok := e.suspects[sr.Address()]; ok {
 		return stoppedApply(l) + "; its real state is read again whatever the refresh age"
 	}
+	if e.asked[sr.Address()] {
+		return "the saved plan read it"
+	}
 	if sr.NoReadTime() {
 		return noReadTime + "; its real state is read again whatever the refresh age"
 	}

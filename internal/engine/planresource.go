@@ -231,11 +231,12 @@ func (e *Engine) planOf(r *config.Resource, s *schema.Schema, f planFacts, stric
 		ch.PriorLabels = sr.Labels
 	}
 	tainted := sr != nil && r.Mode == "managed" && sr.Tainted
+	_, asked := e.asked[addr]
 	forced := tainted || (sr != nil && r.Mode == "managed" && e.replaceRequested(addr))
 	return &resourcePlan{
 		r: r, s: s, ch: ch, sr: sr, age: f.age, ignore: f.ignore, strict: strict, forced: forced,
 		// A node that a read left a mark on is planned until an apply writes it.
-		unchanged: sr != nil && !forced && !sr.Marked() && !e.Opts.Full && ch.ConfigHash != "" && ch.ConfigHash == sr.ConfigHash &&
+		unchanged: sr != nil && !forced && !sr.Marked() && !e.Opts.Full && (!asked || r.Mode == "data") && ch.ConfigHash != "" && ch.ConfigHash == sr.ConfigHash &&
 			sr.SchemaVersion == s.Version && sr.ProviderVersion == e.providerVersion(r.ProviderKey) && sr.ProviderKey == r.ProviderKey && sr.PreventDestroy == ch.PreventDestroy && maps.Equal(sr.Labels, ch.Labels),
 	}
 }

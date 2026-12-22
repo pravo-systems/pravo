@@ -51,6 +51,8 @@ type config struct {
 	root       string // an empty directory that becomes the root (full mode)
 	proxyPort  int    // full: the port of 127.0.0.1 in the jail that leads to ctl/proxy.sock. landlock: the port of the proxy.
 	rx, ro, rw list
+	links      list // paths that lead to a grant through a link, and
+	targets    list // the real path of each
 	connect    list // loopback ports of this machine
 	logFile    string
 	noSeccomp  bool // for experiments: what Landlock alone leaves open
@@ -72,6 +74,8 @@ func parse(args []string) *config {
 	fs.Var(&c.rx, "rx", "grant: read and execute (repeat)")
 	fs.Var(&c.ro, "ro", "grant: read (repeat)")
 	fs.Var(&c.rw, "rw", "grant: read and write (repeat)")
+	fs.Var(&c.links, "link", "a path that leads to a grant through a link (repeat, each with --target)")
+	fs.Var(&c.targets, "target", "the real path that the --link before it leads to")
 	fs.Var(&c.connect, "connect", "grant: TCP connect to this loopback port of the machine (repeat)")
 	fs.StringVar(&c.logFile, "log", "", "file for what went wrong")
 	fs.BoolVar(&c.noSeccomp, "no-seccomp", false, "experiment: no seccomp filter")
@@ -101,6 +105,9 @@ func Main(args []string) int {
 		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
 			fatal(c, fmt.Errorf("--connect %q is not a port", p))
 		}
+	}
+	if len(c.links) != len(c.targets) {
+		fatal(c, errors.New("every --link needs a --target"))
 	}
 	var err error
 	switch {
@@ -287,6 +294,7 @@ type grant struct {
 	path     string
 	kind     int
 	optional bool // a file of the system that may not be there
+	real     bool // the path has no link in it, and is refused if it has one when it is opened
 }
 
 const (
@@ -300,13 +308,17 @@ const (
 // grants is everything the provider may touch, parents before children.
 func (c *config) grants() []grant {
 	var g []grant
-	add := func(kind int, optional bool, paths ...string) {
+	put := func(followed bool, kind int, optional bool, paths ...string) {
 		for _, p := range paths {
 			if p != "" {
-				g = append(g, grant{filepath.Clean(p), kind, optional})
+				g = append(g, grant{filepath.Clean(p), kind, optional, followed})
 			}
 		}
 	}
+	// pravo followed the links of these before it started the launcher, and judged where they lead. A link that is there
+	// now was made since, by a provider that runs already.
+	add := func(kind int, optional bool, paths ...string) { put(true, kind, optional, paths...) }
+	system := func(kind int, optional bool, paths ...string) { put(false, kind, optional, paths...) }
 	// the provider itself: the first --rx is its directory, which pravo passes
 	if len(c.rx) > 0 {
 		add(kindRX, false, c.rx[0])
@@ -318,15 +330,30 @@ func (c *config) grants() []grant {
 	add(kindRW, true, c.rw...)
 	add(kindRW, false, c.tmp)
 	add(kindRO, false, c.ctl)
-	add(kindDevRW, false, "/dev/null")
-	add(kindDevRW, true, "/dev/zero")
-	add(kindDevRO, true, "/dev/urandom", "/dev/random")
+	system(kindDevRW, false, "/dev/null")
+	system(kindDevRW, true, "/dev/zero")
+	system(kindDevRO, true, "/dev/urandom", "/dev/random")
 	// what is public on every machine and a provider may read
-	add(kindRO, true, "/usr/share/zoneinfo", "/etc/localtime")
+	system(kindRO, true, "/usr/share/zoneinfo", "/etc/localtime")
 	if c.mode == "landlock" {
 		// In the namespaces of pravo the files of the system are the real ones. In full mode the jail has its own.
-		add(kindRO, true, "/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf", "/etc/passwd", "/etc/group")
+		system(kindRO, true, "/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf", "/etc/passwd", "/etc/group")
 	}
 	sort.SliceStable(g, func(i, j int) bool { return g[i].path < g[j].path })
 	return g
 }
+
+// open opens the path of a grant for a mount or a rule, and refuses a link in a path that must not have one.
+func (g grant) open() (int, error) {
+	fd, err := unix.Open(g.path, unix.O_PATH|unix.O_CLOEXEC, 0)
+	if err != nil || !g.real {
+		return fd, err
+	}
+	if now, err := os.Readlink(fdPath(fd)); err != nil || now != g.path {
+		_ = unix.Close(fd)
+		return -1, fmt.Errorf("%s leads to %s since pravo looked at it", g.path, now)
+	}
+	return fd, nil
+}
+
+func fdPath(fd int) string { return "/proc/self/fd/" + strconv.Itoa(fd) }

@@ -16,6 +16,7 @@ package netcap
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -76,6 +77,9 @@ type Capture struct {
 	Allow func(host string) bool
 	// OnRefuse, when it is set, is told of a host the first time it is refused, and why.
 	OnRefuse func(host, why string)
+	// OnSealed, when it is set, is told of a host the first time its connections pass unread, because the provider does not
+	// trust the authority there.
+	OnSealed func(host string)
 	seen     map[string]int // the hosts that were let through, with the number of connections or requests
 	refused  map[string]int
 }
@@ -394,8 +398,12 @@ func (c *Capture) connect(w http.ResponseWriter, r *http.Request) {
 	if err := tc.Handshake(); err != nil {
 		// a client that does not trust the authority: its next connection to the host is tunnelled
 		c.mu.Lock()
+		first, tell := !c.blind[host], c.OnSealed
 		c.blind[host] = true
 		c.mu.Unlock()
+		if first && tell != nil {
+			tell(Pin(host))
+		}
 		return
 	}
 	// one connection, any number of requests, each a span
@@ -575,10 +583,22 @@ func (c *Capture) tunnel(w http.ResponseWriter, hj http.Hijacker, host string) {
 		return
 	}
 	_, _ = io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n")
+	from := io.MultiReader(brw.Reader, conn)
+	if c.Allow != nil {
+		// With pins, what is not opened must at least be TLS to the host that the connection was opened to.
+		hello, err := c.helloFor(conn, from, host)
+		if err != nil {
+			conn.Close()
+			up.Close()
+			telemetry.End(span, err)
+			return
+		}
+		from = io.MultiReader(hello, from)
+	}
 	var sent, got int64
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); sent = copyThen(up, bufio.NewReader(io.MultiReader(brw.Reader, conn))) }()
+	go func() { defer wg.Done(); sent = copyThen(up, bufio.NewReader(from)) }()
 	go func() { defer wg.Done(); got = copyThen(conn, up) }()
 	wg.Wait()
 	conn.Close()
@@ -586,6 +606,52 @@ func (c *Capture) tunnel(w http.ResponseWriter, hj http.Hijacker, host string) {
 	span.SetAttributes(attribute.Int64("pravo.net.request_bytes", sent), attribute.Int64("pravo.net.response_bytes", got))
 	telemetry.End(span, nil)
 }
+
+// helloFor reads the first message of a connection that will not be opened, and returns what it read. It is an error unless
+// the message is the hello of TLS and names the host that the connection was opened to, or another host that is pinned.
+func (c *Capture) helloFor(conn net.Conn, from io.Reader, host string) (io.Reader, error) {
+	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	defer func() { _ = conn.SetReadDeadline(time.Time{}) }()
+	var read bytes.Buffer
+	var name string
+	hello := false
+	_ = tls.Server(helloConn{Conn: conn, r: io.TeeReader(from, &read)}, &tls.Config{
+		GetConfigForClient: func(hi *tls.ClientHelloInfo) (*tls.Config, error) {
+			name, hello = hi.ServerName, true
+			return nil, errHello
+		},
+	}).Handshake() // always an error: it ends when the hello is read
+	if !hello {
+		c.noteRefused(Pin(host), "the connection does not speak TLS")
+		return nil, errors.New("not a TLS connection")
+	}
+	hostname, port, err := net.SplitHostPort(host)
+	if err != nil {
+		hostname, port = host, "443"
+	}
+	named := net.JoinHostPort(name, port)
+	switch {
+	case name == "" && net.ParseIP(hostname) != nil: // an address has no name to send
+	case name == "":
+		c.noteRefused(Pin(host), "the connection does not say which host it is for")
+		return nil, errors.New("the hello names no host")
+	case !sameHost(named, host) && !c.Allow(Pin(named)):
+		c.noteRefused(Pin(named), "it was asked for inside a connection to "+Pin(host))
+		return nil, errors.New("the hello names another host")
+	}
+	return &read, nil
+}
+
+var errHello = errors.New("the hello is all that was wanted")
+
+// helloConn is a connection to read a hello from: nothing is written to it.
+type helloConn struct {
+	net.Conn
+	r io.Reader
+}
+
+func (h helloConn) Read(p []byte) (int, error)  { return h.r.Read(p) }
+func (h helloConn) Write(p []byte) (int, error) { return len(p), nil }
 
 func copyThen(dst net.Conn, src io.Reader) int64 {
 	n, _ := io.Copy(dst, src)

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/pravo-systems/pravo/internal/config"
 	"github.com/pravo-systems/pravo/internal/plugin"
 	"github.com/pravo-systems/pravo/internal/plugin/netcap"
 	"github.com/pravo-systems/pravo/internal/sandbox"
@@ -20,7 +22,7 @@ import (
 //
 //	on     a provider runs with the files, the variables of the environment and the hosts that its $allow names, and with
 //	       nothing else. A provider that cannot be confined is not started.
-//	learn  nothing is confined, and pravo prints the $allow.net that would have let the run through.
+//	learn  as on, except that every host is let through, and pravo prints the $allow.net that would have let the run through.
 
 // sandboxProxyPort is the port of the loopback of the sandbox that leads to the proxy of pravo.
 const sandboxProxyPort = 3128
@@ -60,6 +62,7 @@ type sandboxRun struct {
 	dir     string // the root of the specification
 	home    string
 	binary  string
+	grants  grants
 	base    string // the directory that holds the three below
 	tmp     string // read and write: the socket of the plugin protocol, and what the provider keeps
 	ctl     string // read: the socket of the proxy and the bundle of authorities
@@ -71,9 +74,10 @@ type sandboxRun struct {
 }
 
 // startSandboxed starts the provider confined to its $allow.
-func (m *Providers) startSandboxed(local string, rp *ResolvedProvider, mode string) (plugin.Provider, error) {
+func (m *Providers) startSandboxed(key string, rp *ResolvedProvider, mode string) (plugin.Provider, error) {
+	local := config.LocalName(key)
 	home, _ := m.Env.UserHomeDir()
-	r := &sandboxRun{m: m, local: local, mode: mode, pol: m.policyOf(local), home: home}
+	r := &sandboxRun{m: m, local: local, mode: mode, pol: m.policyOf(key), home: home}
 	if err := r.prepare(rp); err != nil {
 		return nil, fmt.Errorf("provider %s: not sandboxed: %w (the sandbox is on, and a provider is not started without one)", local, err)
 	}
@@ -112,9 +116,13 @@ func (r *sandboxRun) prepare(rp *ResolvedProvider) error {
 	if rel, err := filepath.Rel(filepath.Dir(r.binary), r.dir); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
 		return fmt.Errorf("the provider is in %s, which holds the root: a sandboxed provider has a directory of its own", filepath.Dir(r.binary))
 	}
+	if r.grants, err = r.resolveGrants(); err != nil {
+		return err
+	}
 	if r.base, err = os.MkdirTemp(r.m.Env.Get("PRAVO_SANDBOX_TMP"), "pj"); err != nil {
 		return err
 	}
+	r.base = realOf(r.base)
 	r.tmp, r.ctl, r.newroot = filepath.Join(r.base, "t"), filepath.Join(r.base, "c"), filepath.Join(r.base, "r")
 	for _, d := range []string{r.tmp, r.ctl, r.newroot} {
 		if err := os.Mkdir(d, 0o700); err != nil {
@@ -126,7 +134,12 @@ func (r *sandboxRun) prepare(rp *ResolvedProvider) error {
 		r.done()
 		return err
 	}
-	r.capture.Allow = func(host string) bool { return r.mode == "learn" || r.pol.HostAllowed(host) }
+	if r.mode != "learn" {
+		r.capture.Allow = r.pol.HostAllowed
+	}
+	r.capture.OnSealed = func(host string) {
+		r.m.Log(fmt.Sprintf("sandbox: provider %s does not trust the certificate of pravo's proxy for %s, so pravo lets these connections through unread: it sees the host and not the requests.", r.local, host))
+	}
 	r.capture.OnRefuse = func(host, _ string) {
 		r.m.Log(fmt.Sprintf("sandbox: provider %s tried to reach %s and was refused. To allow it, add %q to $allow.net of the provider.", r.local, host, host))
 	}
@@ -173,15 +186,17 @@ func (r *sandboxRun) linuxCommand() ([]string, []string, error) {
 		port = r.capture.Port() // no namespace: the provider reaches the proxy on its real port
 	}
 	argv := []string{exe, "__sandbox", "--mode", mode, "--tmp", r.tmp, "--ctl", r.ctl, "--root", r.newroot, "--proxy-port", strconv.Itoa(port),
-		"--log", filepath.Join(r.tmp, "jail.log"), "--rx", filepath.Dir(r.binary)}
-	for _, p := range sandbox.Paths(r.dir, r.home, r.pol.Run) {
-		argv = append(argv, "--rx", p)
+		"--log", filepath.Join(r.tmp, "jail.log")}
+	for _, g := range []struct {
+		flag  string
+		paths []string
+	}{{"--rx", r.grants.run}, {"--ro", r.grants.read}, {"--rw", r.grants.write}} {
+		for _, p := range g.paths {
+			argv = append(argv, g.flag, p)
+		}
 	}
-	for _, p := range sandbox.Paths(r.dir, r.home, r.pol.Read) {
-		argv = append(argv, "--ro", p)
-	}
-	for _, p := range sandbox.Paths(r.dir, r.home, r.pol.Write) {
-		argv = append(argv, "--rw", p)
+	for _, l := range r.grants.links {
+		argv = append(argv, "--link", l[0], "--target", l[1])
 	}
 	for _, p := range r.pol.Connect {
 		argv = append(argv, "--connect", strconv.Itoa(p))
@@ -195,9 +210,9 @@ func (r *sandboxRun) linuxCommand() ([]string, []string, error) {
 func (r *sandboxRun) darwinCommand() ([]string, []string) {
 	port := r.capture.Port()
 	g := sandbox.Grants{
-		Run:       append([]string{filepath.Dir(r.binary)}, sandbox.Paths(r.dir, r.home, r.pol.Run)...),
-		Read:      append([]string{r.ctl}, sandbox.Paths(r.dir, r.home, r.pol.Read)...),
-		Write:     append([]string{r.tmp}, sandbox.Paths(r.dir, r.home, r.pol.Write)...),
+		Run:       r.grants.run,
+		Read:      append([]string{r.ctl}, r.grants.read...),
+		Write:     append([]string{r.tmp}, r.grants.write...),
 		ProxyPort: port, Connect: r.pol.Connect,
 	}
 	return []string{"/usr/bin/sandbox-exec", "-p", sandbox.SeatbeltProfile(g), r.binary}, r.providerEnv(port)
@@ -212,9 +227,7 @@ func (r *sandboxRun) providerEnv(port int) []string {
 // done runs once, when the provider process is gone, whether it started or not.
 func (r *sandboxRun) done() {
 	r.once.Do(func() {
-		if b, err := os.ReadFile(filepath.Join(r.tmp, "jail.log")); err == nil {
-			r.log = strings.TrimSpace(string(b))
-		}
+		r.log = launcherLog(filepath.Join(r.tmp, "jail.log"))
 		if r.capture != nil {
 			if r.mode == "learn" {
 				r.tellHosts()
@@ -239,4 +252,20 @@ func (r *sandboxRun) tellHosts() {
 		q[i] = strconv.Quote(h)
 	}
 	r.m.Log(fmt.Sprintf("sandbox: provider %s reached %d hosts: $allow: net: [%s]", r.local, len(seen), strings.Join(q, ", ")))
+}
+
+// launcherLog is what the launcher wrote before it gave up. The file is in the directory that the provider may write, so
+// it is read only when it is a plain file, and not beyond what a launcher has to say: a link would have pravo read a file
+// that the provider may not, and a pipe would hold pravo up.
+func launcherLog(path string) string {
+	if st, err := os.Lstat(path); err != nil || !st.Mode().IsRegular() {
+		return ""
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	b, _ := io.ReadAll(io.LimitReader(f, 16<<10))
+	return strings.TrimSpace(string(b))
 }

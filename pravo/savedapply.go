@@ -76,6 +76,18 @@ func ApplySavedPlan(ctx context.Context, eng *engine.Engine, pf *engine.PlanFile
 		res.NothingLeft = true
 		return res, nil
 	}
+	// The word of a plan that no writer signed is not taken: what follows works on a plan
+	// made now that makes the same changes.
+	own, err := eng.OwnPlan(ctx, pf)
+	if err != nil {
+		return nil, err
+	}
+	if own != pf {
+		if plan, err = eng.LoadPlanFor(own, o.Only); err != nil {
+			return nil, engine.WithCode(engine.ExitStale, err)
+		}
+		pf, remaining = own, plan.Remaining()
+	}
 	// The saved plan is judged whole, whatever Only selects, so that a limit on the
 	// size of a plan cannot be passed by applying it in stages.
 	eng.SetPlanFile(pf)

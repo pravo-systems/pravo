@@ -602,7 +602,7 @@ func (m *Providers) instance(ctx context.Context, key string) (*instance, error)
 	if !ok {
 		return nil, fmt.Errorf("provider %q is not resolved", local)
 	}
-	p, err := m.start(ctx, local, rp)
+	p, err := m.start(ctx, key, rp)
 	if err != nil {
 		return nil, err
 	}
@@ -652,19 +652,21 @@ func (m *Providers) guard(p plugin.Provider, local string) plugin.Provider {
 
 // start launches a provider binary, or in replay mode serves recordings
 // without one, and applies recording when requested.
-func (m *Providers) start(ctx context.Context, local string, rp *ResolvedProvider) (plugin.Provider, error) {
+func (m *Providers) start(ctx context.Context, key string, rp *ResolvedProvider) (plugin.Provider, error) {
+	local := config.LocalName(key)
 	_, end := setup(ctx, "start provider "+local, attribute.String("pravo.provider", local), attribute.String("pravo.provider.version", rp.Version))
 	// The executable is compared with the digest of the lock file before it runs.
 	err := rp.verifyBinary()
 	var p plugin.Provider
 	if err == nil {
-		p, err = m.startProvider(local, rp)
+		p, err = m.startProvider(key, rp)
 	}
 	end(err)
 	return p, err
 }
 
-func (m *Providers) startProvider(local string, rp *ResolvedProvider) (plugin.Provider, error) {
+func (m *Providers) startProvider(key string, rp *ResolvedProvider) (plugin.Provider, error) {
+	local := config.LocalName(key)
 	if m.launch != nil {
 		return m.launch(local, rp)
 	}
@@ -673,7 +675,7 @@ func (m *Providers) startProvider(local string, rp *ResolvedProvider) (plugin.Pr
 		return plugin.Wrap(nil, local, rec)
 	}
 	if mode := m.sandboxMode(); mode != "" && !rp.Reattached() {
-		return m.startSandboxed(local, rp, mode)
+		return m.startSandboxed(key, rp, mode)
 	}
 	var p plugin.Provider
 	var err error

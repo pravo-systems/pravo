@@ -262,7 +262,10 @@ type readState struct {
 	// locked by an apply that stopped. targets holds, by provider key, the digest
 	// of the configuration of the provider instance for the walk that is running.
 	suspects map[string]state.Lock
-	targets  map[string]*target
+	// asked holds the nodes that a plan looks at whatever the record says, and whether it
+	// reads their objects again (see OwnPlan).
+	asked   map[string]bool
+	targets map[string]*target
 }
 
 // applyState is the apply that runs, or the plan it runs from.

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/pravo-systems/pravo/internal/engine"
 )
@@ -209,9 +211,7 @@ func refusal(s string) string {
 			items = append(items, "- "+Line(strings.TrimSpace(strings.TrimPrefix(l, "-"))))
 		}
 	}
-	if head != "" {
-		head = strings.ToUpper(head[:1]) + head[1:]
-	}
+	head = capital(head)
 	if len(items) == 0 {
 		return head
 	}
@@ -232,6 +232,15 @@ func countFailed(o ApplyOptions) int {
 	return n
 }
 
+// capital begins a sentence with a capital letter.
+func capital(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 || r == utf8.RuneError {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
+}
+
 // sentence makes what a command says about the rest of a plan a sentence of Markdown.
 func sentence(s string) string {
 	s = strings.TrimSpace(engine.PlainText(s))
@@ -248,9 +257,7 @@ func sentence(s string) string {
 		}
 	}
 	s = strings.Join(parts, "")
-	if r := s[:1]; r != "`" {
-		s = strings.ToUpper(r) + s[1:]
-	}
+	s = capital(s)
 	if !strings.HasSuffix(s, ".") {
 		s += "."
 	}

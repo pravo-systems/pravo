@@ -47,9 +47,11 @@ func Line(s string) string {
 	return plain(strings.TrimSpace(engine.PlainText(s)))
 }
 
-// plain takes from text the characters that Markdown reads as something else.
+// plain takes from text the characters that Markdown reads as something else. The
+// backslash is one of them: before a bracket it would undo the escape of the bracket. So is
+// the ampersand, which begins a character reference: one can stand for an "@" or a bracket.
 func plain(s string) string {
-	return strings.NewReplacer("|", "\\|", "\n", " ", "\r", "", "<", "&lt;", ">", "&gt;", "[", "\\[", "]", "\\]",
+	return strings.NewReplacer("\\", "\\\\", "&", "&amp;", "|", "\\|", "\n", " ", "\r", "", "<", "&lt;", ">", "&gt;", "[", "\\[", "]", "\\]",
 		"@", noMention, "*", "\\*", "_", "\\_", "`", "'", "#", "\\#", "~", "\\~").Replace(s)
 }
 
